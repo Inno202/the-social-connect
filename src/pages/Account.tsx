@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { PlainTitle } from '../components/Layout';
 import { PasswordInput, Spinner, toast } from '../components/ui';
-import { useAuth, authErrorMessage } from '../lib/auth';
+import { useAuth, authErrorMessage, rememberChoice } from '../lib/auth';
 import { firebaseReady } from '../lib/firebase';
 import { useTitle } from '../lib/useTitle';
 
@@ -28,6 +28,7 @@ export default function Account() {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<'' | 'form' | 'google'>('');
+  const [remember, setRemember] = useState(rememberChoice);
 
   if (user) return <Navigate to={next} replace />;
 
@@ -55,7 +56,7 @@ export default function Account() {
       if (mode === 'signup') {
         await signUp(name, email, password);
         toast('Your account is ready.');
-      } else await signIn(email, password);
+      } else await signIn(email, password, remember);
     } catch (err) {
       setErrors({ form: authErrorMessage(err) });
     } finally {
@@ -80,7 +81,7 @@ export default function Account() {
             onClick={async () => {
               setBusy('google');
               setErrors({});
-              try { await signInWithGoogle(); } catch (err) { setErrors({ form: authErrorMessage(err) }); } finally { setBusy(''); }
+              try { await signInWithGoogle(remember); } catch (err) { setErrors({ form: authErrorMessage(err) }); } finally { setBusy(''); }
             }}
           >
             {busy === 'google' ? <Spinner label="Opening Google" /> : <GoogleMark />} Continue with Google
@@ -104,6 +105,15 @@ export default function Account() {
               <PasswordInput id="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => { setPassword(e.target.value); setErrors((x) => ({ ...x, password: '' })); }} aria-invalid={!!errors.password} aria-describedby={errors.password ? 'pw-err' : mode === 'signup' ? 'pw-help' : undefined} />
               {errors.password ? <p id="pw-err" className="field-error">{errors.password}</p> : mode === 'signup' && <p id="pw-help" className="field-help">At least 8 characters.</p>}
             </div>
+            {mode === 'signin' && (
+              <label className="check-row">
+                <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} aria-describedby="remember-help" />
+                <span>
+                  <span className="font-semibold">Keep me signed in on this device</span>
+                  <span id="remember-help" className="block text-sm text-ink-soft">Untick on a shared phone, such as the door phone: staff are then signed out after 30 minutes without use.</span>
+                </span>
+              </label>
+            )}
             {errors.form && <p className="field-error" role="alert">{errors.form}</p>}
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!!busy || !firebaseReady}>
               {busy === 'form' && <Spinner label={mode === 'signup' ? 'Creating your account' : 'Signing in'} />} {mode === 'signup' ? 'Create account' : 'Sign in'}

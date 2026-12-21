@@ -435,3 +435,140 @@ describe('notify me when tickets go on sale', () => {
     await assertSucceeds(deleteDoc(doc(as('alice'), 'notify', 'ev_alice')));
   });
 });
+
+describe('checkout never orders twice', () => {
+  it('a retry with the same order id finds the first order and issues nothing more', async () => {
+    const db = as('alice');
+    const first = await issueLine(db, 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 2 }, [], 'retryorder00000000001');
+    const again = await issueLine(db, 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 2 }, [], 'retryorder00000000001');
+    expect(first.already).toBeFalsy();
+    expect(again.already).toBe(true);
+    expect(again.tickets).toBe(2);
+    let sold = 0;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      sold = (await getDoc(doc(ctx.firestore() as unknown as Firestore, 'events', 'ev', 'ticketTypes', 'r2'))).data()?.sold;
+    });
+    expect(sold).toBe(2);
+    // Someone else's order id is never readable.
+    await assertFails(getDoc(doc(as('bob'), 'orders', 'retryorder00000000001')));
+    await assertSucceeds(getDoc(doc(as('bob'), 'orders', 'neverusedorder000001')));
+  });
+});
+
+describe('site content', () => {
+  const content = (uid: string, over: Record<string, unknown> = {}) => ({
+    notice: { on: true, text: 'Summer Blow tickets on sale', link: '/events/summer-blow-2026', linkLabel: 'Get tickets' },
+    contact: { email: 'info@msb.co.za', phone: '+27 82 000 0000', whatsapp: '', address: 'Welkom', hours: '' },
+    socials: { facebook: 'https://www.facebook.com/MatjhabengSummerBlow', instagram: '', tiktok: '', x: '', youtube: '' },
+    company: { legalName: 'MSB Events (Pty) Ltd', regNo: '', address: '', infoOfficer: '', infoOfficerEmail: '', refundPolicy: '', retention: '' },
+    about: [{ heading: 'From Matjhabeng', body: 'Text' }], partners: [{ name: 'Gold FM', url: '' }], heroSlides: [],
+    updatedAt: serverTimestamp(), updatedBy: uid, ...over,
+  });
+  it('anyone reads it; super admins and admins save it; nobody else', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), 'content', 'site'), content('admin')));
+    await assertSucceeds(getDoc(doc(anon(), 'content', 'site')));
+    await assertFails(setDoc(doc(as('manager'), 'content', 'site'), content('manager')));
+    await assertFails(setDoc(doc(as('alice'), 'content', 'site'), content('alice')));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'other'), content('admin')));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'site'), content('bob')));
+  });
+  it('rejects unsafe links, bad emails, extra fields and oversized lists', async () => {
+    await assertFails(setDoc(doc(as('admin'), 'content', 'site'), content('admin', { notice: { on: true, text: 'x', link: 'javascript:alert(1)', linkLabel: 'x' } })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'site'), content('admin', { socials: { facebook: 'http://insecure.example', instagram: '', tiktok: '', x: '', youtube: '' } })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'site'), content('admin', { contact: { email: 'nope', phone: '', whatsapp: '', address: '', hours: '' } })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'site'), content('admin', { script: '<b>' })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'site'), content('admin', { partners: Array.from({ length: 25 }, (_, i) => ({ name: `P${i}`, url: '' })) })));
+  });
+});
+
+describe('photos stored in the database', () => {
+  const photo = (uid: string, over: Record<string, unknown> = {}) => ({ data: 'data:image/webp;base64,UklGRhYAAABXRUJQVlA4', w: 10, h: 10, folder: 'gallery', createdBy: uid, createdAt: serverTimestamp(), ...over });
+  it('event staff add them, anyone reads them, customers cannot add them', async () => {
+    const ref = await assertSucceeds(addDoc(collection(as('manager'), 'media'), photo('manager')));
+    await assertSucceeds(getDoc(doc(anon(), 'media', ref.id)));
+    await assertFails(addDoc(collection(as('alice'), 'media'), photo('alice')));
+    await assertFails(addDoc(collection(anon(), 'media'), photo('')));
+    await assertFails(updateDoc(doc(as('manager'), 'media', ref.id), { w: 20 }));
+    await assertSucceeds(deleteDoc(doc(as('manager'), 'media', ref.id)));
+  });
+  it('only images, within the size limit, in a known folder', async () => {
+    await assertFails(addDoc(collection(as('manager'), 'media'), photo('manager', { data: 'data:text/html;base64,PHNjcmlwdD4=' })));
+    await assertFails(addDoc(collection(as('manager'), 'media'), photo('manager', { data: 'data:image/webp;base64,' + 'A'.repeat(950001) })));
+    await assertFails(addDoc(collection(as('manager'), 'media'), photo('manager', { folder: 'secret' })));
+    await assertFails(addDoc(collection(as('manager'), 'media'), photo('admin')));
+  });
+  it('a stored photo can be used in the gallery', async () => {
+    await assertSucceeds(setDoc(doc(as('manager'), 'gallery', 'm1'), { src: 'media/abcdefghijklmnopqrst', alt: 'Crowd', group: 'Spring Blow', year: 2026, order: 1 }));
+    await assertFails(setDoc(doc(as('manager'), 'gallery', 'm2'), { src: 'media/../../x', alt: 'Crowd', group: 'Spring Blow', year: 2026, order: 1 }));
+  });
+});
+
+describe('contact messages', () => {
+  const msg = (over: Record<string, unknown> = {}) => ({ name: 'Thabo', email: 'thabo@example.com', phone: '', subject: 'tickets', message: 'When do Summer Blow tickets open?', handled: false, createdAt: serverTimestamp(), uid: null, ...over });
+  it('anyone sends one; forged or oversized messages are refused', async () => {
+    await assertSucceeds(addDoc(collection(anon(), 'messages'), msg()));
+    await assertSucceeds(addDoc(collection(as('alice'), 'messages'), msg({ uid: 'alice' })));
+    await assertFails(addDoc(collection(as('alice'), 'messages'), msg({ uid: 'bob' })));
+    await assertFails(addDoc(collection(anon(), 'messages'), msg({ handled: true })));
+    await assertFails(addDoc(collection(anon(), 'messages'), msg({ subject: 'spam' })));
+    await assertFails(addDoc(collection(anon(), 'messages'), msg({ email: 'nope' })));
+    await assertFails(addDoc(collection(anon(), 'messages'), msg({ message: 'x'.repeat(3001) })));
+    await assertFails(addDoc(collection(anon(), 'messages'), msg({ link: 'https://spam.example' })));
+  });
+  it('event staff read and handle them; customers cannot read; only admins delete', async () => {
+    const ref = await addDoc(collection(anon(), 'messages'), msg());
+    await assertFails(getDoc(doc(as('alice'), 'messages', ref.id)));
+    await assertFails(getDocs(collection(as('finance'), 'messages')));
+    await assertSucceeds(getDocs(collection(as('manager'), 'messages')));
+    await assertSucceeds(updateDoc(doc(as('manager'), 'messages', ref.id), { handled: true, handledBy: 'manager', handledAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(as('manager'), 'messages', ref.id), { message: 'changed', handled: true, handledBy: 'manager', handledAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(as('manager'), 'messages', ref.id)));
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'messages', ref.id)));
+  });
+});
+
+describe('news', () => {
+  const post = (uid: string, over: Record<string, unknown> = {}) => ({
+    title: 'Summer Blow line-up', summary: 'The line-up is out.', body: 'Here it is.', cover: '', coverAlt: '', eventId: '',
+    status: 'draft', publishedAt: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: uid, ...over,
+  });
+  it('event staff write drafts and publish; the public sees only published posts', async () => {
+    await assertSucceeds(setDoc(doc(as('manager'), 'news', 'line-up-ab12'), post('manager')));
+    await assertFails(getDoc(doc(anon(), 'news', 'line-up-ab12')));
+    await assertSucceeds(getDoc(doc(as('manager'), 'news', 'line-up-ab12')));
+    await assertSucceeds(setDoc(doc(as('manager'), 'news', 'tickets-cd34'), post('manager', { status: 'published', publishedAt: serverTimestamp() })));
+    await assertSucceeds(getDoc(doc(anon(), 'news', 'tickets-cd34')));
+    await assertSucceeds(getDocs(query(collection(anon(), 'news'), where('status', '==', 'published'))));
+    await assertFails(getDocs(collection(anon(), 'news')));
+  });
+  it('customers cannot post; bad addresses, unsafe photos and published posts without a date are refused', async () => {
+    await assertFails(setDoc(doc(as('alice'), 'news', 'mine-ab12'), post('alice')));
+    await assertFails(setDoc(doc(as('manager'), 'news', 'Bad ID!'), post('manager')));
+    await assertFails(setDoc(doc(as('manager'), 'news', 'cover-ab12'), post('manager', { cover: 'https://evil.example/x.jpg' })));
+    await assertFails(setDoc(doc(as('manager'), 'news', 'nodate-ab12'), post('manager', { status: 'published', publishedAt: null })));
+    await assertFails(setDoc(doc(as('manager'), 'news', 'html-ab12'), post('manager', { html: '<script>' })));
+  });
+});
+
+describe('site error log', () => {
+  const entry = (uid: string, over: Record<string, unknown> = {}) => ({ at: serverTimestamp(), kind: 'page', code: 'TypeError', message: 'x is undefined', page: '/events', browser: 'Chrome on Android', release: 'abc1234', uid, ...over });
+  it('anyone reports; only super admins read; nobody edits or deletes', async () => {
+    const ref = await assertSucceeds(addDoc(collection(anon(), 'error_log'), entry('')));
+    await assertSucceeds(addDoc(collection(as('alice'), 'error_log'), entry('alice')));
+    await assertFails(addDoc(collection(as('alice'), 'error_log'), entry('bob')));
+    await assertFails(addDoc(collection(anon(), 'error_log'), entry('', { kind: 'other' })));
+    await assertFails(addDoc(collection(anon(), 'error_log'), entry('', { message: 'x'.repeat(301) })));
+    await assertFails(getDoc(doc(as('admin'), 'error_log', ref.id)));
+    await assertSucceeds(getDoc(doc(as('super'), 'error_log', ref.id)));
+    await assertFails(updateDoc(doc(as('super'), 'error_log', ref.id), { message: 'hidden' }));
+    await assertFails(deleteDoc(doc(as('super'), 'error_log', ref.id)));
+  });
+});
+
+describe('waiting lists', () => {
+  it('a waiting-list entry is a notify entry with kind "waitlist"; other kinds are refused', async () => {
+    const base = { uid: 'alice', eventId: 'ev', email: 'alice@test.msb', name: 'alice', createdAt: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(as('alice'), 'notify', 'ev_alice'), { ...base, kind: 'waitlist' }));
+    await assertFails(setDoc(doc(as('bob'), 'notify', 'ev_bob'), { ...base, uid: 'bob', email: 'bob@test.msb', kind: 'vip' }));
+  });
+});

@@ -12,6 +12,11 @@ const Reports = lazy(() => import('./Reports'));
 const GalleryAdmin = lazy(() => import('./GalleryAdmin'));
 const VendorsAdmin = lazy(() => import('./VendorsAdmin'));
 const NotifyAdmin = lazy(() => import('./NotifyAdmin'));
+const SiteContentAdmin = lazy(() => import('./SiteContentAdmin'));
+const NewsAdmin = lazy(() => import('./NewsAdmin'));
+const Overview = lazy(() => import('./Overview'));
+const SiteErrors = lazy(() => import('./SiteErrors'));
+const MessagesAdmin = lazy(() => import('./MessagesAdmin'));
 const UsersAdmin = lazy(() => import('./UsersAdmin'));
 const ActivityLog = lazy(() => import('./ActivityLog'));
 
@@ -36,13 +41,18 @@ export default function Dashboard() {
     );
 
   const tabs = [
+    { to: 'overview', label: 'Overview', ok: can.dashboard(role) },
     { to: 'events', label: 'Events', ok: can.events(role) },
     { to: 'reports', label: 'Reports', ok: can.reports(role) },
     { to: 'gallery', label: 'Gallery', ok: can.gallery(role) },
     { to: 'vendors', label: 'Vendors', ok: can.vendors(role) },
     { to: 'notify', label: 'Notify lists', ok: can.events(role) },
+    { to: 'news', label: 'News', ok: can.events(role) },
+    { to: 'messages', label: 'Messages', ok: can.events(role) },
+    { to: 'content', label: 'Site content', ok: can.content(role) },
     { to: 'users', label: 'Users and roles', ok: can.users(role) },
     { to: 'activity', label: 'Activity', ok: can.activity(role) },
+    { to: 'errors', label: 'Site errors', ok: can.activity(role) },
   ].filter((t) => t.ok);
   const first = tabs[0]?.to;
 
@@ -74,14 +84,19 @@ export default function Dashboard() {
         <Suspense fallback={<Skeleton className="h-60" />}>
           <Routes>
             {first ? <Route index element={<Navigate to={first} replace />} /> : <Route index element={<p className="text-ink-soft">Use the door scanner to check tickets.</p>} />}
+            <Route path="overview" element={<Overview />} />
             {can.events(role) && <Route path="events" element={<EventsAdmin />} />}
             {can.events(role) && <Route path="events/:id" element={<EventEditor />} />}
             {can.reports(role) && <Route path="reports" element={<Reports />} />}
             {can.gallery(role) && <Route path="gallery" element={<GalleryAdmin />} />}
             {can.vendors(role) && <Route path="vendors" element={<VendorsAdmin />} />}
             {can.events(role) && <Route path="notify" element={<NotifyAdmin />} />}
+            {can.events(role) && <Route path="news" element={<NewsAdmin />} />}
+            {can.events(role) && <Route path="messages" element={<MessagesAdmin />} />}
+            {can.content(role) && <Route path="content" element={<SiteContentAdmin />} />}
             {can.users(role) && <Route path="users" element={<UsersAdmin />} />}
             {can.activity(role) && <Route path="activity" element={<ActivityLog />} />}
+            {can.activity(role) && <Route path="errors" element={<SiteErrors />} />}
             <Route path="*" element={<p className="text-ink-soft">This area is not part of your role.</p>} />
           </Routes>
         </Suspense>

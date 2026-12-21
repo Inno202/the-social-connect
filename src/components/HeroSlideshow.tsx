@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
-import { heroImg } from '../lib/data';
+import { heroImg, posterImg } from '../lib/data';
+import { useMediaVersion } from '../lib/media';
+
+/** Built-in slideshow photos have 640/1024/1600 versions; gallery photos (picked in Site content) use their own sizes. */
+export const slideImg = (src: string) => (src.startsWith('/brand/hero/') ? heroImg(src) : (posterImg(src) ?? { src: '' }));
 
 /** Full photo slideshow. No text or buttons on the photos: only pause and dots.
  *  Each slide's photo loads only when its turn is near (current, next and previous). */
 export function HeroSlideshow({ slides, interval = 6000 }: { slides: { src: string; alt: string; position?: string }[]; interval?: number }) {
+  useMediaVersion(); // re-render when a photo stored in the database arrives
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(true);
   const n = slides.length;
@@ -24,7 +29,7 @@ export function HeroSlideshow({ slides, interval = 6000 }: { slides: { src: stri
       <div className="relative band h-[calc(100svh-200px)] min-h-[340px] max-h-[860px]">
         {slides.map((s, k) => {
           const near = k === i || k === (i + 1) % n || k === (i - 1 + n) % n;
-          const img = heroImg(s.src);
+          const img = slideImg(s.src);
           return (
             <div key={s.src} className="slide absolute inset-0" data-active={k === i} aria-hidden={k !== i} role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}`}>
               {near && (

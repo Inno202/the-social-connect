@@ -25,7 +25,8 @@ service cloud.firestore {
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function strList(v, maxItems) { return v is list && v.size() <= maxItems; }
     function imageRef(v) {
-      return v is string && (v == '' || v.matches('^https://res[.]cloudinary[.]com/[A-Za-z0-9_./,-]+$') || v.matches('^/(posters|photos)/[a-z0-9-]+$'));
+      return v is string && (v == '' || v.matches('^https://res[.]cloudinary[.]com/[A-Za-z0-9_./,-]+$') || v.matches('^/(posters|photos)/[a-z0-9-]+$')
+        || v.matches('^media/[A-Za-z0-9]{20}$'));
     }
 
     // ---------- Users ----------
@@ -145,7 +146,8 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || hasRole(['SUPER_ADMIN', 'ADMIN', 'EVENT_MANAGER', 'FINANCE']));
+      // resource == null: a checkout may look up its own new order id first, to make sure a retry never orders twice.
+      allow read: if signedIn() && (resource == null || resource.data.uid == request.auth.uid || hasRole(['SUPER_ADMIN', 'ADMIN', 'EVENT_MANAGER', 'FINANCE']));
       allow create: if validOrder(orderId);
     }
 
@@ -293,7 +295,8 @@ service cloud.firestore {
     // One entry per account per event, with the account's own email. Staff read and export the list.
     match /notify/{id} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['uid', 'eventId', 'email', 'name', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'eventId', 'email', 'name', 'createdAt', 'kind'])
+        && (!('kind' in request.resource.data) || request.resource.data.kind in ['onsale', 'waitlist'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.eventId is string
         && id == request.resource.data.eventId + '_' + request.auth.uid
@@ -354,6 +357,116 @@ service cloud.firestore {
         && request.resource.data.reviewedBy == request.auth.uid
         && request.resource.data.reviewedAt == request.time;
       allow delete: if hasRole(['SUPER_ADMIN', 'ADMIN']);
+    }
+
+    // ---------- Photos stored in the database (uploads without Cloudinary) ----------
+    // A shrunk photo as a data: URL (WebP, JPEG or PNG), at most about 900,000 characters so the document stays
+    // under Firestore's 1 MiB limit. Public to read; event staff add and remove them; never edited.
+    match /media/{id} {
+      allow read: if true;
+      allow create: if eventStaff()
+        && request.resource.data.keys().hasOnly(['data', 'w', 'h', 'folder', 'createdBy', 'createdAt'])
+        && request.resource.data.data is string && request.resource.data.data.size() <= 950000
+        && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')
+        && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 4000
+        && request.resource.data.h is int && request.resource.data.h > 0 && request.resource.data.h <= 4000
+        && request.resource.data.folder in ['posters', 'gallery', 'lineup', 'news']
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if eventStaff();
+    }
+
+    // ---------- Contact messages (Contact page → Dashboard → Messages) ----------
+    // Anyone may send one (checked here: lengths, email, allowed subjects, nothing extra). Event staff read them and
+    // mark them handled; admins delete them.
+    match /messages/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'subject', 'message', 'handled', 'createdAt', 'uid'])
+        && str(request.resource.data.name, 2, 80)
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && request.resource.data.phone is string && (request.resource.data.phone == '' || request.resource.data.phone.matches('^[0-9 +()-]{7,20}$'))
+        && request.resource.data.subject in ['tickets', 'vendors', 'partners', 'media', 'other']
+        && str(request.resource.data.message, 10, 3000)
+        && request.resource.data.handled == false
+        && request.resource.data.createdAt == request.time
+        && (request.resource.data.uid == null || (signedIn() && request.resource.data.uid == request.auth.uid));
+      allow read: if eventStaff();
+      allow update: if eventStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handled', 'handledBy', 'handledAt'])
+        && request.resource.data.handled is bool
+        && request.resource.data.handledBy == request.auth.uid
+        && request.resource.data.handledAt == request.time;
+      allow delete: if hasRole(['SUPER_ADMIN', 'ADMIN']);
+    }
+
+    // ---------- News (News page → Dashboard → News) ----------
+    // Published posts are public; drafts only for event staff, who write and remove posts.
+    function validNews(id, d) {
+      return id.matches('^[a-z0-9-]{3,70}$')
+        && d.keys().hasOnly(['title', 'summary', 'body', 'cover', 'coverAlt', 'eventId', 'status', 'publishedAt', 'createdAt', 'updatedAt', 'updatedBy'])
+        && str(d.title, 3, 120) && str(d.summary, 0, 300) && str(d.body, 0, 8000)
+        && imageRef(d.cover) && str(d.coverAlt, 0, 150)
+        && d.eventId is string && d.eventId.size() <= 80
+        && d.status in ['draft', 'published']
+        && (d.publishedAt == null || d.publishedAt is timestamp)
+        && (d.status == 'draft' || d.publishedAt is timestamp)
+        && d.createdAt is timestamp
+        && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+    }
+    match /news/{id} {
+      allow read: if resource.data.status == 'published' || eventStaff();
+      allow create: if eventStaff() && validNews(id, request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if eventStaff() && validNews(id, request.resource.data) && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if eventStaff();
+    }
+
+    // ---------- Site content (Dashboard → Site content) ----------
+    // One document, content/site. Anyone may read it; super admins and admins save it. List items (about sections,
+    // partners, slideshow photos) cannot be checked one by one in rules, so lists are size-capped here and every item
+    // is checked again in the browser before it is shown (src/lib/content.tsx: text only, https links only).
+    function siteLink(v) {
+      return v is string && (v == '' || v.matches('^https://[^ <>"]{3,200}$') || v.matches('^/[A-Za-z0-9/_#?=&.-]{0,200}$'));
+    }
+    function optEmail(v) { return v is string && (v == '' || (v.size() <= 120 && v.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'))); }
+    function validContent(d) {
+      return d.keys().hasOnly(['notice', 'contact', 'socials', 'company', 'about', 'partners', 'heroSlides', 'updatedAt', 'updatedBy'])
+        && d.updatedAt == request.time && d.updatedBy == request.auth.uid
+        && d.notice is map && d.notice.keys().hasOnly(['on', 'text', 'link', 'linkLabel'])
+        && d.notice.on is bool && str(d.notice.text, 0, 160) && siteLink(d.notice.link) && str(d.notice.linkLabel, 0, 40)
+        && d.contact is map && d.contact.keys().hasOnly(['email', 'phone', 'whatsapp', 'address', 'hours'])
+        && optEmail(d.contact.email) && str(d.contact.phone, 0, 20) && str(d.contact.whatsapp, 0, 20)
+        && str(d.contact.address, 0, 200) && str(d.contact.hours, 0, 120)
+        && d.socials is map && d.socials.keys().hasOnly(['facebook', 'instagram', 'tiktok', 'x', 'youtube'])
+        && siteLink(d.socials.facebook) && siteLink(d.socials.instagram) && siteLink(d.socials.tiktok)
+        && siteLink(d.socials.x) && siteLink(d.socials.youtube)
+        && d.company is map && d.company.keys().hasOnly(['legalName', 'regNo', 'address', 'infoOfficer', 'infoOfficerEmail', 'refundPolicy', 'retention'])
+        && str(d.company.legalName, 0, 120) && str(d.company.regNo, 0, 40) && str(d.company.address, 0, 200)
+        && str(d.company.infoOfficer, 0, 80) && optEmail(d.company.infoOfficerEmail)
+        && str(d.company.refundPolicy, 0, 3000) && str(d.company.retention, 0, 120)
+        && d.about is list && d.about.size() <= 8
+        && d.partners is list && d.partners.size() <= 24
+        && d.heroSlides is list && d.heroSlides.size() <= 8;
+    }
+    match /content/{id} {
+      allow read: if true;
+      allow create, update: if id == 'site' && hasRole(['SUPER_ADMIN', 'ADMIN']) && validContent(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ---------- Site error log (append-only; super admins read) ----------
+    // Short, personal-detail-free reports of problems visitors ran into (src/lib/errorLog.ts).
+    match /error_log/{id} {
+      allow get, list: if hasRole(['SUPER_ADMIN']);
+      allow create: if request.resource.data.keys().hasOnly(['at', 'kind', 'code', 'message', 'page', 'browser', 'release', 'uid'])
+        && request.resource.data.at == request.time
+        && request.resource.data.kind in ['page', 'signin', 'checkout', 'scan', 'transfer', 'upload', 'form']
+        && str(request.resource.data.code, 1, 80) && str(request.resource.data.message, 0, 300)
+        && str(request.resource.data.page, 0, 200) && str(request.resource.data.browser, 0, 80)
+        && str(request.resource.data.release, 0, 40)
+        && request.resource.data.uid is string
+        && (request.resource.data.uid == '' || (signedIn() && request.resource.data.uid == request.auth.uid));
+      allow update, delete: if false;
     }
 
     // ---------- Activity log (append-only, super admin reads) ----------

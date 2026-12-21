@@ -3,6 +3,7 @@ import { collection, doc, onSnapshot, query, where, type DocumentData } from 'fi
 import { db, firebaseReady } from './firebase';
 import staticEvents from '../data/events.json';
 import staticGallery from '../data/gallery.json';
+import { MEDIA_RE, mediaImg } from './media';
 import imageSizes from '../data/imageSizes.json';
 import type { GalleryItem, MsbEvent, TicketType } from './types';
 
@@ -165,6 +166,8 @@ export function posterSrc(poster: string, size: 'sm' | 'lg' | 'jpg' = 'lg'): str
   }
   if (poster.startsWith('/posters/')) return asset(size === 'sm' ? `${poster}-sm.webp` : size === 'jpg' ? `${poster}.jpg` : `${poster}.webp`);
   if (poster.startsWith('/photos/')) return asset(size === 'sm' ? `${poster}-sm.webp` : `${poster}.webp`);
+  // A photo stored in the database: its data, once loaded (ensureMedia waits for it).
+  if (MEDIA_RE.test(poster)) return mediaImg(poster)?.src ?? '';
   return '';
 }
 
@@ -179,6 +182,7 @@ export function posterImg(poster: string): Img | null {
     return { src: t(1000), srcSet: `${t(400)} 400w, ${t(640)} 640w, ${t(1024)} 1024w, ${t(1600)} 1600w` };
   }
   if (/^https:\/\//.test(poster)) return { src: poster };
+  if (MEDIA_RE.test(poster)) return mediaImg(poster);
   if (!poster.startsWith('/posters/') && !poster.startsWith('/photos/')) return null;
   const size = SIZES[poster];
   const full = size?.[0] ?? 1000;

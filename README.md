@@ -21,6 +21,13 @@ Built in the Bokamoso style: React, Vite, Tailwind 4 and TypeScript, with Fireba
 | Tickets step (releases, VIP tables, free tickets, sold out / coming soon, gate price, promo code row switched off), cart, checkout (Tickets → Details → Pay → Success) | `src/pages/Tickets.tsx`, `Cart.tsx`, `Checkout.tsx`, `src/lib/checkout.ts` |
 | My tickets with QR codes, PDF download and "Send to a friend" (one-time transfer link, claimed at `/claim/<code>`); profile (name, password, delete) | `src/pages/MyTickets.tsx`, `Claim.tsx`, `Profile.tsx`, `src/lib/transfer.ts`, `src/lib/pdf.ts` |
 | Vendor applications (with or without an account); signed-in vendors see "Your applications" on the same page with status, staff message and stall fee (paid / not paid) | `src/pages/Vendors.tsx`, `src/components/VendorApplications.tsx`, `src/pages/dashboard/VendorsAdmin.tsx` |
+| News: list, post pages (pre-rendered with their own share previews) and a "Latest news" strip on Home; drafts for staff | `src/pages/News.tsx`, `NewsPost.tsx`, `src/lib/news.ts`, `src/pages/dashboard/NewsAdmin.tsx` |
+| Contact page (spam traps: hidden field and minimum time) and the staff Messages inbox | `src/pages/Contact.tsx`, `src/pages/dashboard/MessagesAdmin.tsx` |
+| Site content edited in the dashboard: site-wide notice, contact details, social links, company details for the legal pages, About text, partners, home slideshow | `src/lib/content.tsx`, `src/pages/dashboard/SiteContentAdmin.tsx` |
+| Photo uploads without Cloudinary: shrunk in the browser and stored in the database (`media/<id>`) | `src/lib/media.ts`, `src/lib/cloudinary.ts` |
+| Dashboard overview (what needs attention, next events, shortcuts) and the site error log for super admins | `src/pages/dashboard/Overview.tsx`, `SiteErrors.tsx`, `src/lib/errorLog.ts` |
+| Waiting list on sold-out events (with the notify list), "Copy all emails" for staff | `src/components/NotifyMe.tsx`, `src/pages/dashboard/NotifyAdmin.tsx` |
+| Safety nets: no double orders on retry, error screen and quiet reload after a new release, staff sign-out after 30 idle minutes on shared phones, cookie notice, "add to home screen" offer | `src/lib/checkout.ts`, `src/components/ErrorBoundary.tsx`, `src/lib/updates.ts`, `src/lib/auth.tsx`, `src/components/CookieNotice.tsx`, `InstallOffer.tsx` |
 | Busy-sale waiting room: checkout retries automatically behind a "You are in the line" screen | `src/lib/queue.ts`, `src/components/WaitingRoom.tsx` |
 | Search and sharing: per-page head tags, schema.org Event data, sitemap.xml, robots.txt | `src/lib/seo.ts`, `scripts/prerender.mjs` |
 | Gallery with full-screen viewer | `src/pages/Gallery.tsx`, `src/components/PhotoViewer.tsx` |
@@ -156,3 +163,13 @@ GitHub Pages cannot send security headers, so the Content-Security-Policy and re
 | 18 | Security headers | GitHub Pages: CSP and referrer policy in a `<meta>` tag, plus a frame-busting script (a meta tag cannot block framing). `firebase.json` sends the full set as headers if you ever move to Firebase Hosting. |
 | 19 | Force HTTPS | GitHub Pages forces HTTPS for github.io (tick "Enforce HTTPS" for a custom domain); the CSP adds `upgrade-insecure-requests`. |
 | 20 | Scan dependencies | Done: `npm audit --omit=dev` reports 0. Remaining moderate advisories are in development tools only (firebase-tools). Turn on Dependabot in GitHub settings. |
+
+## Publishing extras (optional)
+
+- `scripts/keep-previous-assets.mjs` keeps the previous release's script files online, so a tab left open on the old
+  version can still move between pages after a publish. To use it, add one step to `.github/workflows/pages.yml`
+  after Build: `run: node scripts/keep-previous-assets.mjs` (with the same `VITE_BASE` as the build). Without it,
+  such a tab reloads itself onto the new version the first time a page fails to load (`src/lib/updates.ts`).
+- The build reads saved site content and published news from Firestore's public REST address and bakes them into the
+  pre-rendered pages. Publish again after posting news to give a post its own pre-rendered page and link preview; the
+  post works on the site straight away either way.

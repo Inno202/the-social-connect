@@ -1,6 +1,6 @@
 import type { MsbEvent } from './types';
-import { STATIC_EVENTS, posterSrc, heroImg } from './data';
-import { HERO_SLIDES } from '../data/site';
+import { STATIC_EVENTS, posterSrc, heroImg, posterImg } from './data';
+import { mergeContent } from './content';
 
 /** Page head for the pre-rendered public pages: title, description, canonical link, share cards and
  *  structured data (schema.org) so search engines and WhatsApp / Facebook previews show the right thing. */
@@ -15,6 +15,8 @@ const PAGES: Record<string, { title: string; desc: string; image?: string }> = {
   '/about': { title: 'About | MSB Events', desc: 'MSB Events puts on the Matjhabeng Blow festivals, activations and the MSB Fun Walk & Family Day in Welkom, Free State.', image: '/photos/festival-crowd-day-stage.webp' },
   '/events': { title: 'Events | MSB Events', desc: 'Upcoming MSB events in Matjhabeng: festivals, activations and family days. See dates, line-ups and tickets.', image: '/photos/summerblow-field-blue-sky.webp' },
   '/gallery': { title: 'Gallery | MSB Events', desc: 'Photos and posters from MSB Events: Spring Blow, Soulful Blow, Summer Blow, Spin Blow and the MSB Fun Walk.', image: '/photos/festival-aerial-night.webp' },
+  '/news': { title: 'News | MSB Events', desc: 'News from MSB Events: line-ups, ticket releases and updates on the Blow festivals and the MSB Fun Walk.', image: '/photos/festival-performer-fist-night.webp' },
+  '/contact': { title: 'Contact | MSB Events', desc: 'Contact MSB Events about tickets, vendor stalls, partnerships and the press.', image: '/photos/festival-crowd-denim.webp' },
   '/vendors': { title: 'Become a vendor | MSB Events', desc: 'Sell food, drinks, clothing or services at an MSB event. Apply for a stall online.', image: '/photos/festival-crowd-chairs.webp' },
   '/terms': { title: 'Terms | MSB Events', desc: 'Terms for buying tickets and attending MSB events.' },
   '/privacy': { title: 'Privacy | MSB Events', desc: 'How MSB Events handles your personal information under POPIA.' },
@@ -76,7 +78,18 @@ export function headFor(route: string, site: string): { title: string; html: str
   const ld: unknown[] = [];
 
   const ev = route.startsWith('/events/') ? STATIC_EVENTS.find((e) => `/events/${e.id}` === route) : undefined;
-  if (ev) {
+  const news = route.startsWith('/news/')
+    ? ((globalThis as { __MSB_NEWS__?: { id: string; title?: string; summary?: string; cover?: string; publishedAt?: string }[] }).__MSB_NEWS__ ?? []).find((n) => `/news/${n.id}` === route)
+    : undefined;
+  if (news) {
+    title = `${news.title ?? 'News'} | MSB Events`;
+    desc = clip(news.summary || news.title || DEFAULT_DESC);
+    // Only photo links (Cloudinary or the site's own) work as share pictures; photos kept in the database do not.
+    if (news.cover && /^https:\/\/res\.cloudinary\.com\//.test(news.cover)) image = news.cover.replace('/upload/', '/upload/c_limit,w_1200,f_jpg,q_auto/');
+    else if (news.cover && /^\/(posters|photos)\//.test(news.cover)) image = abs(`${news.cover}.webp`);
+    type = 'article';
+    ld.push({ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: news.title, description: news.summary, image: [image], datePublished: news.publishedAt, publisher: { '@type': 'Organization', name: SITE_NAME, url: site } });
+  } else if (ev) {
     title = `${ev.title} | MSB Events`;
     desc = clip(ev.description || `${ev.title} in ${ev.town}.`);
     const poster = posterSrc(ev.poster, 'jpg');
@@ -101,7 +114,7 @@ export function headFor(route: string, site: string): { title: string; html: str
 
   const tags = [
     // Home: start fetching the first slideshow photo straight away (it is the biggest thing on screen).
-    ...(route === '/' ? (() => { const h = heroImg(HERO_SLIDES[0].src); return [`<link rel="preload" as="image" href="${esc(h.src)}" imagesrcset="${esc(h.srcSet ?? '')}" imagesizes="100vw" fetchpriority="high" />`]; })() : []),
+    ...(route === '/' ? (() => { const first = mergeContent((globalThis as { __MSB_CONTENT__?: unknown }).__MSB_CONTENT__).heroSlides[0].src; const h = first.startsWith('/brand/hero/') ? heroImg(first) : (posterImg(first) ?? heroImg(first)); return [`<link rel="preload" as="image" href="${esc(h.src)}" imagesrcset="${esc(h.srcSet ?? '')}" imagesizes="100vw" fetchpriority="high" />`]; })() : []),
     `<link rel="canonical" href="${esc(url)}" />`,
     `<meta property="og:site_name" content="${SITE_NAME}" />`,
     `<meta property="og:type" content="${type}" />`,

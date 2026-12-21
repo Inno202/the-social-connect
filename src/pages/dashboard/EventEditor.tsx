@@ -6,10 +6,11 @@ import { db } from '../../lib/firebase';
 import { toEvent, toType } from '../../lib/data';
 import { Poster } from '../../components/Poster';
 import { CharCount, Dialog, Skeleton, Spinner, toast } from '../../components/ui';
-import { cloudinaryReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
+import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
 import { rands } from '../../lib/format';
 import { CATEGORY_LABEL, type Category, type MsbEvent, type TicketType } from '../../lib/types';
 import { saveEvent, slugify } from './adminData';
+import { useMediaVersion } from '../../lib/media';
 
 const blankEvent = (): MsbEvent => ({
   id: '', title: '', shortTitle: '', category: 'festival', startsAt: '', endsAt: null, gatesOpen: null, timeTbc: false, venue: '', address: '',
@@ -116,6 +117,7 @@ function TicketTypeDialog({ value, all, onSave, onClose }: { value: TicketType |
 }
 
 export default function EventEditor() {
+  useMediaVersion(); // re-render when a photo stored in the database arrives
   const { id } = useParams();
   const isNew = id === 'new';
   const nav = useNavigate();
@@ -228,13 +230,13 @@ export default function EventEditor() {
           <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-mist max-w-[10rem]"><Poster event={ev} sizes="160px" /></div>
           <div className="space-y-4 min-w-0">
             <h3 id="poster-h" className="t-card">Poster</h3>
-            <label className="btn btn-outline" aria-disabled={!cloudinaryReady}>
+            <label className="btn btn-outline" aria-disabled={!uploadsReady}>
               {uploading && <Spinner label="Uploading" />} Upload poster
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 className="sr-only"
-                disabled={!cloudinaryReady || uploading}
+                disabled={!uploadsReady || uploading}
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
@@ -245,7 +247,7 @@ export default function EventEditor() {
                 }}
               />
             </label>
-            {!cloudinaryReady && <p className="field-help">Uploads switch on once Cloudinary is set up. Until then, paste a link below.</p>}
+            {!cloudinaryReady && <p className="field-help">Photos are shrunk to 1600 px and kept in the site's database. You can also paste a Cloudinary link below.</p>}
             <Field id="poster" label="Poster link" error={errors.poster}>
               <input id="poster" type="url" inputMode="url" className="field" value={ev.poster} onChange={(e) => set({ poster: e.target.value })} placeholder="https://res.cloudinary.com/…" {...err('poster')} />
             </Field>

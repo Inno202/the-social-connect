@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { qrDataUrl } from './qr';
 import { asset, posterSrc } from './data';
+import { ensureMedia } from './media';
 import { longDate, rands } from './format';
 import type { Ticket } from './types';
 
@@ -124,6 +125,7 @@ export async function ticketPdf(t: Ticket): Promise<Blob> {
 }
 
 export async function downloadTicket(t: Ticket) {
+  await ensureMedia(t.poster);
   const blob = await ticketPdf(t);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

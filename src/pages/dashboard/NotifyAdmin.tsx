@@ -7,7 +7,7 @@ import { Skeleton, Spinner, confirmAction, toast } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
 import { csvCell } from './Reports';
 
-interface Entry { id: string; uid: string; eventId: string; email: string; name: string; createdAt: Timestamp | null }
+interface Entry { id: string; uid: string; eventId: string; email: string; name: string; createdAt: Timestamp | null; kind?: 'onsale' | 'waitlist' }
 
 /** People who asked to be told when tickets go on sale, per event, with a CSV export for messaging them. */
 export default function NotifyAdmin() {
@@ -33,7 +33,7 @@ export default function NotifyAdmin() {
 
   function exportCsv() {
     if (!ev) return;
-    const rows = [['Name', 'Email', 'Added'], ...list.map((e) => [e.name, e.email, e.createdAt ? new Date(e.createdAt.toMillis()).toISOString() : ''])];
+    const rows = [['Name', 'Email', 'List', 'Added'], ...list.map((e) => [e.name, e.email, e.kind === 'waitlist' ? 'Waiting list' : 'On sale', e.createdAt ? new Date(e.createdAt.toMillis()).toISOString() : ''])];
     const url = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
@@ -60,8 +60,8 @@ export default function NotifyAdmin() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h2 className="t-section">Notify lists</h2>
-          <p className="text-ink-soft mt-1">People who asked to hear when tickets go on sale. Message them yourself when you open sales.</p>
+          <h2 className="t-section">Notify and waiting lists</h2>
+          <p className="text-ink-soft mt-1">People who asked to hear when tickets go on sale, and waiting lists for sold-out events. Message them yourself when tickets open or come back.</p>
         </div>
         {withEntries.length > 0 && (
           <div className="w-full sm:w-80">
@@ -79,6 +79,9 @@ export default function NotifyAdmin() {
           <div className="flex items-center justify-between gap-4">
             <p className="font-bold num">{list.length} {list.length === 1 ? 'person' : 'people'}</p>
             <div className="flex gap-2">
+              <button type="button" className="btn btn-outline" onClick={async () => {
+                try { await navigator.clipboard.writeText([...new Set(list.map((e) => e.email))].join(', ')); toast(`${list.length} email addresses copied. Paste them into BCC.`); } catch { toast('Could not copy. Use Export CSV instead.', 'error'); }
+              }}>Copy all emails</button>
               <button type="button" className="btn btn-outline" onClick={exportCsv}>Export CSV</button>
               <button type="button" className="btn btn-danger" disabled={clearing} onClick={clearList}>{clearing && <Spinner label="Clearing" />} Clear list</button>
             </div>
@@ -86,7 +89,7 @@ export default function NotifyAdmin() {
           <ul className="panel divide-y divide-line">
             {list.map((e) => (
               <li key={e.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 min-w-0">
-                <span className="font-semibold break-any">{e.name}</span>
+                <span className="font-semibold break-any">{e.name} {e.kind === 'waitlist' && <span className="pill bg-mist text-ink ml-1">Waiting list</span>}</span>
                 <span className="text-sm text-ink-soft break-any">{e.email}</span>
               </li>
             ))}

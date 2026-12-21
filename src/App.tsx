@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { ConfirmHost, Toasts, Spinner } from './components/ui';
 import Home from './pages/Home';
@@ -10,6 +11,9 @@ import Gallery from './pages/Gallery';
 import { Terms, Privacy, Cookies } from './pages/Legal';
 import NotFound from './pages/NotFound';
 import Vendors from './pages/Vendors';
+import News from './pages/News';
+import NewsPost from './pages/NewsPost';
+import Contact from './pages/Contact';
 
 const Tickets = lazy(() => import('./pages/Tickets'));
 const Cart = lazy(() => import('./pages/Cart'));
@@ -30,15 +34,17 @@ function Loading() {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <>
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/scan" element={<Scanner />} />
+          <Route path="/scan" element={<ErrorBoundary resetKey={pathname}><Scanner /></ErrorBoundary>} />
           <Route
             path="*"
             element={
               <Layout>
+                <ErrorBoundary resetKey={pathname}>
                 <Suspense fallback={<Loading />}>
                   <Routes>
                     <Route path="/" element={<Home />} />
@@ -54,6 +60,9 @@ export default function App() {
                     <Route path="/claim/:code" element={<Claim />} />
                     <Route path="/dashboard/*" element={<Dashboard />} />
                     <Route path="/gallery" element={<Gallery />} />
+                    <Route path="/news" element={<News />} />
+                    <Route path="/news/:id" element={<NewsPost />} />
+                    <Route path="/contact" element={<Contact />} />
                     <Route path="/vendors" element={<Vendors />} />
                     <Route path="/vendors/applications" element={<Navigate to="/vendors#my-applications" replace />} />
                     <Route path="/terms" element={<Terms />} />
@@ -62,6 +71,7 @@ export default function App() {
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </Suspense>
+                </ErrorBoundary>
               </Layout>
             }
           />

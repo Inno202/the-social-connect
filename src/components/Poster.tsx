@@ -1,5 +1,6 @@
 import { posterImg } from '../lib/data';
 import type { MsbEvent } from '../lib/types';
+import { useMediaVersion } from '../lib/media';
 
 function lum(hex: string) {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
@@ -19,6 +20,7 @@ export function textOn(hex: string): string {
 export function Poster({
   event, sizes = '(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw', className = '', eager = false, fit = 'cover',
 }: { event: Pick<MsbEvent, 'poster' | 'posterColor' | 'title' | 'shortTitle'>; sizes?: string; className?: string; eager?: boolean; fit?: 'cover' | 'contain' }) {
+  useMediaVersion(); // re-render when a photo stored in the database arrives
   const img = posterImg(event.poster);
   if (!img) {
     return (

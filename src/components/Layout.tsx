@@ -4,18 +4,38 @@ import { Menu, ShoppingBag, UserRound, X } from 'lucide-react';
 import { Logo } from './Logo';
 import { useCart } from '../lib/cart';
 import { useAuth, can } from '../lib/auth';
-import { PARTNERS } from '../data/site';
+import { phoneDigits, useSiteContent } from '../lib/content';
 import { useBackClose } from './ui';
 import { posterImg } from '../lib/data';
+import { CookieNotice } from './CookieNotice';
 
 const NAV = [
   { to: '/', label: 'Home' },
   { to: '/events', label: 'Events' },
   { to: '/tickets', label: 'Tickets' },
+  { to: '/news', label: 'News' },
   { to: '/gallery', label: 'Gallery' },
   { to: '/about', label: 'About' },
   { to: '/vendors', label: 'Become a vendor' },
+  { to: '/contact', label: 'Contact' },
 ];
+
+/** The site-wide notice staff switch on in Dashboard → Site content (under the menu, on every page). */
+function NoticeBar() {
+  const { notice } = useSiteContent();
+  if (!notice.on || !notice.text) return null;
+  const internal = notice.link.startsWith('/');
+  return (
+    <div className="bg-lime text-ink" role="region" aria-label="Notice">
+      <div className="wrap py-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-sm font-semibold">
+        <p className="break-any">{notice.text}</p>
+        {notice.link && notice.linkLabel && (internal
+          ? <Link to={notice.link} className="underline underline-offset-2 inline-flex min-h-[44px] items-center">{notice.linkLabel}</Link>
+          : <a href={notice.link} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 inline-flex min-h-[44px] items-center">{notice.linkLabel}</a>)}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Signed out: the nav, then a "Sign in" button on the far right.
@@ -111,10 +131,15 @@ export function AgeNotice({ className = '' }: { className?: string }) {
   );
 }
 
+const SOCIAL_LABEL = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', youtube: 'YouTube' } as const;
+
 export function Footer() {
+  const { partners, contact, socials } = useSiteContent();
+  const social = (Object.keys(SOCIAL_LABEL) as (keyof typeof SOCIAL_LABEL)[]).filter((k) => socials[k]);
   return (
     <footer className="bg-ink text-white mt-20 md:mt-28">
-      <div className="wrap py-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
+      <CookieNotice />
+      <div className="wrap py-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
         <div className="sm:col-span-2 lg:col-span-1">
           <Logo className="h-11 w-auto" />
           <p className="mt-5 max-w-[34ch] text-white/75">Events from Matjhabeng, Welkom, in the Free State. More than 5 years of MSB Events.</p>
@@ -123,15 +148,29 @@ export function Footer() {
         <div>
           <h2 className="eyebrow text-lime">Explore</h2>
           <ul className="mt-4">
-            {[['/events', 'Events'], ['/tickets', 'My tickets'], ['/gallery', 'Gallery'], ['/about', 'About'], ['/vendors', 'Become a vendor']].map(([to, l]) => (
+            {[['/events', 'Events'], ['/tickets', 'My tickets'], ['/news', 'News'], ['/gallery', 'Gallery'], ['/about', 'About'], ['/vendors', 'Become a vendor'], ['/contact', 'Contact']].map(([to, l]) => (
               <li key={to}><Link to={to} className="inline-flex min-h-[44px] min-w-[44px] items-center text-white/85 hover:text-lime">{l}</Link></li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h2 className="eyebrow text-lime">Get in touch</h2>
+          <ul className="mt-4 text-white/85">
+            {contact.email && <li><a href={`mailto:${contact.email}`} className="inline-flex min-h-[44px] items-center hover:text-lime break-any">{contact.email}</a></li>}
+            {contact.phone && <li><a href={`tel:+${phoneDigits(contact.phone)}`} className="inline-flex min-h-[44px] items-center hover:text-lime num">{contact.phone}</a></li>}
+            {contact.whatsapp && <li><a href={`https://wa.me/${phoneDigits(contact.whatsapp)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center hover:text-lime">WhatsApp us</a></li>}
+            <li><Link to="/contact" className="inline-flex min-h-[44px] items-center hover:text-lime">Send a message</Link></li>
+            {social.map((k) => (
+              <li key={k}><a href={socials[k]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center hover:text-lime">{SOCIAL_LABEL[k]}</a></li>
             ))}
           </ul>
         </div>
         <div>
           <h2 className="eyebrow text-lime">Partners</h2>
           <ul className="mt-4 space-y-1.5 text-white/75 text-sm">
-            {PARTNERS.map((p) => <li key={p}>{p}</li>)}
+            {partners.map((p) => (
+              <li key={p.name}>{p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer" className="hover:text-lime underline-offset-2 hover:underline">{p.name}</a> : p.name}</li>
+            ))}
           </ul>
         </div>
       </div>
@@ -157,6 +196,7 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh flex flex-col">
       <Header />
+      <NoticeBar />
       <main id="main" className="flex-1">{children}</main>
       <Footer />
     </div>

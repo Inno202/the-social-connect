@@ -4,8 +4,10 @@ import { PageHero } from '../components/Layout';
 import { PhotoViewer } from '../components/PhotoViewer';
 import { useGallery, posterImg } from '../lib/data';
 import { useTitle } from '../lib/useTitle';
+import { useMediaVersion } from '../lib/media';
 
 export default function Gallery() {
+  useMediaVersion(); // re-render when a photo stored in the database arrives
   useTitle('Gallery');
   const items = useGallery();
   const [open, setOpen] = useState<number | null>(null);

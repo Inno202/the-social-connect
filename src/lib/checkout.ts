@@ -1,4 +1,4 @@
-import { doc, collection, runTransaction, serverTimestamp, type Firestore } from 'firebase/firestore';
+import { doc, collection, getDoc, runTransaction, serverTimestamp, type Firestore } from 'firebase/firestore';
 import { toEvent, toType } from './data';
 import { releaseState, isPast } from './eventState';
 import type { CartLine } from './types';
@@ -12,12 +12,31 @@ export class CheckoutError extends Error {}
  * release's sold counter and the buyer's per-event holding move together, so counts can never drift.
  * No money is taken: there is no payment provider connected yet. Firestore rules check every value.
  */
-export async function issueLine(db: Firestore, uid: string, holderName: string, line: CartLine, guestNames: string[] = []): Promise<{ orderId: string; tickets: number }> {
-  const orderRef = doc(collection(db, 'orders'));
-  const orderId = orderRef.id;
+/** A fresh order id, made once per cart line BEFORE any retry, so a retry after an unclear failure (the order went
+ *  through but the answer was lost) finds the same order instead of issuing a second one. */
+export const newOrderId = (db: Firestore) => doc(collection(db, 'orders')).id;
+
+export async function issueLine(
+  db: Firestore, uid: string, holderName: string, line: CartLine, guestNames: string[] = [], orderId: string = newOrderId(db),
+): Promise<{ orderId: string; tickets: number; already?: boolean }> {
+  const orderRef = doc(db, 'orders', orderId);
   const eventRef = doc(db, 'events', line.eventId);
   const typeRef = doc(db, 'events', line.eventId, 'ticketTypes', line.typeId);
   const holdingRef = doc(db, 'holdings', `${uid}_${line.eventId}`);
+
+  // Already issued by an earlier try whose answer was lost: done, nothing more to write. (If this order id was never
+  // used, older database rules refuse the look-up: that also means "not ordered yet".) Even without this check the
+  // rules refuse a second order with the same id, so tickets can never be issued twice.
+  try {
+    const existing = await getDoc(orderRef);
+    if (existing.exists()) {
+      if (existing.data().uid !== uid) throw new CheckoutError('This order could not be completed. Please try again.');
+      return { orderId, tickets: existing.data().ticketCount as number, already: true };
+    }
+  } catch (e) {
+    if (e instanceof CheckoutError) throw e;
+    if ((e as { code?: string }).code !== 'permission-denied') throw e;
+  }
 
   return runTransaction(db, async (tx) => {
     const [evSnap, typeSnap, holdSnap] = await Promise.all([tx.get(eventRef), tx.get(typeRef), tx.get(holdingRef)]);

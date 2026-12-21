@@ -12,6 +12,7 @@ import { isPast } from '../lib/eventState';
 import { longDate, rands } from '../lib/format';
 import type { Ticket } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
+import { InstallOffer } from '../components/InstallOffer';
 import { cancelTransfer, createTransfer, myTransfers } from '../lib/transfer';
 import { whatsappLink } from '../lib/calendar';
 
@@ -272,6 +273,7 @@ export default function MyTickets() {
           </div>
         )}
         <ul className="space-y-3">{tickets?.map((t) => <TicketCard key={t.id} t={t} onOpen={() => setOpenId(t.id)} />)}</ul>
+        {tickets && tickets.length > 0 && <div className="mt-6"><InstallOffer reason="Open your tickets in one tap at the gate, even with weak signal." /></div>}
       </div>
       <TicketDialog t={open} onClose={() => setOpenId(null)} />
     </>

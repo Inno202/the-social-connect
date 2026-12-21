@@ -13,19 +13,24 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   reauthenticateWithPopup,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
   type User,
 } from 'firebase/auth';
 import { doc, onSnapshot, serverTimestamp, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import type { Role, UserProfile } from './types';
+import { toast } from '../components/ui';
 
 interface AuthState {
   user: User | null;
   profile: UserProfile | null;
   ready: boolean;
   signUp(name: string, email: string, password: string): Promise<void>;
-  signIn(email: string, password: string): Promise<void>;
-  signInWithGoogle(): Promise<void>;
+  /** `remember` false: this browser session only, and staff are signed out after STAFF_IDLE_MINUTES without use. */
+  signIn(email: string, password: string, remember?: boolean): Promise<void>;
+  signInWithGoogle(remember?: boolean): Promise<void>;
   /** True when the account signs in with a password (not only with Google). */
   hasPassword: boolean;
   signOut(): Promise<void>;
@@ -36,6 +41,17 @@ interface AuthState {
 }
 
 const Ctx = createContext<AuthState | null>(null);
+
+/** Staff on a shared phone (the door phone) who did not tick "Keep me signed in" are signed out after this long idle. */
+export const STAFF_IDLE_MINUTES = 30;
+const REMEMBER_KEY = 'msb-remember';
+export function rememberChoice(): boolean {
+  try { return localStorage.getItem(REMEMBER_KEY) !== '0'; } catch { return true; }
+}
+async function applyRemember(remember: boolean) {
+  try { localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0'); } catch { /* storage blocked */ }
+  if (auth) await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -77,6 +93,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Shared devices: staff who chose not to stay signed in are signed out after a while without use.
+  const staffSession = !!profile && profile.role !== 'USER';
+  useEffect(() => {
+    if (!auth || !staffSession || rememberChoice()) return;
+    const limit = STAFF_IDLE_MINUTES * 60_000;
+    let last = Date.now();
+    const seen = () => { last = Date.now(); };
+    const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
+    events.forEach((e) => window.addEventListener(e, seen, { passive: true }));
+    const t = setInterval(() => {
+      if (Date.now() - last < limit) return;
+      clearInterval(t);
+      void fbSignOut(auth!).then(() => toast(`You were signed out after ${STAFF_IDLE_MINUTES} minutes without use.`));
+    }, 30_000);
+    return () => {
+      clearInterval(t);
+      events.forEach((e) => window.removeEventListener(e, seen));
+    };
+  }, [staffSession]);
+
   const value: AuthState = {
     user,
     profile,
@@ -93,12 +129,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         createdAt: serverTimestamp(),
       });
     },
-    async signIn(email, password) {
+    async signIn(email, password, remember = true) {
       if (!auth) throw new Error('Accounts are not set up yet.');
+      await applyRemember(remember);
       await signInWithEmailAndPassword(auth, email.trim(), password);
     },
-    async signInWithGoogle() {
+    async signInWithGoogle(remember = true) {
       if (!auth) throw new Error('Accounts are not set up yet.');
+      await applyRemember(remember);
       await signInWithPopup(auth, new GoogleAuthProvider());
     },
     hasPassword: Boolean(user?.providerData.some((p) => p.providerId === 'password')),
@@ -144,6 +182,7 @@ export const can = {
   reports: (r?: Role) => r === 'SUPER_ADMIN' || r === 'ADMIN' || r === 'EVENT_MANAGER' || r === 'FINANCE',
   gallery: (r?: Role) => r === 'SUPER_ADMIN' || r === 'ADMIN' || r === 'EVENT_MANAGER',
   vendors: (r?: Role) => r === 'SUPER_ADMIN' || r === 'ADMIN' || r === 'EVENT_MANAGER',
+  content: (r?: Role) => r === 'SUPER_ADMIN' || r === 'ADMIN',
   users: (r?: Role) => r === 'SUPER_ADMIN',
   activity: (r?: Role) => r === 'SUPER_ADMIN',
   scan: (r?: Role) => r === 'SUPER_ADMIN' || r === 'ADMIN' || r === 'EVENT_MANAGER' || r === 'TICKET_SCANNER',

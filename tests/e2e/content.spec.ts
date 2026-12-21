@@ -1,0 +1,181 @@
+import { test, expect } from '@playwright/test';
+import { checkA11y, checkLayout, settle, shot, signIn, watchErrors } from './helpers';
+
+const stamp = Date.now();
+const PHOTO = 'tests/e2e/fixtures/photo.png';
+
+test.describe.configure({ mode: 'serial' });
+
+test('contact form: a visitor sends a message, staff read it and mark it handled', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+  await page.goto('/contact');
+  await settle(page, 800);
+  // Empty form: errors in words, focus on the first one.
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('Enter your name.')).toBeVisible();
+  await expect(page.getByLabel('Your name')).toBeFocused();
+  await page.getByLabel('Your name').fill('Palesa Test');
+  await page.getByLabel('Email').fill(`palesa${stamp}@example.com`);
+  await page.getByLabel('About').selectOption('vendors');
+  await page.getByLabel('Message', { exact: true }).fill(`Do you still have stall space for Summer Blow? (${stamp})`);
+  await checkLayout(page, 'contact filled @390');
+  await checkA11y(page, 'contact');
+  await page.waitForTimeout(3200); // the form ignores anything sent within 3 seconds of opening (bots)
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByRole('heading', { name: /Message sent/ })).toBeVisible();
+  await shot(page, 'contact-sent-phone', false);
+  expect(errors).toEqual([]);
+  await ctx.close();
+
+  const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const sp = await staff.newPage();
+  await signIn(sp, 'manager@msb.test', undefined, '/dashboard/messages');
+  await sp.goto('/dashboard/messages');
+  const card = sp.locator('li', { hasText: `(${stamp})` });
+  await expect(card).toBeVisible();
+  await expect(card.getByText('Vendors and stalls')).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Reply by email' })).toHaveAttribute('href', /^mailto:palesa/);
+  await card.getByRole('button', { name: 'Mark as handled' }).click();
+  await expect(sp.getByText('Marked as handled.')).toBeVisible();
+  await checkLayout(sp, 'messages @1280');
+  await checkA11y(sp, 'messages');
+  await shot(sp, 'dashboard-messages', false);
+  await staff.close();
+});
+
+test('site content: an admin sets the notice, contact details and company details; the site shows them', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  await signIn(page, 'admin@msb.test', undefined, '/dashboard/content');
+  await page.goto('/dashboard/content');
+  await settle(page, 1000);
+  await page.getByLabel('Show the notice').check();
+  await page.getByLabel('Notice', { exact: true }).fill('Test Night tickets are on sale now');
+  await page.getByLabel('Link (optional)').fill('/events/demo-test-night-2026');
+  await page.getByLabel('Link text').fill('Get tickets');
+  await page.getByLabel('Email', { exact: true }).fill('hello@msb-test.co.za');
+  await page.getByLabel('Registered name').fill('MSB Events Test (Pty) Ltd');
+  // A bad link is refused in words.
+  await page.getByLabel('Instagram').fill('instagram.com/msb');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Use the full https:// link.')).toBeVisible();
+  await page.getByLabel('Instagram').fill('https://www.instagram.com/msbevents');
+  await checkLayout(page, 'site content @1280');
+  await checkA11y(page, 'site content');
+  await shot(page, 'dashboard-site-content');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Saved. The site shows it straight away.')).toBeVisible();
+
+  const visitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const v = await visitor.newPage();
+  await v.goto('/');
+  await settle(v, 1200);
+  const notice = v.getByRole('region', { name: 'Notice' });
+  await expect(notice).toContainText('Test Night tickets are on sale now');
+  await expect(notice.getByRole('link', { name: 'Get tickets' })).toHaveAttribute('href', '/events/demo-test-night-2026');
+  await expect(v.getByRole('contentinfo').getByRole('link', { name: 'hello@msb-test.co.za' })).toBeVisible();
+  await expect(v.getByRole('contentinfo').getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/msbevents');
+  await checkLayout(v, 'home with notice @390');
+  await v.goto('/terms');
+  await settle(v, 800);
+  await expect(v.getByText(/MSB Events Test \(Pty\) Ltd/)).toBeVisible();
+  await expect(v.locator('article').getByText(/hello@msb-test.co.za/)).toBeVisible();
+  await visitor.close();
+
+  // Switch the notice off again so other tests see the usual pages.
+  await page.getByLabel('Show the notice').uncheck();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Saved. The site shows it straight away.')).toBeVisible();
+  await ctx.close();
+});
+
+test('photos upload without Cloudinary: the gallery shows a photo stored in the database', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+  await signIn(page, 'manager@msb.test', undefined, '/dashboard/gallery');
+  await page.goto('/dashboard/gallery');
+  await page.getByRole('button', { name: 'Add a photo' }).click();
+  const dlg = page.locator('dialog[open]');
+  await dlg.locator('input[type=file]').setInputFiles(PHOTO);
+  await expect(dlg.getByLabel('Photo link')).toHaveValue(/^media\/[A-Za-z0-9]{20}$/, { timeout: 15000 });
+  await dlg.getByLabel('Event').fill(`Upload test ${stamp}`);
+  await dlg.getByLabel('What is in the photo').fill('Lime and green stripes with a white circle');
+  await dlg.getByRole('button', { name: 'Add to gallery' }).click();
+  await expect(dlg).toBeHidden();
+  await page.goto('/gallery');
+  await settle(page, 1500);
+  const img = page.getByRole('button', { name: 'Open photo: Lime and green stripes with a white circle' }).locator('img');
+  await expect(img).toHaveAttribute('src', /^data:image\/(webp|jpeg);base64,/);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('news: staff write a draft, publish it with a photo, and it shows on the News page and the home page', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+  await signIn(page, 'manager@msb.test', undefined, '/dashboard/news');
+  await page.goto('/dashboard/news');
+  await page.getByRole('button', { name: 'New post' }).click();
+  const dlg = page.locator('dialog[open]');
+  await dlg.getByLabel('Title').fill(`Test Night line-up ${stamp}`);
+  await dlg.getByLabel('Summary (shown on the card)').fill('The full line-up for the demo night is out.');
+  await dlg.getByLabel('Post').fill('First paragraph of the post.\n\nSecond paragraph, with the set times.');
+  await dlg.locator('input[type=file]').setInputFiles(PHOTO);
+  await expect(dlg.getByLabel('What is in the photo')).toBeVisible({ timeout: 15000 });
+  await dlg.getByLabel('What is in the photo').fill('Stripes and a circle');
+  await dlg.getByLabel('Link to an event (optional)').selectOption('demo-test-night-2026');
+  await checkA11y(page, 'news editor');
+  await dlg.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Saved as a draft. Only staff can see it.')).toBeVisible();
+
+  // A draft is not public.
+  const visitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const v = await visitor.newPage();
+  await v.goto('/news');
+  await settle(v, 1200);
+  await expect(v.getByText(`Test Night line-up ${stamp}`)).toHaveCount(0);
+
+  await page.locator('li', { hasText: `Test Night line-up ${stamp}` }).getByRole('button', { name: /^Edit/ }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByText('Published on the News page.')).toBeVisible();
+  await checkLayout(page, 'news admin @1280');
+  await shot(page, 'dashboard-news', false);
+
+  await v.reload();
+  await settle(v, 1500);
+  await v.getByRole('link', { name: new RegExp(`Test Night line-up ${stamp}`) }).click();
+  await expect(v.getByRole('heading', { level: 1, name: `Test Night line-up ${stamp}` })).toBeVisible();
+  await expect(v.getByText('Second paragraph, with the set times.')).toBeVisible();
+  await expect(v.getByRole('link', { name: /See Test Night/ })).toBeVisible();
+  await checkLayout(v, 'news post @390');
+  await checkA11y(v, 'news post');
+  await shot(v, 'news-post-phone');
+  await v.goto('/');
+  await settle(v, 1500);
+  await expect(v.getByRole('heading', { name: /Latest news/i })).toBeVisible();
+  await visitor.close();
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('dashboard overview and site errors', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  await signIn(page, 'super@msb.test', undefined, '/dashboard');
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/dashboard\/overview$/);
+  await expect(page.getByRole('heading', { name: /Needs attention/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /New messages/ })).toBeVisible();
+  await checkLayout(page, 'overview @1280');
+  await checkA11y(page, 'overview');
+  await shot(page, 'dashboard-overview', false);
+  await page.goto('/dashboard/errors');
+  await page.getByRole('button', { name: 'Send a test report' }).click();
+  await expect(page.getByText('Test report from the dashboard')).toBeVisible({ timeout: 10000 });
+  await checkLayout(page, 'site errors @1280');
+  await ctx.close();
+});

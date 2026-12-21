@@ -34,6 +34,12 @@ async function putEvent(e) {
   }
 }
 
+/** Demo events always lie ahead: a date `days` from today at the given South African time (ISO with +02:00). */
+const ahead = (days, hhmm) => {
+  const d = new Date(Date.now() + days * 864e5 + 2 * 3600e3).toISOString().slice(0, 10);
+  return `${d}T${hhmm}:00+02:00`;
+};
+
 const base = {
   gatesOpen: null, timeTbc: false, town: 'Welkom', mapQuery: '', is18Plus: true, houseRules: [], amenities: [], refundPolicy: '',
   lineup: [], externalUrl: '', externalSeller: '', gatePrice: null, status: 'published',
@@ -45,7 +51,7 @@ const DEMO = [
     title: 'MSB Test Night (demo event)',
     shortTitle: 'Test Night',
     category: 'festival',
-    startsAt: '2026-12-12T18:00:00+02:00',
+    startsAt: ahead(21, '18:00'),
     gatesOpen: '17:00',
     venue: 'Demo venue',
     address: 'For testing only',
@@ -72,7 +78,7 @@ const DEMO = [
     title: 'Test Activation (demo event)',
     shortTitle: 'Test Activation',
     category: 'activation',
-    startsAt: '2026-12-05T14:00:00+02:00',
+    startsAt: ahead(14, '14:00'),
     venue: 'Demo venue',
     address: 'For testing only',
     poster: '',
@@ -89,7 +95,7 @@ const DEMO = [
     title: 'Test Coming Soon (demo event)',
     shortTitle: 'Test Soon',
     category: 'festival',
-    startsAt: '2026-12-19T12:00:00+02:00',
+    startsAt: ahead(28, '12:00'),
     venue: 'Demo venue',
     address: 'For testing only',
     poster: '',

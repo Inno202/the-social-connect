@@ -38,8 +38,11 @@ export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env } as Record<string, string>;
   // "/" locally and on a custom domain; "/<repository>/" on GitHub Pages (set by the deploy workflow).
   const base = env.VITE_BASE || '/';
+  // Release name for the error log: the commit on GitHub, the date locally.
+  const release = (process.env.GITHUB_SHA || '').slice(0, 7) || `local-${new Date().toISOString().slice(0, 10)}`;
   return {
     base,
+    define: { __RELEASE__: JSON.stringify(release) },
     plugins: [
       react(),
       tailwindcss(),

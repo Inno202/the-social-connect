@@ -11,6 +11,8 @@ const PUBLIC = [
   ['/events/demo-test-night-2026', 'event-page-demo'],
   ['/events/demo-test-night-2026/tickets', 'tickets'],
   ['/gallery', 'gallery'],
+  ['/news', 'news'],
+  ['/contact', 'contact'],
   ['/about', 'about'],
   ['/vendors', 'vendors'],
   ['/terms', 'terms'],
@@ -22,7 +24,7 @@ const PUBLIC = [
   ['/no-such-page', 'not-found'],
 ] as const;
 
-const SHOT_PAGES = new Set(['home', 'events', 'event-page', 'tickets', 'gallery', 'about', 'vendors', 'terms', 'sign-in', 'sign-up', 'not-found']);
+const SHOT_PAGES = new Set(['home', 'events', 'event-page', 'tickets', 'gallery', 'news', 'contact', 'about', 'vendors', 'terms', 'sign-in', 'sign-up', 'not-found']);
 
 test.describe.configure({ mode: 'serial' });
 
@@ -111,7 +113,7 @@ async function rolePages(browser: Browser, email: string, paths: string[], tag: 
 
 test('signed in as each role, at every width', async ({ browser }) => {
   test.setTimeout(240_000);
-  await rolePages(browser, 'super@msb.test', ['/dashboard/events', '/dashboard/events/demo-test-night-2026', '/dashboard/events/new', '/dashboard/reports', '/dashboard/gallery', '/dashboard/vendors', '/dashboard/notify', '/dashboard/users', '/dashboard/activity', '/profile', '/tickets', '/vendors'], 'super admin');
+  await rolePages(browser, 'super@msb.test', ['/dashboard/events', '/dashboard/events/demo-test-night-2026', '/dashboard/events/new', '/dashboard/reports', '/dashboard/gallery', '/dashboard/overview', '/dashboard/vendors', '/dashboard/notify', '/dashboard/news', '/dashboard/messages', '/dashboard/content', '/dashboard/errors', '/dashboard/users', '/dashboard/activity', '/profile', '/tickets', '/vendors'], 'super admin');
   await rolePages(browser, 'admin@msb.test', ['/dashboard/events', '/dashboard/reports', '/dashboard/gallery'], 'admin');
   await rolePages(browser, 'manager@msb.test', ['/dashboard/events', '/dashboard/gallery', '/dashboard/vendors', '/dashboard/notify'], 'event manager');
   await rolePages(browser, 'finance@msb.test', ['/dashboard/reports', '/scan'], 'finance');
@@ -191,8 +193,8 @@ test('home and events page: event posters are exactly the size of the gallery ph
   }
 });
 
-test('nav bar: Home, Events, Tickets, Gallery, About, Become a vendor; Sign in on the far right until signed in, then cart and profile', async ({ browser }) => {
-  const NAV = ['Home', 'Events', 'Tickets', 'Gallery', 'About', 'Become a vendor'];
+test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Contact; Sign in on the far right until signed in, then cart and profile', async ({ browser }) => {
+  const NAV = ['Home', 'Events', 'Tickets', 'News', 'Gallery', 'About', 'Become a vendor', 'Contact'];
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const d = await desk.newPage();
   await d.goto('/');

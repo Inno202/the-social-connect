@@ -8,7 +8,8 @@ import { usePricedCart, type PricedLine } from './Cart';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
 import { cart, useCart } from '../lib/cart';
-import { issueLine, CheckoutError } from '../lib/checkout';
+import { issueLine, newOrderId, CheckoutError } from '../lib/checkout';
+import { reportError } from '../lib/errorLog';
 import { withQueue, QueueLeft, QueueTimeout, type WaitInfo } from '../lib/queue';
 import { WaitingRoom } from '../components/WaitingRoom';
 import { rands, randsPlain } from '../lib/format';
@@ -95,16 +96,20 @@ export default function Checkout() {
     let count = 0;
     for (const p of priced) {
       if (leave.current.signal.aborted) break;
+      // One order id per line for every try, so retries can never issue the same tickets twice.
+      const orderId = newOrderId(fs);
       try {
         // Busy moments: tried again automatically behind a waiting screen instead of failing.
         const r = await withQueue(
-          () => issueLine(fs, user.uid, name.trim(), { eventId: p.event.id, typeId: p.type.id, qty: p.qty }, guests[`${p.event.id}|${p.type.id}`] ?? []),
+          () => issueLine(fs, user.uid, name.trim(), { eventId: p.event.id, typeId: p.type.id, qty: p.qty }, guests[`${p.event.id}|${p.type.id}`] ?? [], orderId),
           { onWait: setWait, signal: leave.current.signal },
         );
         count += r.tickets;
         cart.set(p.event.id, p.type.id, 0);
       } catch (err) {
-        fails.push(err instanceof CheckoutError || err instanceof QueueTimeout || err instanceof QueueLeft ? err.message : `${p.type.name}: could not be issued. Please try again.`);
+        const known = err instanceof CheckoutError || err instanceof QueueTimeout || err instanceof QueueLeft;
+        if (!known) reportError('checkout', err, p.type.name);
+        fails.push(known ? err.message : `${p.type.name}: could not be issued. Please try again.`);
       }
     }
     setBusy(false);

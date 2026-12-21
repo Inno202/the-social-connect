@@ -8,8 +8,12 @@ import { useEvents, useGallery, posterImg } from '../lib/data';
 import { Countdown } from '../components/Countdown';
 import { filterEvents } from '../lib/eventState';
 import { longDate } from '../lib/format';
-import { CALENDAR_2026, HERO_SLIDES, PARTNERS } from '../data/site';
+import { CALENDAR_2026 } from '../data/site';
+import { useSiteContent } from '../lib/content';
+import { useNews } from '../lib/news';
+import { NewsCard } from './News';
 import { useTitle } from '../lib/useTitle';
+import { useMediaVersion } from '../lib/media';
 
 function SectionHead({ id, title, accent, to, linkLabel }: { id: string; title: string; accent: string; to?: string; linkLabel?: string }) {
   return (
@@ -27,9 +31,12 @@ function SectionHead({ id, title, accent, to, linkLabel }: { id: string; title: 
 }
 
 export default function Home() {
+  useMediaVersion(); // re-render when a photo stored in the database arrives
   useTitle('');
   const { events, loading } = useEvents();
   const gallery = useGallery();
+  const { heroSlides, partners } = useSiteContent();
+  const news = useNews();
   // Teaser: four event photos (posters already show in the events grid above).
   const teaser = useMemo(() => {
     const all = gallery ?? [];
@@ -53,7 +60,7 @@ export default function Home() {
 
   return (
     <>
-      <HeroSlideshow slides={HERO_SLIDES} />
+      <HeroSlideshow slides={heroSlides} />
 
       <section className="wrap pt-10 md:pt-12" aria-labelledby="upcoming">
         <SectionHead id="upcoming" title="Upcoming" accent="events" to="/events" linkLabel="All events" />
@@ -104,6 +111,16 @@ export default function Home() {
         </div>
       </section>
 
+      {news && news.length > 0 && (
+        <section className="wrap pt-20 md:pt-28" aria-labelledby="news-teaser">
+          <SectionHead id="news-teaser" title="Latest" accent="news" to="/news" linkLabel="All news" />
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 items-stretch">
+            {news.slice(0, 3).map((p) => <li key={p.id} className="min-w-0"><NewsCard post={p} /></li>)}
+          </ul>
+          <Link to="/news" className="sm:hidden mt-6 btn btn-outline btn-block">All news <ArrowRight className="btn-arrow" aria-hidden /></Link>
+        </section>
+      )}
+
       <section className="wrap pt-20 md:pt-28" aria-labelledby="gallery-teaser">
         <SectionHead id="gallery-teaser" title="The" accent="gallery" to="/gallery" linkLabel="Open the gallery" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -123,8 +140,14 @@ export default function Home() {
       <section className="wrap pt-20 md:pt-28" aria-labelledby="partners">
         <h2 id="partners" className="t-section mb-6">Our <span className="text-leaf">partners</span></h2>
         <ul className="even-row [--even-min:9rem]">
-          {PARTNERS.map((p) => (
-            <li key={p} className="rounded-full border border-line px-4 min-h-[44px] flex items-center justify-center text-center text-sm font-semibold">{p}</li>
+          {partners.map((p) => (
+            <li key={p.name} className="min-w-0">
+              {p.url ? (
+                <a href={p.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-4 min-h-[44px] flex items-center justify-center text-center text-sm font-semibold hover:border-ink">{p.name}</a>
+              ) : (
+                <span className="rounded-full border border-line px-4 min-h-[44px] flex items-center justify-center text-center text-sm font-semibold">{p.name}</span>
+              )}
+            </li>
           ))}
         </ul>
       </section>

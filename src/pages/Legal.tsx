@@ -2,12 +2,23 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHero } from '../components/Layout';
 import { useTitle } from '../lib/useTitle';
+import { useSiteContent } from '../lib/content';
 
-export const LEGAL_UPDATED = '27 November 2026';
+export const LEGAL_UPDATED = '21 December 2026';
 
 /** Visible marker for details MSB Events still has to supply before launch. */
 function ToAdd({ children }: { children: ReactNode }) {
   return <mark className="bg-lime/40 text-ink px-1 rounded">[{children}]</mark>;
+}
+
+/** A detail from Dashboard → Site content, or a marker saying what is still missing. */
+function Filled({ value, missing }: { value: string; missing: string }) {
+  return value ? <>{value}</> : <ToAdd>{missing}</ToAdd>;
+}
+
+/** "Name (reg. no. 123)", from the company details in Site content. */
+function companyLine(c: { legalName: string; regNo: string }) {
+  return c.legalName ? `${c.legalName}${c.regNo ? ` (registration number ${c.regNo})` : ''}` : '';
 }
 
 function Doc({ title, children }: { title: string; children: ReactNode }) {
@@ -24,17 +35,19 @@ function Doc({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function Terms() {
+  const { company, contact } = useSiteContent();
+  const reach = [contact.email, contact.phone].filter(Boolean).join(', ');
   return (
     <Doc title="Terms">
       <p>
         These terms apply to the MSB Events website and to tickets issued on it. MSB Events is an events company in Matjhabeng (Welkom), Free
-        State, South Africa. Contact: <ToAdd>MSB Events to add its registered name, email and phone number</ToAdd>.
+        State, South Africa{company.legalName ? <>, trading through <Filled value={companyLine(company)} missing="" /></> : <> (<ToAdd>MSB Events to add its registered name in Dashboard → Site content</ToAdd>)</>}. Contact: <Filled value={reach} missing="MSB Events to add its email and phone number in Dashboard → Site content" />.
       </p>
 
       <h2>Accounts</h2>
       <ul>
         <li>You need an account to get tickets here. You can sign up with your email and a password, or with your Google account. Keep your sign-in to yourself; you are responsible for tickets issued to your account.</li>
-        <li>You can change your name and password, or delete your account, on the My tickets page.</li>
+        <li>You can change your name and password, or delete your account, on the Profile page.</li>
       </ul>
 
       <h2>Tickets</h2>
@@ -59,10 +72,11 @@ export function Terms() {
 
       <h2 id="refunds">Refunds</h2>
       <p>
-        No money is taken on this site at present, so there is nothing to refund for tickets issued here. MSB Events will publish its refund
-        policy before any paid tickets are sold on this site: <ToAdd>MSB Events to supply its refund policy</ToAdd>. Nothing in these terms
-        limits your rights under the Consumer Protection Act.
+        No money is taken on this site at present, so there is nothing to refund for tickets issued here.{' '}
+        {company.refundPolicy ? 'The refund policy for paid tickets:' : <>MSB Events will publish its refund policy before any paid tickets are sold on this site: <ToAdd>MSB Events to add its refund policy in Dashboard → Site content</ToAdd>.</>}{' '}
+        Nothing in these terms limits your rights under the Consumer Protection Act.
       </p>
+      {company.refundPolicy && <p className="whitespace-pre-line">{company.refundPolicy}</p>}
 
       <h2>Vendors</h2>
       <p>
@@ -92,17 +106,24 @@ export function Terms() {
 }
 
 export function Privacy() {
+  const { company, contact } = useSiteContent();
+  const privacyEmail = company.infoOfficerEmail || contact.email;
   return (
     <Doc title="Privacy">
       <p>
         This policy explains what personal information the MSB Events website collects and why, as required by the Protection of Personal
-        Information Act (POPIA). The responsible party is MSB Events, <ToAdd>MSB Events to add its registered name, address and Information
-        Officer's name and email</ToAdd>.
+        Information Act (POPIA). The responsible party is MSB Events
+        {company.legalName ? <>, {companyLine(company)}</> : ''}
+        {company.address ? <>, {company.address}</> : ''}
+        {company.infoOfficer ? <>. Information Officer: {company.infoOfficer}{company.infoOfficerEmail ? <> (<a href={`mailto:${company.infoOfficerEmail}`} className="link">{company.infoOfficerEmail}</a>)</> : ''}</> : ''}
+        {!company.legalName || !company.address || !company.infoOfficer || !company.infoOfficerEmail ? <> <ToAdd>MSB Events to complete its registered name, address and Information Officer in Dashboard → Site content</ToAdd></> : ''}.
       </p>
 
       <h2>What we collect</h2>
       <ul>
         <li><strong>Your account:</strong> your name and email address. If you sign up with a password, it is stored only by Google Firebase Authentication in hashed form; we never see it. If you sign in with Google, Google shares your name and email address with us (we do not use your Google photo or contacts).</li>
+        <li><strong>Contact messages:</strong> if you send a message on the Contact page, your name, email, phone number (if you give one), the topic and your message, so MSB Events can reply. Only MSB event staff can read messages.</li>
+        <li><strong>Site errors:</strong> if a page fails for an unexpected reason, a short technical report: the kind of problem, the page, your browser family (for example "Chrome on Android"), the site version and, if you are signed in, your account id. Email addresses, phone numbers and form contents are removed before it is sent. Only the site's super administrators can read these reports, which help fix problems quickly.</li>
         <li><strong>Guest names:</strong> names you enter for the seats of a VIP table are stored on those tickets and shown to door staff when the ticket is scanned.</li>
         <li><strong>Your tickets and orders:</strong> the event, ticket type, quantity, the name on the ticket (your account name), the date issued, and whether and when the ticket was scanned at the door.</li>
         <li><strong>Ticket transfers:</strong> when you make a transfer link we store the ticket's details and your name, so your friend sees who sent it. After a claim we keep a note on both tickets of where they came from.</li>
@@ -119,6 +140,7 @@ export function Privacy() {
         <li>To give event staff attendee lists and counts for the events they run.</li>
         <li>To contact vendors about stall space, fees and set-up. Only MSB event staff can see applications.</li>
         <li>To tell people on a notify list when tickets go on sale. Only MSB event staff can see these lists.</li>
+        <li>To answer messages sent on the Contact page, and to find and fix problems on the site.</li>
       </ul>
 
       <h2>Who handles it for us</h2>
@@ -136,14 +158,14 @@ export function Privacy() {
       <h2>How long we keep it</h2>
       <p>
         Your account is kept until you delete it. Ticket and order records are kept after an event for our event records and to answer questions
-        about entry, for <ToAdd>MSB Events to set a retention period</ToAdd>. Vendor applications are kept while MSB Events plans its events and
-        deleted on request. A notify-list entry is kept until tickets go on sale for that event or you remove it, whichever comes first.
+        about entry, for <Filled value={company.retention} missing="MSB Events to set a retention period in Dashboard → Site content" />. Vendor applications are kept while MSB Events plans its events and
+        deleted on request. A notify-list or waiting-list entry is kept until tickets go on sale (or come back) for that event or you remove it, whichever comes first. Contact messages are kept while MSB Events deals with them and deleted on request. Site error reports cannot be changed once sent and are kept until MSB Events clears old reports (in the Firebase console).
       </p>
 
       <h2>Your rights</h2>
       <ul>
-        <li>You can see and correct your name and the names on your tickets, and delete your account, on the My tickets page. Deleting your account removes your profile and sign-in. Ticket records stay linked to the account for event records unless you ask us to remove them.</li>
-        <li>You may ask what information we hold about you, ask us to correct or delete it, or object to how we use it, by contacting <ToAdd>MSB Events privacy email</ToAdd>.</li>
+        <li>You can correct your name and delete your account on the Profile page, and change the names on your tickets on the My tickets page. Deleting your account removes your profile and sign-in. Ticket records stay linked to the account for event records unless you ask us to remove them.</li>
+        <li>You may ask what information we hold about you, ask us to correct or delete it, or object to how we use it, by contacting {privacyEmail ? <a href={`mailto:${privacyEmail}`} className="link">{privacyEmail}</a> : <ToAdd>MSB Events privacy email</ToAdd>}.</li>
         <li>You may complain to the Information Regulator (South Africa) at inforegulator.org.za.</li>
       </ul>
 
@@ -166,6 +188,7 @@ export function Cookies() {
         <li><strong>Cart:</strong> the tickets in your cart are kept in your browser's local storage until you check out or empty the cart.</li>
         <li><strong>Offline tickets:</strong> your tickets, and the site itself, are saved on your device (IndexedDB and a service worker cache) so they open at the gate without signal. Door staff devices keep the ticket list of the event they are scanning for the same reason.</li>
         <li><strong>Bot protection:</strong> when switched on, Google reCAPTCHA may set its own cookies to tell people from bots.</li>
+        <li><strong>Small settings:</strong> that you closed the cookie notice or the "add to home screen" offer, whether you chose "Keep me signed in", and a copy of the site's wording (contact details, partners) so pages open without signal. These stay in your browser's local storage and are never sent to anyone.</li>
       </ul>
       <p>These are all needed for the site to work, so there is no consent banner. You can clear them at any time in your browser settings; you will then need to sign in again.</p>
     </Doc>

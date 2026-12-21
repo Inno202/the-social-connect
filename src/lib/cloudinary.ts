@@ -1,7 +1,12 @@
+import { db } from './firebase';
+import { MEDIA_RE, saveMedia } from './media';
+
 const cloud = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined;
 const preset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string | undefined;
 
 export const cloudinaryReady = Boolean(cloud && preset);
+/** Uploads always work: to Cloudinary when it is set up, otherwise stored in the database (src/lib/media.ts). */
+export const uploadsReady = cloudinaryReady || Boolean(db);
 export const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -11,11 +16,16 @@ export function checkImage(file: File): string | null {
   return null;
 }
 
-/** Uploads to an unsigned preset that is limited (in the Cloudinary console) to images in one folder. */
-export async function uploadImage(file: File, folder: 'posters' | 'gallery' | 'lineup'): Promise<string> {
+/** Uploads to an unsigned Cloudinary preset (limited in the Cloudinary console to images in one folder) when it is set
+ *  up; otherwise shrinks the photo and stores it in the database. Returns the link to save with the gallery item,
+ *  event poster, line-up artist or news post. */
+export async function uploadImage(file: File, folder: 'posters' | 'gallery' | 'lineup' | 'news'): Promise<string> {
   const problem = checkImage(file);
   if (problem) throw new Error(problem);
-  if (!cloudinaryReady) throw new Error('Image uploads are not set up yet. Paste an image link instead.');
+  if (!cloudinaryReady) {
+    if (!db) throw new Error('Uploads are not available on this copy of the site.');
+    return saveMedia(db, file, folder);
+  }
   const body = new FormData();
   body.append('file', file);
   body.append('upload_preset', preset!);
@@ -28,5 +38,5 @@ export async function uploadImage(file: File, folder: 'posters' | 'gallery' | 'l
 }
 
 export function isSafeImageUrl(url: string): boolean {
-  return /^https:\/\/res\.cloudinary\.com\//.test(url) || /^\/(posters|photos)\/[a-z0-9-]+$/.test(url);
+  return /^https:\/\/res\.cloudinary\.com\//.test(url) || /^\/(posters|photos)\/[a-z0-9-]+$/.test(url) || MEDIA_RE.test(url);
 }

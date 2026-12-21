@@ -18,3 +18,9 @@ Please send the correct event and year for any undated photo, along with artist 
 - **Google Search Console:** add the site and submit `https://inno202.github.io/the-social-connect/sitemap.xml`.
 - **Paid items left for later, as agreed:** payments, ticket emails, Blaze plan / Cloud Functions (server queue and
   sharded counters), backups, Firebase Hosting, custom domain, Wallet passes, SMS two-step login for staff.
+
+## Filled in from the dashboard now (21 December 2026)
+
+Contact email and phone, WhatsApp, social links, the registered company name and number, address, Information Officer
+and their email, the ticket-record retention period and the refund policy are all set in **Dashboard → Site content**.
+Until they are filled in, the Terms and Privacy policy show yellow markers saying what is missing.

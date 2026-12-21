@@ -4,19 +4,86 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dist = join(process.cwd(), 'dist');
+
+// ---- Live content, read through Firestore's public REST address (what any visitor can read) ----
+// Saved site content and published news are baked into the pages, so they appear without a flash of the defaults
+// and news posts get their own pages for search and link previews. If the database cannot be reached (or this is
+// a local test build against the emulators), the built-in defaults are used and the build still succeeds.
+function loadEnvFile(name) {
+  try {
+    return Object.fromEntries(readFileSync(join(process.cwd(), name), 'utf8').split('\n').filter((l) => /^\s*[A-Z_]+=/.test(l)).map((l) => {
+      const i = l.indexOf('=');
+      return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
+    }));
+  } catch { return {}; }
+}
+const envFile = { ...loadEnvFile('.env.production'), ...loadEnvFile('.env') };
+const projectId = process.env.VITE_FIREBASE_PROJECT_ID || envFile.VITE_FIREBASE_PROJECT_ID;
+const apiKey = process.env.VITE_FIREBASE_API_KEY || envFile.VITE_FIREBASE_API_KEY;
+const offline = process.env.VITE_USE_EMULATORS === 'true' || process.env.PRERENDER_OFFLINE === '1' || !projectId;
+const REST = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
+
+/** Firestore REST values ({ stringValue: 'x' }, { mapValue: {...} }, ...) to plain JSON. */
+function plain(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values ?? []).map(plain);
+  if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields ?? {}).map(([k, x]) => [k, plain(x)]));
+  return null;
+}
+async function rest(url, init) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}key=${apiKey}`, { ...init, signal: ctl.signal });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+let liveContent = null;
+let liveNews = [];
+if (!offline) {
+  try {
+    const d = await rest(`${REST}/content/site`);
+    if (d) liveContent = plain({ mapValue: { fields: d.fields ?? {} } });
+    console.log(liveContent ? 'Baked the saved site content into the pages.' : 'No saved site content yet: using the defaults.');
+  } catch (e) { console.warn(`Could not read the site content (${e.message}): using the defaults.`); }
+  try {
+    const rows = await rest(`${REST}:runQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'news' }], where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'published' } } }, limit: 200 } }),
+    });
+    liveNews = (rows ?? []).filter((r) => r.document).map((r) => ({ id: r.document.name.split('/').pop(), ...plain({ mapValue: { fields: r.document.fields ?? {} } }) }));
+    console.log(`Baked ${liveNews.length} published news posts into the pages.`);
+  } catch (e) { console.warn(`Could not read the news (${e.message}): news pages load live in the browser.`); }
+}
+globalThis.__MSB_CONTENT__ = liveContent;
+globalThis.__MSB_NEWS__ = liveNews;
+const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 const { render, head, SITE, PUBLIC_ROUTES } = await import(pathToFileURL(join(process.cwd(), 'dist-ssr', 'entry-server.js')).href);
 const template = readFileSync(join(dist, 'index.html'), 'utf8');
 // GitHub Pages serves 404.html for unknown paths: the app then opens the right page (cart, tickets, dashboard).
-writeFileSync(join(dist, '404.html'), template.replace('<!--head-->', ''));
+// Pages that are not pre-rendered (cart, tickets, dashboard, new news posts) are served from 404.html: keep them out of search.
+writeFileSync(join(dist, '404.html'), template.replace('<!--head-->', '<meta name="robots" content="noindex" />'));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 let n = 0;
-for (const route of PUBLIC_ROUTES) {
+const routes = [...PUBLIC_ROUTES, ...liveNews.filter((n) => /^[A-Za-z0-9_-]{1,60}$/.test(n.id)).map((n) => `/news/${n.id}`)];
+const dataBlocks = `<script type="application/json" id="msb-content">${json(liveContent)}</script><script type="application/json" id="msb-news">${json(liveNews)}</script>`;
+for (const route of routes) {
   const h = head(route);
   const html = template
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(h.title)}</title>`)
     .replace(/<meta name="description"[^>]*>\s*/, '')
     .replace('<!--head-->', h.html)
-    .replace('<!--app-->', render(route));
+    .replace('<!--app-->', render(route))
+    .replace('</body>', `${dataBlocks}</body>`);
   const dir = route === '/' ? dist : join(dist, route);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'index.html'), html);
@@ -28,7 +95,7 @@ for (const route of PUBLIC_ROUTES) {
 const today = new Date().toISOString().slice(0, 10);
 writeFileSync(
   join(dist, 'sitemap.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PUBLIC_ROUTES.map((r) => `  <url><loc>${SITE}${r === '/' ? '/' : `${r}/`}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${routes.map((r) => `  <url><loc>${SITE}${r === '/' ? '/' : `${r}/`}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`,
 );
 writeFileSync(
   join(dist, 'robots.txt'),

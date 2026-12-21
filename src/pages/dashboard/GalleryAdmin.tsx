@@ -3,9 +3,10 @@ import { addDoc, collection, deleteDoc, doc } from 'firebase/firestore';
 import { Trash2 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { useGallery, posterImg } from '../../lib/data';
-import { cloudinaryReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
+import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
 import { CharCount, Dialog, Spinner, confirmAction, toast } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
+import { useMediaVersion } from '../../lib/media';
 
 /** Staff form dialog for adding a gallery photo. */
 function AddPhotoDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -51,16 +52,16 @@ function AddPhotoDialog({ open, onClose }: { open: boolean; onClose: () => void 
     >
       <form id="photo-form" noValidate onSubmit={add} className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-start">
         <div className="sm:col-span-2 space-y-2">
-          <label className="btn btn-outline" aria-disabled={!cloudinaryReady}>
+          <label className="btn btn-outline" aria-disabled={!uploadsReady}>
             {busy === 'upload' && <Spinner label="Uploading" />} Upload photo
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!cloudinaryReady || !!busy} onChange={async (ev) => {
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!uploadsReady || !!busy} onChange={async (ev) => {
               const f = ev.target.files?.[0]; if (!f) return;
               const bad = checkImage(f); if (bad) return toast(bad, 'error');
               setBusy('upload');
               try { setSrc(await uploadImage(f, 'gallery')); } catch (err) { toast((err as Error).message, 'error'); } finally { setBusy(''); }
             }} />
           </label>
-          {!cloudinaryReady && <p className="field-help">Uploads switch on once Cloudinary is set up; paste a link until then.</p>}
+          {!cloudinaryReady && <p className="field-help">Photos are shrunk to 1600 px and kept in the site's database. You can also paste a Cloudinary link.</p>}
         </div>
         <div className="sm:col-span-2 min-w-0">
           <label htmlFor="g-src" className="field-label">Photo link</label>
@@ -88,6 +89,7 @@ function AddPhotoDialog({ open, onClose }: { open: boolean; onClose: () => void 
 }
 
 export default function GalleryAdmin() {
+  useMediaVersion(); // re-render when a photo stored in the database arrives
   const items = useGallery();
   const [adding, setAdding] = useState(false);
   return (

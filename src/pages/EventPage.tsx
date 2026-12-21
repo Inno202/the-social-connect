@@ -15,6 +15,7 @@ import { Countdown } from '../components/Countdown';
 import { EventActions } from '../components/EventActions';
 import { NotifyMe } from '../components/NotifyMe';
 import NotFound from './NotFound';
+import { useMediaVersion } from '../lib/media';
 
 const TABS = ['Info', 'Line up', 'Venue'] as const;
 type Tab = (typeof TABS)[number];
@@ -86,6 +87,15 @@ export function BuyButton({ event }: { event: MsbEvent }) {
   // Every release on this site still marked "coming soon": nothing to buy yet, so offer the notify list instead.
   const sellable = (event.ticketTypes ?? []).filter((t) => t.capacity > 0);
   const allSoon = sellable.length > 0 && sellable.every((t) => t.comingSoon);
+  // Every release sold out: offer the waiting list in case tickets come back.
+  const allSold = sellable.length > 0 && sellable.every((t) => !t.comingSoon && t.sold >= t.capacity);
+  if (canBuyOnSite(event) && allSold)
+    return (
+      <div className="space-y-3">
+        <p className="status-bar" role="status">Sold out</p>
+        <NotifyMe event={event} waitlist />
+      </div>
+    );
   if (canBuyOnSite(event) && !allSoon)
     return (
       <Link to={`/events/${event.id}/tickets`} className="btn btn-primary btn-lg btn-block">
@@ -101,6 +111,7 @@ export function BuyButton({ event }: { event: MsbEvent }) {
 }
 
 export default function EventPage() {
+  useMediaVersion(); // re-render when a photo stored in the database arrives
   const { id } = useParams();
   const { event, loading } = useEvent(id);
   const [tab, setTab] = useState<Tab>('Info');

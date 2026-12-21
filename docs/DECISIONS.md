@@ -127,3 +127,44 @@ The Bokamoso rules applied across the whole site. Everything shared is in `src/i
   cash) until a payment provider is connected. The rules let a vendor read only their own applications and never change
   them; only event staff write the status, message, fee and paid flag. Applications sent without an account are not
   linked to anyone; staff can still record a fee for them but must tell them by phone or email. No email is sent.
+
+## 21 December 2026: features from the Bokamoso and TMF NCE sites
+
+Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also has:
+
+- **Site content in the dashboard** (from both): one document, `content/site`, edited in Dashboard → Site content by
+  super admins and admins: a site-wide notice under the menu, contact details, social links, the company details the
+  Terms and Privacy policy need (the yellow "to add" markers disappear as they are filled in), the About text,
+  partners (with optional links) and the home slideshow (picked from the gallery). Every field has a built-in default
+  (today's wording). The build bakes the saved copy into the pre-rendered pages; browsers then follow the live copy.
+  Lists cannot be checked item by item in Firestore rules, so they are size-capped there and every item is checked
+  again in the browser before it is shown (text only, https links only).
+- **News** (from TMF NCE): drafts and published posts with a cover photo and an optional linked event; a News page,
+  post pages and "Latest news" on Home. Published posts are public; drafts only for event staff.
+- **Contact page and Messages inbox** (from TMF NCE): a hidden field and a 3-second minimum catch bots; the rules
+  check lengths, the email, the topic and that nothing extra is sent. Staff reply by email or WhatsApp and mark
+  messages handled; admins delete them.
+- **Photo uploads without Cloudinary** (from Bokamoso): Firebase Storage needs the paid plan, so photos are shrunk in
+  the browser (1600 px, about 700 KB, WebP or JPEG) and stored as their own Firestore document `media/<id>`. Firestore's
+  free allowance (1 GB) holds about a thousand such photos. Removing a gallery item does not delete the stored photo
+  (it may also be in the slideshow or a post); remove unused ones in the Firebase console if space ever matters.
+  When Cloudinary is set up, uploads go there instead. Stored photos cannot be share pictures for link previews.
+- **Waiting list** (from Bokamoso): a sold-out event offers "Join the waiting list"; entries share the notify list with
+  `kind: "waitlist"`, and staff can copy all emails for a BCC message.
+- **Site error log** (from Bokamoso): unexpected failures (a crashed page, checkout, upload, form) are reported in a
+  short, personal-detail-free form (`error_log`, append-only, super admins read) and shown in Dashboard → Site errors,
+  with a test button.
+- **Dashboard overview** (from TMF NCE): what needs attention (new vendor applications, messages, list sign-ups, news
+  drafts, site errors), the next events and shortcuts by role. Counts use server-side count queries.
+- **No double orders** (from Bokamoso's queue): each cart line gets its order id before the first try, and the checkout
+  transaction first looks for that order, so a retry after an unclear failure never issues tickets twice. The rules
+  let a signed-in person look up an order id that does not exist yet (nothing to read), never someone else's order.
+- **New releases** (from both): a page part that fails to load after a release makes the page reload once onto the new
+  version, and a crashed page shows a friendly "Reload" screen (reported to the error log) instead of a blank page.
+- **Shared door phones** (from Bokamoso): "Keep me signed in on this device" on sign-in; staff who untick it are
+  signed out after 30 minutes without use.
+- **Cookie notice and install offer** (from Bokamoso): a one-time notice at the top of the footer (not a consent
+  choice: nothing optional is stored; if analytics are ever added it must become a real opt-in), and an "Add to home
+  screen" offer on My tickets.
+- **Not taken over:** automatic publishing on every change and on a timer, Lighthouse and Dependabot workflows (left
+  for the owner to decide), BAI's content-access approvals and per-event currencies, and TMF's file storage (paid plan).

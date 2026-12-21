@@ -1,0 +1,256 @@
+import { useEffect, useMemo, useState } from 'react';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { auth, db } from '../../lib/firebase';
+import { useGallery, posterImg } from '../../lib/data';
+import { DEFAULT_CONTENT, LIMITS, safeLink, useSiteContent, type SiteContent } from '../../lib/content';
+import { CharCount, Spinner, confirmAction, toast } from '../../components/ui';
+import { logActivity } from '../../lib/activity';
+import { useMediaVersion } from '../../lib/media';
+
+type Errors = Record<string, string>;
+const emailOk = (v: string) => v === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+const linkOk = (v: string) => v.trim() === '' || safeLink(v) !== '';
+
+function move<T>(list: T[], i: number, by: number): T[] {
+  const j = i + by;
+  if (j < 0 || j >= list.length) return list;
+  const next = [...list];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+/** One labelled text field (input or textarea), with its error and a counter where the limit matters. */
+function Field({ id, label, value, onChange, max, help, error, area, type = 'text', placeholder }: {
+  id: string; label: string; value: string; onChange: (v: string) => void; max: number; help?: string; error?: string; area?: boolean; type?: string; placeholder?: string;
+}) {
+  const describe = error ? `${id}-err` : help ? `${id}-help` : undefined;
+  const common = { id, className: 'field', value, maxLength: max, placeholder, 'aria-invalid': !!error, 'aria-describedby': describe };
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="field-label">{label}</label>
+      {area ? <textarea {...common} rows={4} onChange={(e) => onChange(e.target.value)} /> : <input {...common} type={type} onChange={(e) => onChange(e.target.value)} />}
+      {error ? <p id={`${id}-err`} className="field-error">{error}</p> : help ? <p id={`${id}-help`} className="field-help">{help}</p> : null}
+      {area && !error && <CharCount value={value} max={max} />}
+    </div>
+  );
+}
+
+/** Dashboard → Site content: the wording, contact details, partners and home photos the public pages use. */
+export default function SiteContentAdmin() {
+  useMediaVersion(); // re-render when a photo stored in the database arrives
+  const live = useSiteContent();
+  const gallery = useGallery();
+  const [c, setC] = useState<SiteContent>(live);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  // Follow the saved copy until someone starts editing.
+  useEffect(() => { if (!dirty) setC(live); }, [live, dirty]);
+  const set = (next: SiteContent) => { setC(next); setDirty(true); };
+  const photos = useMemo(() => (gallery ?? []).filter((g) => posterImg(g.src)), [gallery]);
+
+  function validate(): Errors {
+    const e: Errors = {};
+    if (c.notice.on && !c.notice.text.trim()) e['n-text'] = 'Write the notice, or switch it off.';
+    if (!linkOk(c.notice.link)) e['n-link'] = 'Use a full https:// link or a page on this site, such as /events.';
+    if (c.notice.link.trim() && !c.notice.linkLabel.trim()) e['n-label'] = 'Name the link, for example "Get tickets".';
+    if (!emailOk(c.contact.email.trim())) e['c-email'] = 'Check the email address.';
+    if (c.contact.phone && !/^[0-9 +()-]{7,20}$/.test(c.contact.phone)) e['c-phone'] = 'Use digits, spaces and + only.';
+    if (c.contact.whatsapp && !/^[0-9 +()-]{7,20}$/.test(c.contact.whatsapp)) e['c-wa'] = 'Use digits, spaces and + only.';
+    (['facebook', 'instagram', 'tiktok', 'x', 'youtube'] as const).forEach((k) => { if (!linkOk(c.socials[k])) e[`s-${k}`] = 'Use the full https:// link.'; });
+    if (!emailOk(c.company.infoOfficerEmail.trim())) e['co-ioe'] = 'Check the email address.';
+    c.partners.forEach((p, i) => {
+      if (!p.name.trim()) e[`p-name-${i}`] = 'Name the partner, or remove the row.';
+      if (!linkOk(p.url)) e[`p-url-${i}`] = 'Use the full https:// link, or leave it empty.';
+    });
+    c.about.forEach((a, i) => { if (!a.heading.trim() || !a.body.trim()) e[`a-${i}`] = 'Give this section a heading and text, or remove it.'; });
+    return e;
+  }
+
+  async function save() {
+    const e = validate();
+    setErrors(e);
+    const first = Object.keys(e)[0];
+    if (first) { document.getElementById(first)?.focus(); toast('Check the highlighted fields.', 'error'); return; }
+    if (!db || !auth?.currentUser) return;
+    setBusy(true);
+    try {
+      const trim = (v: string) => v.trim();
+      await setDoc(doc(db, 'content', 'site'), {
+        notice: { on: c.notice.on, text: trim(c.notice.text), link: safeLink(c.notice.link), linkLabel: trim(c.notice.linkLabel) },
+        contact: { email: trim(c.contact.email), phone: trim(c.contact.phone), whatsapp: trim(c.contact.whatsapp), address: trim(c.contact.address), hours: trim(c.contact.hours) },
+        socials: { facebook: safeLink(c.socials.facebook), instagram: safeLink(c.socials.instagram), tiktok: safeLink(c.socials.tiktok), x: safeLink(c.socials.x), youtube: safeLink(c.socials.youtube) },
+        company: {
+          legalName: trim(c.company.legalName), regNo: trim(c.company.regNo), address: trim(c.company.address),
+          infoOfficer: trim(c.company.infoOfficer), infoOfficerEmail: trim(c.company.infoOfficerEmail),
+          refundPolicy: trim(c.company.refundPolicy), retention: trim(c.company.retention),
+        },
+        about: c.about.map((a) => ({ heading: trim(a.heading), body: trim(a.body) })),
+        partners: c.partners.map((p) => ({ name: trim(p.name), url: safeLink(p.url) })),
+        heroSlides: c.heroSlides.map((h) => ({ src: h.src, alt: trim(h.alt), ...(h.position ? { position: h.position } : {}) })),
+        updatedAt: serverTimestamp(),
+        updatedBy: auth.currentUser.uid,
+      });
+      await logActivity('Saved site content', 'Site content', '');
+      setDirty(false);
+      toast('Saved. The site shows it straight away.');
+    } catch {
+      toast('The content could not be saved. Check that you are an admin and the database rules are published.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const slideOn = (src: string) => c.heroSlides.some((h) => h.src === src);
+  const toggleSlide = (src: string, alt: string) => {
+    if (slideOn(src)) set({ ...c, heroSlides: c.heroSlides.filter((h) => h.src !== src) });
+    else if (c.heroSlides.length < LIMITS.slides) set({ ...c, heroSlides: [...c.heroSlides, { src, alt }] });
+    else toast(`The slideshow takes up to ${LIMITS.slides} photos. Remove one first.`, 'error');
+  };
+
+  return (
+    <div className="space-y-8 pb-28">
+      <div>
+        <h2 className="t-section">Site content</h2>
+        <p className="text-ink-soft mt-1 prose-w">The wording, contact details, partners and home photos on the public pages. Empty fields are not shown on the site.</p>
+      </div>
+
+      <section className="panel p-6 space-y-5" aria-labelledby="sc-notice">
+        <h3 id="sc-notice" className="t-card">Notice across the site</h3>
+        <label className="check-row">
+          <input type="checkbox" className="check" checked={c.notice.on} onChange={(e) => set({ ...c, notice: { ...c.notice, on: e.target.checked } })} />
+          <span><span className="font-semibold">Show the notice</span><span className="block text-sm text-ink-soft">A bar under the menu on every page, for news such as "Summer Blow tickets on sale".</span></span>
+        </label>
+        <Field id="n-text" label="Notice" value={c.notice.text} max={LIMITS.notice} area onChange={(v) => set({ ...c, notice: { ...c.notice, text: v } })} error={errors['n-text']} />
+        <div className="grid sm:grid-cols-2 gap-5 items-start">
+          <Field id="n-link" label="Link (optional)" value={c.notice.link} max={LIMITS.link} placeholder="/events/summer-blow-2026" help="A page on this site or a full https:// link." onChange={(v) => set({ ...c, notice: { ...c.notice, link: v } })} error={errors['n-link']} />
+          <Field id="n-label" label="Link text" value={c.notice.linkLabel} max={LIMITS.noticeLabel} placeholder="Get tickets" onChange={(v) => set({ ...c, notice: { ...c.notice, linkLabel: v } })} error={errors['n-label']} />
+        </div>
+      </section>
+
+      <section className="panel p-6 space-y-5" aria-labelledby="sc-contact">
+        <h3 id="sc-contact" className="t-card">Contact details</h3>
+        <p className="text-sm text-ink-soft">Shown on the Contact page, in the footer and in the Terms and Privacy policy.</p>
+        <div className="grid sm:grid-cols-2 gap-5 items-start">
+          <Field id="c-email" label="Email" type="email" value={c.contact.email} max={LIMITS.email} onChange={(v) => set({ ...c, contact: { ...c.contact, email: v } })} error={errors['c-email']} />
+          <Field id="c-phone" label="Phone" type="tel" value={c.contact.phone} max={LIMITS.phone} onChange={(v) => set({ ...c, contact: { ...c.contact, phone: v } })} error={errors['c-phone']} />
+          <Field id="c-wa" label="WhatsApp number" type="tel" value={c.contact.whatsapp} max={LIMITS.phone} help="Opens a WhatsApp chat from the Contact page." onChange={(v) => set({ ...c, contact: { ...c.contact, whatsapp: v } })} error={errors['c-wa']} />
+          <Field id="c-hours" label="Office hours" value={c.contact.hours} max={LIMITS.hours} placeholder="Mon to Fri, 09:00 to 17:00" onChange={(v) => set({ ...c, contact: { ...c.contact, hours: v } })} />
+          <div className="sm:col-span-2"><Field id="c-address" label="Area or address" value={c.contact.address} max={LIMITS.address} onChange={(v) => set({ ...c, contact: { ...c.contact, address: v } })} /></div>
+        </div>
+      </section>
+
+      <section className="panel p-6 space-y-5" aria-labelledby="sc-social">
+        <h3 id="sc-social" className="t-card">Social media</h3>
+        <div className="grid sm:grid-cols-2 gap-5 items-start">
+          {(['facebook', 'instagram', 'tiktok', 'x', 'youtube'] as const).map((k) => (
+            <Field key={k} id={`s-${k}`} label={k === 'x' ? 'X (Twitter)' : k === 'tiktok' ? 'TikTok' : k === 'youtube' ? 'YouTube' : k[0].toUpperCase() + k.slice(1)} type="url" value={c.socials[k]} max={LIMITS.link} placeholder="https://" onChange={(v) => set({ ...c, socials: { ...c.socials, [k]: v } })} error={errors[`s-${k}`]} />
+          ))}
+        </div>
+      </section>
+
+      <section className="panel p-6 space-y-5" aria-labelledby="sc-company">
+        <h3 id="sc-company" className="t-card">Company details for the Terms and Privacy policy</h3>
+        <p className="text-sm text-ink-soft">The law (POPIA) asks for these. Until they are filled in, the policies show what is still missing.</p>
+        <div className="grid sm:grid-cols-2 gap-5 items-start">
+          <Field id="co-name" label="Registered name" value={c.company.legalName} max={LIMITS.legalName} onChange={(v) => set({ ...c, company: { ...c.company, legalName: v } })} />
+          <Field id="co-reg" label="Registration number" value={c.company.regNo} max={LIMITS.regNo} onChange={(v) => set({ ...c, company: { ...c.company, regNo: v } })} />
+          <div className="sm:col-span-2"><Field id="co-address" label="Physical address" value={c.company.address} max={LIMITS.address} onChange={(v) => set({ ...c, company: { ...c.company, address: v } })} /></div>
+          <Field id="co-io" label="Information Officer" value={c.company.infoOfficer} max={LIMITS.infoOfficer} onChange={(v) => set({ ...c, company: { ...c.company, infoOfficer: v } })} />
+          <Field id="co-ioe" label="Information Officer email (privacy requests)" type="email" value={c.company.infoOfficerEmail} max={LIMITS.email} onChange={(v) => set({ ...c, company: { ...c.company, infoOfficerEmail: v } })} error={errors['co-ioe']} />
+          <Field id="co-ret" label="How long ticket records are kept" value={c.company.retention} max={LIMITS.retention} placeholder="3 years after the event" onChange={(v) => set({ ...c, company: { ...c.company, retention: v } })} />
+          <div className="sm:col-span-2"><Field id="co-refund" label="Refund policy" area value={c.company.refundPolicy} max={LIMITS.refundPolicy} onChange={(v) => set({ ...c, company: { ...c.company, refundPolicy: v } })} /></div>
+        </div>
+      </section>
+
+      <section className="panel p-6 space-y-5" aria-labelledby="sc-about">
+        <div className="flex items-center justify-between gap-3">
+          <h3 id="sc-about" className="t-card">About page</h3>
+          <button type="button" className="btn btn-outline shrink-0" disabled={c.about.length >= LIMITS.aboutSections} onClick={() => set({ ...c, about: [...c.about, { heading: '', body: '' }] })}><Plus className="size-5" aria-hidden /> Add section {c.about.length + 1}</button>
+        </div>
+        <ol className="space-y-4">
+          {c.about.map((a, i) => (
+            <li key={i} className="rounded-2xl bg-mist p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold">Section {i + 1}</p>
+                <div className="flex gap-1">
+                  <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move section ${i + 1} up`} disabled={i === 0} onClick={() => set({ ...c, about: move(c.about, i, -1) })}><ArrowUp aria-hidden /></button>
+                  <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move section ${i + 1} down`} disabled={i === c.about.length - 1} onClick={() => set({ ...c, about: move(c.about, i, 1) })}><ArrowDown aria-hidden /></button>
+                  <button type="button" className="icon-btn icon-btn-ghost text-danger" aria-label={`Remove section ${i + 1}`} onClick={() => set({ ...c, about: c.about.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
+                </div>
+              </div>
+              <Field id={`a-${i}`} label="Heading" value={a.heading} max={LIMITS.aboutHeading} help="The last word shows in green." onChange={(v) => set({ ...c, about: c.about.map((x, k) => (k === i ? { ...x, heading: v } : x)) })} error={errors[`a-${i}`]} />
+              <Field id={`a-body-${i}`} label="Text" area value={a.body} max={LIMITS.aboutBody} onChange={(v) => set({ ...c, about: c.about.map((x, k) => (k === i ? { ...x, body: v } : x)) })} />
+            </li>
+          ))}
+        </ol>
+        <button type="button" className="btn btn-ghost" onClick={async () => { if (await confirmAction({ title: 'Use the original About text?', message: 'Your About sections are replaced by the original wording when you save.', confirmLabel: 'Use original' })) set({ ...c, about: DEFAULT_CONTENT.about }); }}>Use the original text</button>
+      </section>
+
+      <section className="panel p-6 space-y-5" aria-labelledby="sc-partners">
+        <div className="flex items-center justify-between gap-3">
+          <h3 id="sc-partners" className="t-card">Partners</h3>
+          <button type="button" className="btn btn-outline shrink-0" disabled={c.partners.length >= LIMITS.partners} onClick={() => set({ ...c, partners: [...c.partners, { name: '', url: '' }] })}><Plus className="size-5" aria-hidden /> Add partner</button>
+        </div>
+        <p className="text-sm text-ink-soft">Shown on the home page and in the footer, in this order.</p>
+        <ol className="space-y-3">
+          {c.partners.map((p, i) => (
+            <li key={i} className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-start">
+              <Field id={`p-name-${i}`} label={`Partner ${i + 1}`} value={p.name} max={LIMITS.partnerName} onChange={(v) => set({ ...c, partners: c.partners.map((x, k) => (k === i ? { ...x, name: v } : x)) })} error={errors[`p-name-${i}`]} />
+              <Field id={`p-url-${i}`} label="Website (optional)" type="url" value={p.url} max={LIMITS.link} placeholder="https://" onChange={(v) => set({ ...c, partners: c.partners.map((x, k) => (k === i ? { ...x, url: v } : x)) })} error={errors[`p-url-${i}`]} />
+              <div className="flex gap-1 sm:pt-7">
+                <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move partner ${i + 1} up`} disabled={i === 0} onClick={() => set({ ...c, partners: move(c.partners, i, -1) })}><ArrowUp aria-hidden /></button>
+                <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move partner ${i + 1} down`} disabled={i === c.partners.length - 1} onClick={() => set({ ...c, partners: move(c.partners, i, 1) })}><ArrowDown aria-hidden /></button>
+                <button type="button" className="icon-btn icon-btn-ghost text-danger" aria-label={`Remove partner ${i + 1}`} onClick={() => set({ ...c, partners: c.partners.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="panel p-6 space-y-5" aria-labelledby="sc-slides">
+        <div className="flex items-center justify-between gap-3">
+          <h3 id="sc-slides" className="t-card">Home slideshow</h3>
+          <span className="pill bg-ink text-lime num shrink-0">{c.heroSlides.length} of {LIMITS.slides}</span>
+        </div>
+        <p className="text-sm text-ink-soft">Tap photos from the gallery to add or remove them; they play in the order you pick them. Wide photos with the subject in the middle work best. Add photos to the gallery first in Dashboard → Gallery.</p>
+        {c.heroSlides.length > 0 && (
+          <ol className="flex flex-wrap gap-2" aria-label="Slideshow order">
+            {c.heroSlides.map((h, i) => {
+              const img = h.src.startsWith('/brand/hero/') ? { src: h.src.replace(/\.webp$/, '-640.webp') } : posterImg(h.src);
+              return (
+                <li key={h.src} className="relative size-20 rounded-xl overflow-hidden bg-mist">
+                  {img && <img src={img.src} alt={h.alt} className="w-full h-full object-cover" loading="lazy" />}
+                  <span className="absolute top-1 left-1 pill bg-ink text-lime num">{i + 1}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <ul className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+          {photos.map((g) => {
+            const img = posterImg(g.src)!;
+            const on = slideOn(g.src);
+            return (
+              <li key={g.id}>
+                <button type="button" aria-pressed={on} onClick={() => toggleSlide(g.src, g.alt)} className={`tap-card frame aspect-square relative block w-full ring-4 ${on ? 'ring-leaf' : 'ring-transparent'}`} aria-label={`${on ? 'Remove from' : 'Add to'} slideshow: ${g.alt}`}>
+                  <img src={img.src} srcSet={img.srcSet} sizes="120px" alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
+                  {on && <span className="absolute top-1 right-1 pill bg-leaf text-white num">{c.heroSlides.findIndex((h) => h.src === g.src) + 1}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <button type="button" className="btn btn-ghost" onClick={() => set({ ...c, heroSlides: DEFAULT_CONTENT.heroSlides })}>Use the original six photos</button>
+      </section>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur border-t border-line">
+        <div className="wrap py-3 flex items-center justify-between gap-3">
+          <p className="text-sm text-ink-soft">{dirty ? 'You have changes that are not saved yet.' : 'Everything is saved.'}</p>
+          <button type="button" className="btn btn-primary shrink-0" disabled={busy || !dirty} onClick={save}>{busy && <Spinner label="Saving" />} Save changes</button>
+        </div>
+      </div>
+    </div>
+  );
+}
