@@ -52,15 +52,15 @@ export function HeroSlideshow({ slides, interval = 6000 }: { slides: { src: stri
             </div>
           );
         })}
-        {/* One pill: slide dots, then play / pause at the end. */}
-        <div className="absolute bottom-3 right-3 flex items-center rounded-full bg-ink/60 backdrop-blur-sm px-1">
+        {/* One small pill in the corner: slide dots, then play / pause at the end (sizes in index.css, .slide-ctls). */}
+        <div className="slide-ctls">
           {slides.map((s, k) => (
-            <button key={s.src} type="button" onClick={() => setI(k)} className="icon-btn icon-btn-ghost-light" aria-label={`Show photo ${k + 1}`} aria-current={k === i}>
-              <span className="dot" data-on={k === i} aria-hidden />
+            <button key={s.src} type="button" onClick={() => setI(k)} className="slide-ctl" aria-label={`Show photo ${k + 1}`} aria-current={k === i}>
+              <span className="dot" aria-hidden />
             </button>
           ))}
-          <button type="button" onClick={() => setPlaying(!playing)} className="icon-btn icon-btn-ghost-light" aria-label={playing ? 'Pause slideshow' : 'Play slideshow'}>
-            {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+          <button type="button" onClick={() => setPlaying(!playing)} className="slide-ctl" aria-label={playing ? 'Pause slideshow' : 'Play slideshow'}>
+            {playing ? <Pause fill="currentColor" aria-hidden /> : <Play fill="currentColor" aria-hidden />}
           </button>
         </div>
       </div>

@@ -56,7 +56,7 @@ The Bokamoso rules applied across the whole site. Everything shared is in `src/i
 - **Readable floor:** with the scaled root, Tailwind's `text-sm` would be about 12.5px on a 360px phone, which breaks "nothing people read below 14px". `text-sm` is therefore `max(14px, .875rem)` and `text-xs` is `max(12px, .75rem)`; button text and form labels have the same floor. `text-xs` is used only for eyebrow labels (decoration); badges such as Sold out, Valid and Past moved up to `text-sm` because they carry information.
 - **Fields:** `font-size: max(16px, 1rem)` so iPhones never zoom in, while still growing with the phone's text setting.
 - **Buttons:** `.btn` plus one variant: `btn-primary`, `btn-accent` (lime; was `btn-lime`), `btn-outline`, `btn-ghost` (quiet actions like "Forgot password"), `btn-danger`, `btn-danger-solid`, and on dark: `btn-light`, `btn-outline-light`, `btn-ghost-light`. Filters, tabs and segmented toggles use `btn-chip` / `btn-chip-light` (48px tall, black with lime when on). Medium weight (500).
-- **Icon buttons:** `.icon-btn` (44 x 44) plus `icon-btn-dark`, `-ghost`, `-ghost-light`, `-glass` (on photos), `-light`, `-danger`. The slideshow dots are 44px icon buttons with a small dot inside.
+- **Icon buttons:** `.icon-btn` (44 x 44) plus `icon-btn-dark`, `-ghost`, `-ghost-light`, `-glass` (on photos), `-light`, `-danger`. The home slideshow's dots and pause are the one exception: a small pill of `.slide-ctl` controls (24px wide, 44px tall to tap; see 21 December 2026, evening).
 - **Icons in text buttons removed** (Download, Plus, Upload, scanner icon, external-link icon); only the forward arrow remains. Exception: "Continue with Google" keeps Google's mark, because Google's branding rules ask for it.
 - **Cards that are tap targets** (poster, gallery photo, ticket) are buttons styled as `.tap-card`, not `.btn`: they are cards.
 - **"This event is over" / "Tickets coming soon"** are status lines (`.status-bar`), not disabled buttons.
@@ -217,3 +217,15 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   events inside. The stored fields did not change, so no rule change was needed.
 - **Cart and profile icons** turn lime (the lines of the icon, with a soft glow; no background) while you are on those pages; the cart stays lit through
   checkout.
+
+## 21 December 2026 (evening): a smaller slideshow indicator
+
+- **The dots and pause on the home photos are about a third of their old size.** They were a 315 x 44px pill of 44px
+  buttons, which covered nearly the whole width of the photo on a phone (86% at 390px, 93% at 360px). Now they are one
+  176 x 28px glass pill (about half the width on a phone, 14% on a computer) with 6px round dots, a short white bar for
+  the photo on show and a small solid pause / play icon. It sits in the photo's corner with its curve following the
+  photo's (set in by the corner radius minus its own). Each control is 24px wide, the WCAG 2.2 target size, and reaches
+  8px above and below the pill, so it is 44px tall to tap. The layout tests check these sizes instead of the usual
+  44 x 44 for this one control.
+- **Database rules:** the owner published the rules with the MSB calendar on 21 December 2026, so Site content saves
+  the calendar along with everything else (the "Saved, except the MSB calendar" warning was only for the old rules).

@@ -265,8 +265,24 @@ html:not([data-auth]) .auth-in, html[data-auth] .auth-out, html:not([data-auth="
 .slide[data-active="true"] { opacity: 1; }
 .slide[data-active="true"] img { animation: slow-zoom 9s linear both; }
 @keyframes slow-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
-.dot { display: block; width: 26px; height: 11px; border-radius: 9999px; background: rgb(255 255 255 / .55); transform: scaleX(.42); transition: transform var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out); }
-.dot[data-on="true"] { transform: scaleX(1); background: #fff; }
+/* Home slideshow controls: one small glass pill, 28px tall, set in from the photo's corner by the corner radius minus
+   its own (14px), so the two curves run side by side. Each control is 24px wide (the WCAG 2.2 minimum target) and its
+   tap area reaches 8px above and below the pill (::after), 44px in all, so the dots stay easy to hit on a phone. */
+.slide-ctls {
+  position: absolute; right: calc(var(--radius-xl) - 14px); bottom: calc(var(--radius-xl) - 14px);
+  display: flex; align-items: center; height: 28px; padding-inline: 4px; border-radius: 9999px;
+  background: rgb(11 11 12 / .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.slide-ctl { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 28px; border-radius: 9999px; color: #fff; transition: color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.slide-ctl::after { content: ""; position: absolute; inset: -8px 0; }
+.slide-ctl:active { transform: scale(.9); }
+.slide-ctl > svg { width: 12px; height: 12px; }
+.dot { display: block; width: 6px; height: 6px; border-radius: 9999px; background: rgb(255 255 255 / .6); transition: width var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out); }
+.slide-ctl[aria-current="true"] .dot { width: 16px; background: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .slide-ctl:hover { color: var(--color-lime); }
+  .slide-ctl:hover .dot { background: #fff; }
+}
 
 .zoom-hint { transition: opacity var(--dur-hover) var(--ease-out); opacity: .85; }
 
