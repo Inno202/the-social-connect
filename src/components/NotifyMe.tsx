@@ -20,7 +20,8 @@ export function NotifyMe({ event, waitlist = false }: { event: MsbEvent; waitlis
     getDoc(doc(db, 'notify', id)).then((s) => setOn(s.exists())).catch(() => setOn(false));
   }, [id]);
 
-  if (!ready) return null;
+  // Until the sign-in is known: keep the button's space, so nothing below it jumps (and never "Sign in" to a signed-in visitor).
+  if (!ready) return <div className="min-h-[48px]" aria-hidden />;
   if (!user)
     return (
       <Link to={`/account?next=${encodeURIComponent(`/events/${event.id}`)}`} className="btn btn-outline btn-block">

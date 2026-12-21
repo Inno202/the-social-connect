@@ -186,3 +186,34 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - **Site content → Home slideshow:** the chosen slides are listed as rows with their photo, number and description, with
   buttons to move each one earlier or later or remove it (also for the six original photos, which are not in the gallery).
   The thumbnails now load on the GitHub Pages address (they were missing the site's base path).
+
+## 21 December 2026 (later): refresh flash, ticket strip, yearly calendar, gallery by season
+
+- **No more flash on refresh.** React replaces the pre-built page rather than taking it over, so three things changed on
+  screen a moment after every refresh: headings were drawn in a stand-in font and then jumped to Barlow Condensed;
+  signed-in visitors saw "Sign in" until Firebase answered; and page titles rose in twice. Now the fonts have their own
+  rules (`src/fonts.css`: the heading font waits up to a few hundred milliseconds instead of showing a stand-in, body
+  text swaps only if it is ready almost at once) and the three main files are preloaded. A small note on the device
+  (`msb-signed-in`: "user" or "staff", nothing else) is read by a tiny script in the page head before anything is
+  drawn; the pre-built pages carry both header versions and show the right one at once. The script is allowed by the
+  security policy by its exact hash (`vite.config.ts`, `firebase.json`). Page titles stand still on a fresh load and
+  rise in when you move between pages (so the takeover never cuts a rise short), the first photo is drawn with the
+  page (no black blink), and the events and gallery show the built-in copy until the live list arrives, instead of
+  grey placeholders.
+- **Ticket PDF back to the strip** (210 x 80 mm), refined: the poster panel at its own shape (limited to between 7:10
+  and square; posters outside that are shown whole on a blurred, darkened copy of themselves), the brand fonts embedded
+  (Barlow, SIL Open Font License, in `public/fonts/`), the title in the heading font, ticket / price / holder fields, the
+  code along the bottom, and a black stub with a tear line, notches, "Admit one" in lime and the QR code in a white
+  box. Files are compressed (about 70 to 270 KB).
+- **The MSB calendar by year.** Site content keeps up to three years (`calendars`: year, up to 24 event ids, optional
+  poster). The home page shows the South African year, so it moves to 2027 at midnight on 1 January; with nothing set
+  for that year it says "The 2027 calendar will be updated soon". Next year's calendar can be set ahead. The database
+  rules check the years, sizes and poster links. Pre-built pages carry the year they were built in, so republish once
+  in early January (visitors' browsers switch on their own either way).
+- **Gallery the TMF NCE way.** An upload bar with the season, the event (suggesting existing ones) and "Add photos" for
+  several at once (up to 30). Photos are listed by season, then event; each one's description, event and season save
+  as soon as you leave the field, and arrows move it earlier or later within its event. Visitors get season buttons
+  ("All seasons", each year, "More photos" for photos whose season is not known) and "Season 2026" sections with the
+  events inside. The stored fields did not change, so no rule change was needed.
+- **Cart and profile icons** turn lime (the lines of the icon, with a soft glow; no background) while you are on those pages; the cart stays lit through
+  checkout.

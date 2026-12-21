@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { auth, db } from '../../lib/firebase';
-import { useGallery, posterImg } from '../../lib/data';
-import { DEFAULT_CONTENT, LIMITS, safeLink, useSiteContent, type SiteContent } from '../../lib/content';
+import { useEvents, useGallery, posterImg } from '../../lib/data';
+import { DEFAULT_CONTENT, LIMITS, safeLink, saYear, useSiteContent, type SiteContent, type YearCalendar } from '../../lib/content';
+import { checkImage, uploadImage, uploadsReady } from '../../lib/cloudinary';
+import { longDate } from '../../lib/format';
 import { CharCount, Spinner, confirmAction, toast } from '../../components/ui';
 import { slideImg } from '../../components/HeroSlideshow';
 import { logActivity } from '../../lib/activity';
@@ -34,6 +36,107 @@ function Field({ id, label, value, onChange, max, help, error, area, type = 'tex
       {error ? <p id={`${id}-err`} className="field-error">{error}</p> : help ? <p id={`${id}-help`} className="field-help">{help}</p> : null}
       {area && !error && <CharCount value={value} max={max} />}
     </div>
+  );
+}
+
+/**
+ * The MSB calendar for this year and next: which events it shows and an optional "save the dates" poster.
+ * The home page shows the current year's (South African time); a year with nothing set says "will be updated soon".
+ */
+function CalendarEditor({ calendars, onChange }: { calendars: YearCalendar[]; onChange: (next: YearCalendar[]) => void }) {
+  const { events } = useEvents({ includeDrafts: true });
+  const thisYear = saYear();
+  const [year, setYear] = useState(thisYear);
+  const [uploading, setUploading] = useState(false);
+  const cal = calendars.find((x) => x.year === year) ?? { year, events: [], poster: '' };
+  const update = (patch: Partial<YearCalendar>) => {
+    const next = { ...cal, ...patch };
+    onChange([...calendars.filter((x) => x.year !== year), next].sort((a, b) => a.year - b.year));
+  };
+  const yearEvents = (events ?? [])
+    .filter((e) => e.startsAt && saYear(Date.parse(e.startsAt)) === year)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const shown = yearEvents.filter((e) => cal.events.includes(e.id) && e.status !== 'draft').length;
+  const poster = cal.poster ? posterImg(cal.poster) : null;
+
+  async function upload(file: File) {
+    const bad = checkImage(file);
+    if (bad) return toast(bad, 'error');
+    setUploading(true);
+    try { update({ poster: await uploadImage(file, 'posters') }); toast('Poster added. Save changes to show it on the site.'); }
+    catch (err) { toast((err as Error).message || 'The poster could not be uploaded.', 'error'); }
+    finally { setUploading(false); }
+  }
+
+  return (
+    <section className="panel p-6 space-y-5" aria-labelledby="sc-calendar">
+      <h3 id="sc-calendar" className="t-card">MSB calendar</h3>
+      <p className="text-sm text-ink-soft prose-w">
+        On the home page as "The MSB calendar <span className="num">{thisYear}</span>". On 1 January the home page moves to the new year by itself and
+        says the calendar will be updated soon until that year's calendar is set here, so you can set next year's ahead of time.
+      </p>
+      <div role="group" aria-label="Calendar year" className="even-row [--even-min:9rem] max-w-md" data-chips>
+        {[thisYear, thisYear + 1].map((y) => (
+          <button key={y} type="button" className="btn btn-chip num" aria-pressed={year === y} onClick={() => setYear(y)}>
+            {y}{y === thisYear ? ' (this year)' : ''}
+          </button>
+        ))}
+      </div>
+
+      <fieldset className="space-y-2 min-w-0">
+        <legend className="font-semibold">Events on the <span className="num">{year}</span> calendar</legend>
+        <p className="field-help !mt-0">Tick the events to show, in date order. Drafts show on the site once they are published.</p>
+        {!events && <div className="h-24 rounded-2xl bg-mist animate-pulse" />}
+        {events && yearEvents.length === 0 && (
+          <p className="rounded-2xl bg-mist p-4 text-ink-soft">No events dated <span className="num">{year}</span> yet. Add them in Dashboard → Events first.</p>
+        )}
+        {yearEvents.length > 0 && (
+          <ul className="divide-y divide-line rounded-2xl border border-line">
+            {yearEvents.map((e) => {
+              const on = cal.events.includes(e.id);
+              return (
+                <li key={e.id} className="px-4">
+                  <label className="check-row py-2">
+                    <input type="checkbox" className="check" checked={on} onChange={() => update({ events: on ? cal.events.filter((id) => id !== e.id) : [...cal.events, e.id].slice(0, LIMITS.calendarEvents) })} />
+                    <span className="min-w-0">
+                      <span className="font-semibold break-any">{e.title}</span>
+                      <span className="block text-sm text-ink-soft num">
+                        {longDate(e.startsAt)}{e.status === 'draft' ? ' · Draft' : e.status === 'cancelled' ? ' · Cancelled' : ''}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </fieldset>
+
+      <div className="space-y-3">
+        <div>
+          <p className="font-semibold">Calendar poster (optional)</p>
+          <p className="field-help !mt-1">A "save the dates" poster for <span className="num">{year}</span>. Visitors can open it full screen from the calendar.</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="w-24 aspect-[4/5] shrink-0 rounded-xl overflow-hidden bg-mist grid place-items-center">
+            {poster?.src ? <img src={poster.src} srcSet={poster.srcSet} sizes="96px" alt="" className="w-full h-full object-cover" /> : <span className="text-sm text-ink-soft">No poster</span>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <label className="btn btn-outline" aria-disabled={!uploadsReady || uploading}>
+              {uploading && <Spinner label="Uploading" />} {cal.poster ? 'Replace poster' : 'Upload poster'}
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!uploadsReady || uploading} onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void upload(f); }} />
+            </label>
+            {cal.poster && <button type="button" className="btn btn-ghost text-danger" onClick={() => update({ poster: '' })}>Remove poster</button>}
+          </div>
+        </div>
+      </div>
+
+      <p className="rounded-2xl bg-mist p-4 text-sm" role="status">
+        {shown > 0 || cal.poster
+          ? <>For <span className="num">{year}</span> the home page shows {shown > 0 ? <><span className="num">{shown}</span> event{shown === 1 ? '' : 's'}</> : 'no events'}{cal.poster ? ' and the poster' : ''}.</>
+          : <>Nothing is set for <span className="num">{year}</span>: the home page says "The <span className="num">{year}</span> calendar will be updated soon".</>}
+      </p>
+    </section>
   );
 }
 
@@ -78,7 +181,8 @@ export default function SiteContentAdmin() {
     setBusy(true);
     try {
       const trim = (v: string) => v.trim();
-      await setDoc(doc(db, 'content', 'site'), {
+      const ref = doc(db, 'content', 'site');
+      const data = {
         notice: { on: c.notice.on, text: trim(c.notice.text), link: safeLink(c.notice.link), linkLabel: trim(c.notice.linkLabel) },
         contact: { email: trim(c.contact.email), phone: trim(c.contact.phone), whatsapp: trim(c.contact.whatsapp), address: trim(c.contact.address), hours: trim(c.contact.hours) },
         socials: { facebook: safeLink(c.socials.facebook), instagram: safeLink(c.socials.instagram), tiktok: safeLink(c.socials.tiktok), x: safeLink(c.socials.x), youtube: safeLink(c.socials.youtube) },
@@ -90,12 +194,33 @@ export default function SiteContentAdmin() {
         about: c.about.map((a) => ({ heading: trim(a.heading), body: trim(a.body) })),
         partners: c.partners.map((p) => ({ name: trim(p.name), url: safeLink(p.url) })),
         heroSlides: c.heroSlides.map((h) => ({ src: h.src, alt: trim(h.alt), ...(h.position ? { position: h.position } : {}) })),
+        // Newest years first; a year with nothing chosen is left out (the home page then says "updated soon").
+        calendars: c.calendars
+          .filter((x) => x.events.length || x.poster)
+          .sort((a, b) => b.year - a.year)
+          .slice(0, LIMITS.calendars)
+          .map((x) => ({ year: x.year, events: x.events.slice(0, LIMITS.calendarEvents), poster: x.poster })),
         updatedAt: serverTimestamp(),
         updatedBy: auth.currentUser.uid,
-      });
-      await logActivity('Saved site content', 'Site content', '');
-      setDirty(false);
-      toast('Saved. The site shows it straight away.');
+      };
+      let calendarLeftOut = false;
+      try {
+        await setDoc(ref, data);
+      } catch (err) {
+        // Database rules from before the yearly calendar refuse the new field: save everything else (keeping any
+        // calendar already stored), and say what is missing, so the rest of the page can still be saved.
+        if ((err as { code?: string }).code !== 'permission-denied') throw err;
+        const { calendars: _left, ...rest } = data;
+        await setDoc(ref, rest, { merge: true });
+        calendarLeftOut = true;
+      }
+      await logActivity('Saved site content', 'Site content', calendarLeftOut ? 'without the MSB calendar' : '');
+      if (calendarLeftOut) {
+        toast('Saved, except the MSB calendar: the database rules need updating first (publish the latest firestore.rules).', 'error');
+      } else {
+        setDirty(false);
+        toast('Saved. The site shows it straight away.');
+      }
     } catch {
       toast('The content could not be saved. Check that you are an admin and the database rules are published.', 'error');
     } finally {
@@ -114,7 +239,7 @@ export default function SiteContentAdmin() {
     <div className="space-y-8 pb-28">
       <div>
         <h2 className="t-section">Site content</h2>
-        <p className="text-ink-soft mt-1 prose-w">The wording, contact details, partners and home photos on the public pages. Empty fields are not shown on the site.</p>
+        <p className="text-ink-soft mt-1 prose-w">The wording, contact details, partners, the MSB calendar and home photos on the public pages. Empty fields are not shown on the site.</p>
       </div>
 
       <section className="panel p-6 space-y-5" aria-labelledby="sc-notice">
@@ -129,6 +254,8 @@ export default function SiteContentAdmin() {
           <Field id="n-label" label="Link text" value={c.notice.linkLabel} max={LIMITS.noticeLabel} placeholder="Get tickets" onChange={(v) => set({ ...c, notice: { ...c.notice, linkLabel: v } })} error={errors['n-label']} />
         </div>
       </section>
+
+      <CalendarEditor calendars={c.calendars} onChange={(calendars) => set({ ...c, calendars })} />
 
       <section className="panel p-6 space-y-5" aria-labelledby="sc-contact">
         <h3 id="sc-contact" className="t-card">Contact details</h3>

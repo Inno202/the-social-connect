@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Menu, ShoppingBag, UserRound, X } from 'lucide-react';
 import { Logo } from './Logo';
 import { useCart } from '../lib/cart';
-import { useAuth, can } from '../lib/auth';
+import { useAuth, can, authHint } from '../lib/auth';
 import { phoneDigits, useSiteContent } from '../lib/content';
 import { useBackClose } from './ui';
 import { posterImg } from '../lib/data';
@@ -39,18 +39,27 @@ function NoticeBar() {
 
 /**
  * Signed out: "Sign in" is a menu item (the last one in the phone menu; a plain link at the far right on desktop).
- * Signed in: the cart and profile icons on the far right.
+ * Signed in: the cart and profile icons on the far right, lit up on their own pages.
+ * Until Firebase answers (the first moment after a refresh), the last known state on this device decides, so a
+ * signed-in visitor never sees "Sign in" flash. The pre-built pages carry every version of these buttons and show the
+ * right one from the first frame (index.html reads the same hint into data-auth; see .auth-* in index.css).
  */
 export function Header() {
   const cart = useCart();
   const count = cart.reduce((n, l) => n + l.qty, 0);
   const { user, profile, ready } = useAuth();
+  const [hint] = useState(authHint);
+  const prebuilt = typeof window === 'undefined';
+  const signedIn = user ? true : ready ? false : !!hint;
+  const staff = profile ? can.dashboard(profile.role) : !ready && hint === 'staff';
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
   useBackClose(open, () => setOpen(false));
-  const links = [...NAV, ...(can.dashboard(profile?.role) ? [{ to: '/dashboard', label: 'Dashboard' }] : [])];
+  const links = [...NAV, ...(staff || prebuilt ? [{ to: '/dashboard', label: 'Dashboard', only: prebuilt ? 'auth-staff' : '' }] : [])];
   const signInHref = `/account?next=${encodeURIComponent(loc.pathname.startsWith('/account') ? '/tickets' : loc.pathname)}`;
+  const onCart = /^\/(cart|checkout)(\/|$)/.test(loc.pathname);
+  const onProfile = /^\/profile(\/|$)/.test(loc.pathname);
 
   return (
     <header className="bg-ink text-white sticky top-0 z-50">
@@ -65,33 +74,38 @@ export function Header() {
               key={n.to}
               to={n.to}
               end={n.to === '/'}
-              className={({ isActive }) => `px-3 min-h-[44px] inline-flex items-center text-sm font-semibold uppercase tracking-[0.12em] whitespace-nowrap ${isActive ? 'text-lime' : 'text-white/85 hover:text-lime'}`}
+              className={({ isActive }) => `px-3 min-h-[44px] inline-flex items-center text-sm font-semibold uppercase tracking-[0.12em] whitespace-nowrap ${isActive ? 'text-lime' : 'text-white/85 hover:text-lime'} ${'only' in n ? n.only : ''}`}
             >
               {n.label}
             </NavLink>
           ))}
         </nav>
-        <div className="flex items-center gap-1 shrink-0">
-          {user ? (
+        {/* Fixed width on desktop, so the menu in the middle never shifts when these buttons appear. */}
+        <div className="flex items-center justify-end gap-1 shrink-0 xl:min-w-[92px]">
+          {(signedIn || prebuilt) && (
             <>
-              <Link to="/cart" className="icon-btn icon-btn-ghost-light relative" aria-label={count ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart'}>
+              <Link
+                to="/cart"
+                className={`icon-btn icon-btn-ghost-light header-icon relative ${prebuilt ? 'auth-in' : ''}`}
+                aria-current={onCart ? 'page' : undefined}
+                aria-label={count ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart'}
+              >
                 <ShoppingBag aria-hidden />
                 {count > 0 && (
-                  <span className="absolute top-0.5 right-0 min-w-[20px] h-[20px] px-1 rounded-full bg-lime text-ink text-xs font-bold grid place-items-center num" aria-hidden>
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 rounded-full bg-lime text-ink text-xs font-bold grid place-items-center num ring-2 ring-ink" aria-hidden>
                     {count}
                   </span>
                 )}
               </Link>
-              <Link to="/profile" className="icon-btn icon-btn-ghost-light" aria-label="Profile">
+              <Link to="/profile" className={`icon-btn icon-btn-ghost-light header-icon ${prebuilt ? 'auth-in' : ''}`} aria-current={onProfile ? 'page' : undefined} aria-label="Profile">
                 <UserRound aria-hidden />
               </Link>
             </>
-          ) : (
-            ready && (
-              <Link to={signInHref} className="hidden xl:inline-flex px-3 min-h-[44px] items-center text-sm font-semibold uppercase tracking-[0.12em] whitespace-nowrap text-lime hover:text-white">
-                Sign in
-              </Link>
-            )
+          )}
+          {(!signedIn || prebuilt) && (
+            <Link to={signInHref} className={`hidden xl:inline-flex px-3 min-h-[44px] items-center text-sm font-semibold uppercase tracking-[0.12em] whitespace-nowrap text-lime hover:text-white ${prebuilt ? 'auth-out' : ''}`}>
+              Sign in
+            </Link>
           )}
           <button type="button" className="icon-btn icon-btn-ghost-light xl:hidden" aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>
             {open ? <X aria-hidden /> : <Menu aria-hidden />}
@@ -120,7 +134,7 @@ export function Header() {
                 </NavLink>
               </li>
             ))}
-            {ready && !user && (
+            {!signedIn && (
               <li>
                 <Link to={signInHref} className="flex items-center justify-between gap-3 min-h-[52px] text-sm font-semibold uppercase tracking-[0.16em] text-lime hover:text-white">
                   <span>Sign in</span>
@@ -211,8 +225,12 @@ export function Footer() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const firstPage = useRef(true);
   useEffect(() => {
     window.scrollTo(0, 0);
+    // From the second page on, page titles rise in again (a refresh skips it: the pre-built page already did).
+    if (firstPage.current) firstPage.current = false;
+    else delete document.documentElement.dataset.booting;
   }, [pathname]);
   return (
     <div className="min-h-dvh flex flex-col">
@@ -235,7 +253,7 @@ export function PageHero({ title, photo = '/photos/festival-crowd-night-green', 
       <div className="band relative isolate flex flex-col justify-end px-6 sm:px-10 pb-8 sm:pb-10 h-[calc(100svh-230px)] min-h-[300px] max-h-[760px]">
         {img && (
           <img src={img.src} srcSet={img.srcSet} sizes="100vw" width={img.width} height={img.height} alt="" aria-hidden
-            className="absolute inset-0 -z-10 w-full h-full object-cover" style={{ objectPosition: position }} decoding="async" {...{ fetchpriority: 'high' }} />
+            className="absolute inset-0 -z-10 w-full h-full object-cover" style={{ objectPosition: position }} decoding="sync" {...{ fetchpriority: 'high' }} />
         )}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/70 to-ink/25" aria-hidden />
         <h1 className="t-hero hero-rise w-full max-w-7xl mx-auto">

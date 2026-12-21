@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Expand } from 'lucide-react';
 import { HeroSlideshow } from '../components/HeroSlideshow';
 import { EventCard, EventCardSkeleton } from '../components/EventCard';
 import { CalendarRow } from '../components/CalendarRow';
@@ -8,8 +8,8 @@ import { useEvents, useGallery, posterImg } from '../lib/data';
 import { Countdown } from '../components/Countdown';
 import { filterEvents } from '../lib/eventState';
 import { longDate } from '../lib/format';
-import { CALENDAR_2026 } from '../data/site';
-import { useSiteContent } from '../lib/content';
+import { saYear, useSiteContent } from '../lib/content';
+import { PhotoViewer } from '../components/PhotoViewer';
 import { useNews } from '../lib/news';
 import { NewsCard } from './News';
 import { useTitle } from '../lib/useTitle';
@@ -33,9 +33,9 @@ function SectionHead({ id, title, accent, to, linkLabel }: { id: string; title: 
 export default function Home() {
   useMediaVersion(); // re-render when a photo stored in the database arrives
   useTitle('');
-  const { events, loading } = useEvents();
-  const gallery = useGallery();
-  const { heroSlides, partners } = useSiteContent();
+  const { events, loading } = useEvents({ placeholder: true });
+  const gallery = useGallery(true);
+  const { heroSlides, partners, calendars } = useSiteContent();
   const news = useNews();
   // Teaser: four event photos (posters already show in the events grid above).
   const teaser = useMemo(() => {
@@ -53,10 +53,19 @@ export default function Home() {
   );
   const summer = events?.find((e) => e.id === 'summer-blow-2026');
   const summerImg = posterImg(summer?.poster || '/posters/summer-blow-2026');
-  const calendar = useMemo(
-    () => CALENDAR_2026.map((id) => events?.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => Boolean(e)),
-    [events],
-  );
+  // The MSB calendar for this year (South African time), as set in Dashboard → Site content. From 1 January the new
+  // year shows; until its calendar is set there, the section says it will be updated soon.
+  const year = saYear();
+  const cal = calendars.find((c) => c.year === year);
+  const calendar = useMemo(() => {
+    if (!cal || !events) return [];
+    const order = new Map(cal.events.map((id, i) => [id, i]));
+    return events
+      .filter((e) => order.has(e.id) && saYear(Date.parse(e.startsAt)) === year)
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || order.get(a.id)! - order.get(b.id)!);
+  }, [cal, events, year]);
+  const calPoster = cal?.poster ? posterImg(cal.poster) : null;
+  const [posterOpen, setPosterOpen] = useState(false);
 
   return (
     <>
@@ -83,8 +92,28 @@ export default function Home() {
       </section>
 
       <section className="wrap pt-20 md:pt-28" aria-labelledby="calendar">
-        <SectionHead id="calendar" title="The MSB calendar" accent="2026" />
-        {calendar.length > 0 ? <CalendarRow events={calendar} /> : <div className="h-40 rounded-[var(--radius-xl)] bg-mist animate-pulse" />}
+        <SectionHead id="calendar" title="The MSB calendar" accent={String(year)} />
+        {calendar.length > 0 && <CalendarRow events={calendar} />}
+        {calPoster && calendar.length > 0 && (
+          <button type="button" className="btn btn-outline mt-5" onClick={() => setPosterOpen(true)}>
+            <Expand className="size-5" aria-hidden /> See the {year} calendar poster
+          </button>
+        )}
+        {calPoster && calendar.length === 0 && (
+          <button type="button" onClick={() => setPosterOpen(true)} className="tap-card zoomable group frame block w-full max-w-md relative" aria-label={`Open the MSB calendar ${year} poster`}>
+            <img src={calPoster.src} srcSet={calPoster.srcSet} sizes="(min-width: 768px) 448px, 100vw" width={calPoster.width} height={calPoster.height} alt={`MSB calendar ${year} poster`} loading="lazy" decoding="async" className="photo-zoom w-full h-auto" />
+            <span className="zoom-hint icon-btn icon-btn-glass absolute top-2 right-2" aria-hidden><Expand /></span>
+          </button>
+        )}
+        {calendar.length === 0 && !calPoster && (
+          <div className="panel p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p className="t-card">The {year} calendar will be updated soon.</p>
+            <Link to="/events" className="btn btn-outline shrink-0">See all events <ArrowRight className="btn-arrow" aria-hidden /></Link>
+          </div>
+        )}
+        {posterOpen && calPoster && (
+          <PhotoViewer photos={[{ src: calPoster.src, srcSet: calPoster.srcSet, alt: `MSB calendar ${year} poster`, caption: `The MSB calendar ${year}` }]} index={0} onIndex={() => undefined} onClose={() => setPosterOpen(false)} />
+        )}
       </section>
 
       {/* Feature: the next big event. Only the name and date are known so far. */}

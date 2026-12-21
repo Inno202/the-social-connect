@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
-import { HERO_SLIDES, PARTNERS } from '../data/site';
+import { CALENDAR_2026, HERO_SLIDES, PARTNERS } from '../data/site';
 
 /**
  * Site content that staff edit in Dashboard → Site content: one Firestore document, `content/site`.
@@ -22,6 +22,8 @@ export interface SiteCompany {
 export interface AboutSection { heading: string; body: string }
 export interface Partner { name: string; url: string }
 export interface HeroSlide { src: string; alt: string; position?: string }
+/** One year's "MSB calendar" on the home page: events (shown in date order) and an optional "save the dates" poster. */
+export interface YearCalendar { year: number; events: string[]; poster: string }
 
 export interface SiteContent {
   notice: SiteNotice;
@@ -31,6 +33,7 @@ export interface SiteContent {
   about: AboutSection[];
   partners: Partner[];
   heroSlides: HeroSlide[];
+  calendars: YearCalendar[];
 }
 
 export const LIMITS = {
@@ -40,6 +43,7 @@ export const LIMITS = {
   aboutHeading: 60, aboutBody: 1500, aboutSections: 8,
   partnerName: 60, partners: 24,
   slideAlt: 150, slides: 8,
+  calendars: 3, calendarEvents: 24,
 } as const;
 
 export const DEFAULT_CONTENT: SiteContent = {
@@ -67,7 +71,13 @@ export const DEFAULT_CONTENT: SiteContent = {
   ],
   partners: PARTNERS.map((name) => ({ name, url: '' })),
   heroSlides: HERO_SLIDES,
+  calendars: [{ year: 2026, events: CALENDAR_2026, poster: '/posters/calendar-2026' }],
 };
+
+/** The year in South Africa (UTC+2, no daylight saving): the home page's calendar changes over at midnight on 1 January. */
+export function saYear(now = Date.now()): number {
+  return new Date(now + 2 * 3600e3).getUTCFullYear();
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const s = (v: unknown, max: number, fallback = '') => (typeof v === 'string' ? v.slice(0, max) : fallback);
@@ -99,6 +109,13 @@ export function mergeContent(raw: unknown): SiteContent {
   const slides = Array.isArray(raw.heroSlides)
     ? raw.heroSlides.filter(isObj).map((h) => ({ src: safeImage(s(h.src, 300)), alt: s(h.alt, LIMITS.slideAlt), position: s(h.position, 30) || undefined })).filter((h) => h.src).slice(0, LIMITS.slides)
     : null;
+  const calendars = Array.isArray(raw.calendars)
+    ? raw.calendars.filter(isObj).map((cal) => ({
+        year: Number.isInteger(cal.year) && (cal.year as number) >= 2020 && (cal.year as number) <= 2100 ? (cal.year as number) : 0,
+        events: (Array.isArray(cal.events) ? cal.events : []).filter((id): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(id)).slice(0, LIMITS.calendarEvents),
+        poster: safeImage(s(cal.poster, 300)),
+      })).filter((cal) => cal.year && (cal.events.length || cal.poster)).slice(0, LIMITS.calendars)
+    : null;
   const social = (k: keyof SiteSocials) => (k in so ? safeLink(s(so[k], LIMITS.link)) : d.socials[k]);
   return {
     notice: { on: n.on === true, text: s(n.text, LIMITS.notice), link: safeLink(s(n.link, LIMITS.link)), linkLabel: s(n.linkLabel, LIMITS.noticeLabel) },
@@ -118,6 +135,7 @@ export function mergeContent(raw: unknown): SiteContent {
     about: about && about.length ? about : d.about,
     partners: partners ?? d.partners,
     heroSlides: slides && slides.length ? slides : d.heroSlides,
+    calendars: calendars ?? d.calendars,
   };
 }
 

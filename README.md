@@ -15,7 +15,7 @@ Built in the Bokamoso style: React, Vite, Tailwind 4 and TypeScript, with Fireba
 
 | Area | Where |
 | --- | --- |
-| Home: photo slideshow, upcoming events, the MSB calendar 2026, about, gallery teaser, partners | `src/pages/Home.tsx` |
+| Home: photo slideshow, upcoming events, the MSB calendar for the current year (from 1 January the new year; "will be updated soon" until it is set), about, gallery teaser, partners | `src/pages/Home.tsx` |
 | Events list with Upcoming / Festivals / Activations / Family / Past chips (events move to Past 12 hours after the start) | `src/pages/Events.tsx`, `src/lib/eventState.ts` |
 | Event page: poster, title card with countdown, date and venue card, Buy button (or "Buy on Computicket", or "Notify me" when tickets are coming soon), Add to calendar, Directions, WhatsApp and Share, Info / Line up / Venue tabs | `src/pages/EventPage.tsx`, `src/components/EventActions.tsx`, `NotifyMe.tsx`, `Countdown.tsx` |
 | Tickets step (releases, VIP tables, free tickets, sold out / coming soon, gate price, promo code row switched off), cart, checkout (Tickets → Details → Pay → Success) | `src/pages/Tickets.tsx`, `Cart.tsx`, `Checkout.tsx`, `src/lib/checkout.ts` |
@@ -23,14 +23,14 @@ Built in the Bokamoso style: React, Vite, Tailwind 4 and TypeScript, with Fireba
 | Vendor applications (with or without an account); signed-in vendors see "Your applications" on the same page with status, staff message and stall fee (paid / not paid) | `src/pages/Vendors.tsx`, `src/components/VendorApplications.tsx`, `src/pages/dashboard/VendorsAdmin.tsx` |
 | News: list, post pages (pre-rendered with their own share previews) and a "Latest news" strip on Home; drafts for staff | `src/pages/News.tsx`, `NewsPost.tsx`, `src/lib/news.ts`, `src/pages/dashboard/NewsAdmin.tsx` |
 | Contact page (spam traps: hidden field and minimum time) and the staff Messages inbox | `src/pages/Contact.tsx`, `src/pages/dashboard/MessagesAdmin.tsx` |
-| Site content edited in the dashboard: site-wide notice, contact details, social links, company details for the legal pages, About text, partners, home slideshow | `src/lib/content.tsx`, `src/pages/dashboard/SiteContentAdmin.tsx` |
+| Site content edited in the dashboard: site-wide notice, contact details, social links, company details for the legal pages, About text, partners, home slideshow, the MSB calendar per year (events and an optional poster; next year can be set ahead) | `src/lib/content.tsx`, `src/pages/dashboard/SiteContentAdmin.tsx` |
 | Photo uploads without Cloudinary: shrunk in the browser and stored in the database (`media/<id>`) | `src/lib/media.ts`, `src/lib/cloudinary.ts` |
 | Dashboard overview (what needs attention, next events, shortcuts) and the site error log for super admins | `src/pages/dashboard/Overview.tsx`, `SiteErrors.tsx`, `src/lib/errorLog.ts` |
 | Waiting list on sold-out events (with the notify list), "Copy all emails" for staff | `src/components/NotifyMe.tsx`, `src/pages/dashboard/NotifyAdmin.tsx` |
 | Safety nets: no double orders on retry, error screen and quiet reload after a new release, staff sign-out after 30 idle minutes on shared phones, cookie notice, "add to home screen" offer | `src/lib/checkout.ts`, `src/components/ErrorBoundary.tsx`, `src/lib/updates.ts`, `src/lib/auth.tsx`, `src/components/CookieNotice.tsx`, `InstallOffer.tsx` |
 | Busy-sale waiting room: checkout retries automatically behind a "You are in the line" screen | `src/lib/queue.ts`, `src/components/WaitingRoom.tsx` |
 | Search and sharing: per-page head tags, schema.org Event data, sitemap.xml, robots.txt | `src/lib/seo.ts`, `scripts/prerender.mjs` |
-| Gallery with full-screen viewer | `src/pages/Gallery.tsx`, `src/components/PhotoViewer.tsx` |
+| Gallery by season (season buttons, newest first) and by event, with a full-screen viewer; staff add several photos at once under a season and event, then describe, move or refile each one (the TMF NCE way) | `src/pages/Gallery.tsx`, `src/lib/gallery.ts`, `src/pages/dashboard/GalleryAdmin.tsx`, `src/components/PhotoViewer.tsx` |
 | Dashboard by role: events (create, edit, duplicate, cancel, releases, VIP tables, free tickets, outside link, poster, line-up), reports with attendee CSV, gallery, vendor applications, notify lists (CSV export), users and roles, activity log | `src/pages/dashboard/` |
 | Door scanner (camera or typed code, offline, one camera at a time) | `src/pages/Scanner.tsx`, `src/lib/scan.ts` |
 | Terms, Privacy (POPIA), Cookies | `src/pages/Legal.tsx` |

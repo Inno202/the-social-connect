@@ -43,7 +43,9 @@ export function HeroSlideshow({ slides, interval = 6000 }: { slides: { src: stri
                   className="w-full h-full object-cover"
                   style={s.position ? { objectPosition: s.position } : undefined}
                   loading={k === 0 ? 'eager' : 'lazy'}
-                  decoding="async"
+                  // The first photo is drawn in the same frame as the page: when the app takes over from the pre-built
+                  // page, "async" would let one frame show the black backing before the photo (a blink on refresh).
+                  decoding={k === 0 ? 'sync' : 'async'}
                   {...(k === 0 ? { fetchpriority: 'high' } : {})}
                 />
               )}

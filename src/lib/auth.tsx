@@ -53,10 +53,33 @@ async function applyRemember(remember: boolean) {
   if (auth) await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
 }
 
+/**
+ * Whether this device was signed in last time ('staff' for staff accounts), read before Firebase answers so the
+ * menu bar can show the right buttons on a refresh instead of flashing "Sign in". A display hint only: it unlocks
+ * nothing (pages and the database still check the real sign-in). Kept for the browser session only when
+ * "Remember me" was off, like the sign-in itself.
+ */
+const HINT_KEY = 'msb-signed-in';
+export function authHint(): 'user' | 'staff' | null {
+  try {
+    const v = localStorage.getItem(HINT_KEY) ?? sessionStorage.getItem(HINT_KEY);
+    return v === 'user' || v === 'staff' ? v : null;
+  } catch { return null; }
+}
+function saveAuthHint(v: 'user' | 'staff' | null) {
+  try {
+    localStorage.removeItem(HINT_KEY);
+    sessionStorage.removeItem(HINT_KEY);
+    if (v) (rememberChoice() ? localStorage : sessionStorage).setItem(HINT_KEY, v);
+  } catch { /* storage blocked: the menu waits for Firebase instead */ }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [ready, setReady] = useState(!auth);
+  // Not known until Firebase answers. The pre-built pages are made with "not known" too, so they never show
+  // "Sign in" (or anything else for signed-out visitors) to someone who is signed in.
+  const [ready, setReady] = useState(() => typeof window !== 'undefined' && !auth);
 
   useEffect(() => {
     if (!auth) return;
@@ -65,12 +88,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(u);
       unProfile?.();
       setProfile(null);
+      if (!u) saveAuthHint(null);
+      else if (!authHint()) saveAuthHint('user');
       if (u && db) {
         unProfile = onSnapshot(
           doc(db, 'users', u.uid),
           (d) => {
             const x = d.data();
             setProfile(x ? { uid: u.uid, name: x.name, email: x.email, role: x.role, active: x.active } : null);
+            if (x) saveAuthHint(can.dashboard(x.role) ? 'staff' : 'user');
             // First Google sign-in: create the customer profile (email sign-up creates it itself).
             if (!x && !d.metadata.fromCache && u.email && u.providerData.some((p) => p.providerId === 'google.com')) {
               void setDoc(doc(db!, 'users', u.uid), {

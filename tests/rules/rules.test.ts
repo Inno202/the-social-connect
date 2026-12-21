@@ -479,6 +479,21 @@ describe('site content', () => {
     await assertFails(setDoc(doc(as('admin'), 'content', 'site'), content('admin', { script: '<b>' })));
     await assertFails(setDoc(doc(as('admin'), 'content', 'site'), content('admin', { partners: Array.from({ length: 25 }, (_, i) => ({ name: `P${i}`, url: '' })) })));
   });
+  it('saves a yearly MSB calendar of event ids and a poster; refuses bad years, posters, extra fields and too many years', async () => {
+    const cal = (over: Record<string, unknown> = {}) => ({ year: 2027, events: ['summer-blow-2027', 'fun-walk-2027'], poster: '/posters/calendar-2026', ...over });
+    const save = (calendars: unknown) => setDoc(doc(as('admin'), 'content', 'site'), content('admin', { calendars }));
+    await assertSucceeds(save([cal(), cal({ year: 2026, events: [], poster: 'media/abcdefghijklmnopqrst' })]));
+    await assertSucceeds(save([cal({ poster: '' })]));
+    await assertSucceeds(save([]));
+    await assertFails(save([cal({ year: 1999 })]));
+    await assertFails(save([cal({ year: '2027' })]));
+    await assertFails(save([cal({ poster: 'https://evil.example/x.jpg' })]));
+    await assertFails(save([cal({ events: Array.from({ length: 25 }, (_, i) => `e${i}`) })]));
+    await assertFails(save([cal({ note: 'x' })]));
+    await assertFails(save([cal(), cal(), cal(), cal()]));
+    await assertFails(save({ year: 2027 }));
+    await assertFails(setDoc(doc(as('manager'), 'content', 'site'), content('manager', { calendars: [cal()] })));
+  });
 });
 
 describe('photos stored in the database', () => {

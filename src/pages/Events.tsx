@@ -19,7 +19,7 @@ export default function Events() {
   const [params, setParams] = useSearchParams();
   const chip = (CHIPS.find((c) => c.id === params.get('show'))?.id ?? 'upcoming') as Chip;
   const label = CHIPS.find((c) => c.id === chip)!.label;
-  const { events, loading } = useEvents();
+  const { events, loading } = useEvents({ placeholder: true });
   const list = useMemo(() => (events ? filterEvents(events, chip) : []), [events, chip]);
 
   return (

@@ -429,8 +429,21 @@ service cloud.firestore {
       return v is string && (v == '' || v.matches('^https://[^ <>"]{3,200}$') || v.matches('^/[A-Za-z0-9/_#?=&.-]{0,200}$'));
     }
     function optEmail(v) { return v is string && (v == '' || (v.size() <= 120 && v.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'))); }
+    // One year's "MSB calendar": up to 24 event ids and an optional poster (a site image, Cloudinary or a stored photo).
+    function validCalendar(c) {
+      return c is map && c.keys().hasOnly(['year', 'events', 'poster'])
+        && c.year is int && c.year >= 2020 && c.year <= 2100
+        && c.events is list && c.events.size() <= 24 && imageRef(c.poster);
+    }
+    function validCalendars(l) {
+      return l is list && l.size() <= 3
+        && (l.size() < 1 || validCalendar(l[0]))
+        && (l.size() < 2 || validCalendar(l[1]))
+        && (l.size() < 3 || validCalendar(l[2]));
+    }
     function validContent(d) {
-      return d.keys().hasOnly(['notice', 'contact', 'socials', 'company', 'about', 'partners', 'heroSlides', 'updatedAt', 'updatedBy'])
+      return d.keys().hasOnly(['notice', 'contact', 'socials', 'company', 'about', 'partners', 'heroSlides', 'calendars', 'updatedAt', 'updatedBy'])
+        && (!('calendars' in d) || validCalendars(d.calendars))
         && d.updatedAt == request.time && d.updatedBy == request.auth.uid
         && d.notice is map && d.notice.keys().hasOnly(['on', 'text', 'link', 'linkLabel'])
         && d.notice.on is bool && str(d.notice.text, 0, 160) && siteLink(d.notice.link) && str(d.notice.linkLabel, 0, 40)

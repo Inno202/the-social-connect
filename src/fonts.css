@@ -1,0 +1,44 @@
+/*
+  Brand fonts, served from this site (not Google), latin letters only.
+  The files are also preloaded in the page head (see preloadFonts in vite.config.ts), so on a refresh they are ready
+  before the first frame is drawn.
+  - Headings (Barlow Condensed): "block" waits for the font instead of drawing a wider stand-in font first, which is
+    what made the titles jump bigger and then back on a refresh.
+  - Body text (Barlow): "fallback" waits a moment for the font (it is cached after the first visit) and only falls
+    back to a system font on a very slow first visit.
+*/
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: italic;
+  font-weight: 800;
+  font-display: block;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 400;
+  font-display: fallback;
+  src: url('@fontsource/barlow/files/barlow-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 500;
+  font-display: fallback;
+  src: url('@fontsource/barlow/files/barlow-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 600;
+  font-display: fallback;
+  src: url('@fontsource/barlow/files/barlow-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 700;
+  font-display: fallback;
+  src: url('@fontsource/barlow/files/barlow-latin-700-normal.woff2') format('woff2');
+}

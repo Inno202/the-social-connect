@@ -227,6 +227,9 @@
   .btn-chip-light:hover:not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="page"]) { border-color: #fff; }
   .icon-btn-ghost:hover:not(:disabled) { background: var(--color-mist); }
   .icon-btn-ghost-light:hover:not(:disabled) { background: rgb(255 255 255 / .12); }
+  /* Cart and profile in the menu bar: on their own pages the icon's lines turn lime with a soft glow (no background). */
+  .header-icon[aria-current="page"] { color: var(--color-lime); }
+  .header-icon[aria-current="page"] > svg { filter: drop-shadow(0 0 5px rgb(163 230 53 / .55)); }
   .icon-btn-glass:hover:not(:disabled) { background: var(--color-ink); }
   .icon-btn-dark:hover:not(:disabled) { background: var(--color-charcoal); }
   .icon-btn-danger:hover:not(:disabled) { background: rgb(180 35 24 / .1); }
@@ -249,6 +252,14 @@
 /* ---------- Motion: transform and opacity only ---------- */
 .hero-rise > * { animation: rise var(--dur-rise) var(--ease-out-expo) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+/* On a fresh load titles are simply there: a rise started by the pre-built page would be cut short when the app
+   takes over. "booting" is set by the script in the page head (vite.config.ts); the first move to another page clears
+   it, and from then on page titles rise in. */
+[data-booting] .hero-rise > * { animation: none; }
+
+/* Pre-built pages carry every version of the menu bar's sign-in buttons; the hint index.html reads from this device
+   (data-auth: user or staff) shows the right ones from the first frame. The app then draws only the real state. */
+html:not([data-auth]) .auth-in, html[data-auth] .auth-out, html:not([data-auth="staff"]) .auth-staff { display: none !important; }
 
 .slide { opacity: 0; transition: opacity 700ms ease; }
 .slide[data-active="true"] { opacity: 1; }

@@ -91,25 +91,44 @@ test('site content: an admin sets the notice, contact details and company detail
   await ctx.close();
 });
 
-test('photos upload without Cloudinary: the gallery shows a photo stored in the database', async ({ browser }) => {
+test('gallery: staff add several photos at once under a season and event, describe and reorder them; visitors see them by season', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   const errors = watchErrors(page);
+  const event = `Upload test ${stamp}`;
   await signIn(page, 'manager@msb.test', undefined, '/dashboard/gallery');
   await page.goto('/dashboard/gallery');
-  await page.getByRole('button', { name: 'Add a photo' }).click();
-  const dlg = page.locator('dialog[open]');
-  await dlg.locator('input[type=file]').setInputFiles(PHOTO);
-  await expect(dlg.getByLabel('Photo link')).toHaveValue(/^media\/[A-Za-z0-9]{20}$/, { timeout: 15000 });
-  await dlg.getByLabel('Event').fill(`Upload test ${stamp}`);
-  await dlg.getByLabel('What is in the photo').fill('Lime and green stripes with a white circle');
-  await dlg.getByRole('button', { name: 'Add to gallery' }).click();
-  await expect(dlg).toBeHidden();
-  await settle(page, 600); // closing the dialog steps back in history; let that finish before moving on
+  await page.locator('#up-season').selectOption('2026');
+  await page.locator('#up-event').fill(event);
+  // Without Cloudinary the photos are shrunk and kept in the site's database.
+  await page.getByLabel('Photos to add').setInputFiles([PHOTO, PHOTO]);
+  await expect(page.getByText(`Added 2 photos to ${event} 2026. Describe them below.`)).toBeVisible({ timeout: 20000 });
+  const album = page.locator('div.space-y-3', { has: page.locator('p.eyebrow', { hasText: event }) });
+  await expect(album.locator('li')).toHaveCount(2);
+  const first = album.locator('li').first();
+  await expect(first.getByLabel('Description')).toHaveValue(`Photo from ${event} 2026`);
+  await first.getByLabel('Description').fill('Lime and green stripes with a white circle');
+  await first.getByLabel('Description').blur();
+  await expect(page.getByText('Saved.').first()).toBeVisible();
+  await expect(album.locator('li').first().locator('img')).toHaveAttribute('alt', 'Lime and green stripes with a white circle');
+  // Move it after the other photo of the same event.
+  await album.locator('li').first().getByRole('button', { name: 'Move later' }).click();
+  await expect(album.locator('li').nth(1).locator('img')).toHaveAttribute('alt', 'Lime and green stripes with a white circle');
+  await expect(album.locator('li').first().getByRole('button', { name: 'Move earlier' })).toBeDisabled();
+  // Visitors: the 2026 season holds the event, and the photo comes from the database.
   await page.goto('/gallery');
   await settle(page, 1500);
-  const img = page.getByRole('button', { name: 'Open photo: Lime and green stripes with a white circle' }).locator('img');
+  const season = page.locator('section[aria-labelledby="season-2026"]');
+  const album2 = season.getByRole('region', { name: event });
+  await expect(album2.getByRole('heading', { name: event, level: 3 })).toBeVisible();
+  const img = album2.getByRole('button', { name: 'Open photo: Lime and green stripes with a white circle' }).locator('img');
   await expect(img).toHaveAttribute('src', /^data:image\/(webp|jpeg);base64,/);
+  // The season buttons show one season at a time.
+  await page.getByRole('group', { name: 'Season' }).getByRole('button', { name: '2025' }).click();
+  await expect(season).toBeHidden();
+  await expect(page.locator('section[aria-labelledby="season-2025"]')).toBeVisible();
+  await page.getByRole('group', { name: 'Season' }).getByRole('button', { name: 'All seasons' }).click();
+  await expect(season).toBeVisible();
   expect(errors).toEqual([]);
   await ctx.close();
 });

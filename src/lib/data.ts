@@ -58,7 +58,12 @@ export function toType(id: string, d: DocumentData): TicketType {
 }
 
 /** Public events with their ticket types. Starts from the built-in content, then follows the live database. */
-export function useEvents(opts: { includeDrafts?: boolean } = {}) {
+/**
+ * `placeholder`: public pages show the built-in events (the same ones the pre-built page shows) until the live list
+ * and all its ticket types have loaded, so a refresh never swaps the cards for grey placeholders and back.
+ * Pages that charge or count (cart, checkout, dashboard) leave it off and wait for the live data.
+ */
+export function useEvents(opts: { includeDrafts?: boolean; placeholder?: boolean } = {}) {
   const [events, setEvents] = useState<MsbEvent[] | null>(firebaseReady ? null : STATIC_EVENTS);
   const [types, setTypes] = useState<Record<string, TicketType[]>>({});
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +103,8 @@ export function useEvents(opts: { includeDrafts?: boolean } = {}) {
     return events.map((e) => ({ ...e, ticketTypes: types[e.id] }));
   }, [events, types]);
 
-  return { events: merged, loading: merged === null, error };
+  const shown = merged ?? (opts.placeholder && db ? STATIC_EVENTS : null);
+  return { events: shown, loading: shown === null, error };
 }
 
 export function useEvent(id: string | undefined) {
@@ -130,7 +136,8 @@ export function useEvent(id: string | undefined) {
   return { event: event ? { ...event, ticketTypes: types ?? staticMatch?.ticketTypes ?? [] } : null, loading: types === null && !!event };
 }
 
-export function useGallery() {
+/** `placeholder`: show the built-in photos (as on the pre-built page) until the live gallery has loaded. */
+export function useGallery(placeholder = false) {
   const [items, setItems] = useState<GalleryItem[] | null>(firebaseReady ? null : STATIC_GALLERY);
   useEffect(() => {
     if (!db) return;
@@ -146,7 +153,7 @@ export function useGallery() {
       () => setItems(STATIC_GALLERY),
     );
   }, []);
-  return items;
+  return items ?? (placeholder && db ? STATIC_GALLERY : null);
 }
 
 /** Prefixes a file in public/ with the site's base path (e.g. /the-social-connect/ on GitHub Pages). */
