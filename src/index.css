@@ -227,9 +227,6 @@
   .btn-chip-light:hover:not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="page"]) { border-color: #fff; }
   .icon-btn-ghost:hover:not(:disabled) { background: var(--color-mist); }
   .icon-btn-ghost-light:hover:not(:disabled) { background: rgb(255 255 255 / .12); }
-  /* Cart and profile in the menu bar: on their own pages the icon's lines turn lime with a soft glow (no background). */
-  .header-icon[aria-current="page"] { color: var(--color-lime); }
-  .header-icon[aria-current="page"] > svg { filter: drop-shadow(0 0 5px rgb(163 230 53 / .55)); }
   .icon-btn-glass:hover:not(:disabled) { background: var(--color-ink); }
   .icon-btn-dark:hover:not(:disabled) { background: var(--color-charcoal); }
   .icon-btn-danger:hover:not(:disabled) { background: rgb(180 35 24 / .1); }
@@ -241,6 +238,11 @@
   .zoom-hint { opacity: 0; }
   .zoomable:hover .zoom-hint, .zoomable:focus-visible .zoom-hint { opacity: 1; }
 }
+
+/* Cart and profile in the menu bar: on their own pages the icon's lines turn lime with a soft glow (no background).
+   Kept out of the mouse-only block above so phones and tablets show it too. */
+.header-icon[aria-current="page"] { color: var(--color-lime); }
+.header-icon[aria-current="page"] > svg { filter: drop-shadow(0 0 5px rgb(163 230 53 / .55)); }
 
 .skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; padding: 0; }
 .skip-link {
@@ -265,23 +267,23 @@ html:not([data-auth]) .auth-in, html[data-auth] .auth-out, html:not([data-auth="
 .slide[data-active="true"] { opacity: 1; }
 .slide[data-active="true"] img { animation: slow-zoom 9s linear both; }
 @keyframes slow-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
-/* Home slideshow controls: one small glass pill, 28px tall, set in from the photo's corner by the corner radius minus
-   its own (14px), so the two curves run side by side. Each control is 24px wide (the WCAG 2.2 minimum target) and its
-   tap area reaches 8px above and below the pill (::after), 44px in all, so the dots stay easy to hit on a phone. */
+/* Home slideshow: one small glass pill, 28px tall, set in from the photo's corner by the corner radius minus its own
+   (14px), so the two curves run side by side. The dots only show which photo is on (they are not buttons); the one
+   control is play / pause, whose tap area (::after) reaches past the pill: 29 x 44px, easy to hit on a phone. */
 .slide-ctls {
   position: absolute; right: calc(var(--radius-xl) - 14px); bottom: calc(var(--radius-xl) - 14px);
-  display: flex; align-items: center; height: 28px; padding-inline: 4px; border-radius: 9999px;
+  display: flex; align-items: center; height: 28px; padding-left: 10px; padding-right: 3px; border-radius: 9999px;
   background: rgb(11 11 12 / .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
-.slide-ctl { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 28px; border-radius: 9999px; color: #fff; transition: color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out); }
-.slide-ctl::after { content: ""; position: absolute; inset: -8px 0; }
+.slide-dots { display: flex; align-items: center; gap: 5px; }
+.dot { display: block; flex-shrink: 0; width: 6px; height: 6px; border-radius: 9999px; background: rgb(255 255 255 / .6); transition: width var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out); }
+.dot[data-on="true"] { width: 16px; background: #fff; }
+.slide-ctl { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 28px; margin-left: 3px; border-radius: 9999px; color: #fff; transition: color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.slide-ctl::after { content: ""; position: absolute; inset: -8px -3px -8px -3px; }
 .slide-ctl:active { transform: scale(.9); }
 .slide-ctl > svg { width: 12px; height: 12px; }
-.dot { display: block; width: 6px; height: 6px; border-radius: 9999px; background: rgb(255 255 255 / .6); transition: width var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out); }
-.slide-ctl[aria-current="true"] .dot { width: 16px; background: #fff; }
 @media (hover: hover) and (pointer: fine) {
   .slide-ctl:hover { color: var(--color-lime); }
-  .slide-ctl:hover .dot { background: #fff; }
 }
 
 .zoom-hint { transition: opacity var(--dur-hover) var(--ease-out); opacity: .85; }

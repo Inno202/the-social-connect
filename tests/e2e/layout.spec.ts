@@ -245,3 +245,33 @@ test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Con
 async function signInPage(page: import('@playwright/test').Page, email: string) {
   await signIn(page, email, undefined, '/tickets');
 }
+
+test('cart and profile icons turn lime on their own pages, on a touch phone as well as with a mouse', async ({ browser }) => {
+  const LIME = 'rgb(163, 230, 53)';
+  const WHITE = 'rgb(255, 255, 255)';
+  // The touch phone has no hover, which is where the lime once went missing (the rule sat with the mouse-only styles).
+  for (const touch of [true, false]) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch });
+    const page = await ctx.newPage();
+    await signIn(page, 'admin@msb.test', undefined, '/cart');
+    expect(await page.evaluate(() => matchMedia('(hover: hover)').matches), `hover @touch=${touch}`).toBe(!touch);
+    const bar = page.getByRole('banner');
+    const cart = bar.getByRole('link', { name: /^Cart/ });
+    const profile = bar.getByRole('link', { name: 'Profile' });
+    await expect(cart).toHaveAttribute('aria-current', 'page');
+    await expect(cart).toHaveCSS('color', LIME);
+    await expect(profile).toHaveCSS('color', WHITE);
+    if (touch) await profile.tap(); else await profile.click();
+    await page.waitForURL((u) => u.pathname === '/profile');
+    await expect(profile).toHaveAttribute('aria-current', 'page');
+    await expect(profile).toHaveCSS('color', LIME);
+    await expect(cart).toHaveCSS('color', WHITE);
+    // No background behind the lit icon, only the lime lines.
+    await page.mouse.move(0, 400);
+    await expect(profile).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await page.goto('/');
+    await expect(bar.getByRole('link', { name: 'Profile' })).toHaveCSS('color', WHITE);
+    await expect(bar.getByRole('link', { name: /^Cart/ })).toHaveCSS('color', WHITE);
+    await ctx.close();
+  }
+});

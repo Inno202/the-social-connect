@@ -52,13 +52,12 @@ export function HeroSlideshow({ slides, interval = 6000 }: { slides: { src: stri
             </div>
           );
         })}
-        {/* One small pill in the corner: slide dots, then play / pause at the end (sizes in index.css, .slide-ctls). */}
+        {/* One small pill in the corner: dots that show which photo is on (display only; each slide is labelled
+            "n of N" for screen readers), then play / pause. Sizes in index.css (.slide-ctls). */}
         <div className="slide-ctls">
-          {slides.map((s, k) => (
-            <button key={s.src} type="button" onClick={() => setI(k)} className="slide-ctl" aria-label={`Show photo ${k + 1}`} aria-current={k === i}>
-              <span className="dot" aria-hidden />
-            </button>
-          ))}
+          <span className="slide-dots" aria-hidden>
+            {slides.map((s, k) => <span key={s.src} className="dot" data-on={k === i} />)}
+          </span>
           <button type="button" onClick={() => setPlaying(!playing)} className="slide-ctl" aria-label={playing ? 'Pause slideshow' : 'Play slideshow'}>
             {playing ? <Pause fill="currentColor" aria-hidden /> : <Play fill="currentColor" aria-hidden />}
           </button>

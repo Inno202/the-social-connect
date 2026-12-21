@@ -20,7 +20,7 @@ export async function settle(page: Page, ms = 700) {
 /**
  * The Bokamoso layout rules, measured in the browser:
  * no sideways scroll; buttons and fields 48px tall, icon buttons exactly 44 x 44, other links 44px
- * (the home slideshow's small dots: 24px wide, 44px tall to tap);
+ * (the home slideshow's small play / pause: a tap area at least 24px wide and 44px tall);
  * no text under 12px, and reading text (everything but eyebrow labels and graphics) at least 14px;
  * every .even-row line fills the full width; .even-cols columns are equal; cards side by side are equal height;
  * one h1; button text never cut off; every image has a size or a fixed-ratio frame; fields fill their column.
@@ -45,13 +45,14 @@ export async function checkLayout(page: Page, label: string) {
       const b = el.getBoundingClientRect();
       if (vis(el) && !el.matches('.skip-link, .slide-ctl') && !el.closest('p,li > span,dd') && (b.width < 43.5 || b.height < 43.5)) out.small.push(`tap ${name(el)} ${size(el)}`);
     });
-    // The home slideshow's dots and pause are small on purpose (the owner asked for a smaller indicator): at least 24px
-    // wide (the WCAG 2.2 target size) and 44px tall to tap, counting the ::after that reaches above and below the pill.
+    // The home slideshow's play / pause is small on purpose (the owner asked for a smaller indicator): its tap area,
+    // counting the ::after that reaches past the pill, is at least 24px wide (the WCAG 2.2 target size) and 44px tall.
     document.querySelectorAll('.slide-ctl').forEach((el) => {
       const b = el.getBoundingClientRect();
       const a = getComputedStyle(el, '::after');
+      const tapW = b.width - (parseFloat(a.left) || 0) - (parseFloat(a.right) || 0);
       const tapH = b.height - (parseFloat(a.top) || 0) - (parseFloat(a.bottom) || 0);
-      if (vis(el) && (b.width < 23.5 || b.height < 23.5 || tapH < 43.5)) out.small.push(`slide control ${name(el)} ${size(el)}, tap height ${Math.round(tapH)}`);
+      if (vis(el) && (tapW < 23.5 || tapH < 43.5)) out.small.push(`slide control ${name(el)} ${size(el)}, tap area ${Math.round(tapW)}x${Math.round(tapH)}`);
     });
 
     // Text size floor: walk visible text nodes.

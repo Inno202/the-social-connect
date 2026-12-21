@@ -56,7 +56,7 @@ The Bokamoso rules applied across the whole site. Everything shared is in `src/i
 - **Readable floor:** with the scaled root, Tailwind's `text-sm` would be about 12.5px on a 360px phone, which breaks "nothing people read below 14px". `text-sm` is therefore `max(14px, .875rem)` and `text-xs` is `max(12px, .75rem)`; button text and form labels have the same floor. `text-xs` is used only for eyebrow labels (decoration); badges such as Sold out, Valid and Past moved up to `text-sm` because they carry information.
 - **Fields:** `font-size: max(16px, 1rem)` so iPhones never zoom in, while still growing with the phone's text setting.
 - **Buttons:** `.btn` plus one variant: `btn-primary`, `btn-accent` (lime; was `btn-lime`), `btn-outline`, `btn-ghost` (quiet actions like "Forgot password"), `btn-danger`, `btn-danger-solid`, and on dark: `btn-light`, `btn-outline-light`, `btn-ghost-light`. Filters, tabs and segmented toggles use `btn-chip` / `btn-chip-light` (48px tall, black with lime when on). Medium weight (500).
-- **Icon buttons:** `.icon-btn` (44 x 44) plus `icon-btn-dark`, `-ghost`, `-ghost-light`, `-glass` (on photos), `-light`, `-danger`. The home slideshow's dots and pause are the one exception: a small pill of `.slide-ctl` controls (24px wide, 44px tall to tap; see 21 December 2026, evening).
+- **Icon buttons:** `.icon-btn` (44 x 44) plus `icon-btn-dark`, `-ghost`, `-ghost-light`, `-glass` (on photos), `-light`, `-danger`. The home slideshow's play / pause is the one exception: a small `.slide-ctl` (24 x 28px, 30 x 44px to tap) beside dots that only show which photo is on; see 21 December 2026, evening.
 - **Icons in text buttons removed** (Download, Plus, Upload, scanner icon, external-link icon); only the forward arrow remains. Exception: "Continue with Google" keeps Google's mark, because Google's branding rules ask for it.
 - **Cards that are tap targets** (poster, gallery photo, ticket) are buttons styled as `.tap-card`, not `.btn`: they are cards.
 - **"This event is over" / "Tickets coming soon"** are status lines (`.status-bar`), not disabled buttons.
@@ -218,14 +218,19 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - **Cart and profile icons** turn lime (the lines of the icon, with a soft glow; no background) while you are on those pages; the cart stays lit through
   checkout.
 
-## 21 December 2026 (evening): a smaller slideshow indicator
+## 21 December 2026 (evening): a smaller slideshow indicator, icons lit on phones
 
-- **The dots and pause on the home photos are about a third of their old size.** They were a 315 x 44px pill of 44px
-  buttons, which covered nearly the whole width of the photo on a phone (86% at 390px, 93% at 360px). Now they are one
-  176 x 28px glass pill (about half the width on a phone, 14% on a computer) with 6px round dots, a short white bar for
-  the photo on show and a small solid pause / play icon. It sits in the photo's corner with its curve following the
-  photo's (set in by the corner radius minus its own). Each control is 24px wide, the WCAG 2.2 target size, and reaches
-  8px above and below the pill, so it is 44px tall to tap. The layout tests check these sizes instead of the usual
-  44 x 44 for this one control.
+- **The slideshow indicator on the home photos is about a fifth of its old size.** It was a 315 x 44px pill of 44px
+  buttons that covered nearly the whole width of the photo on a phone (86% at 390px, 93% at 360px). It first became a
+  176 x 28px pill of 24px dot buttons; then, at the owner's choice, the dots became display-only: they show which photo
+  is on (6px dots, a short white bar for the current one) but are no longer buttons, so a photo can't be picked by
+  tapping its dot. The pill is now 111 x 28px (about a third of the photo's width on a phone, 9% on a computer) and keeps
+  its width while the photos change. The one control left is play / pause: a small solid icon whose tap area reaches
+  past the pill, 30 x 44px. Screen readers still hear each photo as "n of N", and the dots are hidden from them. The
+  pill sits in the photo's corner with its curve following the photo's (set in by the corner radius minus its own). The
+  layout tests check the pause button's tap area instead of the usual 44 x 44 for this one control.
+- **Cart and profile icons now turn lime on phones and tablets too.** The rule sat with the styles meant only for
+  devices with a mouse (the hover styles), so it worked on a computer and never on a touch screen. It now stands on its
+  own, and a test checks it on a touch phone (no hover) as well as with a mouse; the test fails on the old stylesheet.
 - **Database rules:** the owner published the rules with the MSB calendar on 21 December 2026, so Site content saves
   the calendar along with everything else (the "Saved, except the MSB calendar" warning was only for the old rules).
