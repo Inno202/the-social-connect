@@ -161,10 +161,28 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   let a signed-in person look up an order id that does not exist yet (nothing to read), never someone else's order.
 - **New releases** (from both): a page part that fails to load after a release makes the page reload once onto the new
   version, and a crashed page shows a friendly "Reload" screen (reported to the error log) instead of a blank page.
-- **Shared door phones** (from Bokamoso): "Keep me signed in on this device" on sign-in; staff who untick it are
+- **Shared door phones** (from Bokamoso): "Remember me" on sign-in; staff who untick it are
   signed out after 30 minutes without use.
 - **Cookie notice and install offer** (from Bokamoso): a one-time notice at the top of the footer (not a consent
   choice: nothing optional is stored; if analytics are ever added it must become a real opt-in), and an "Add to home
   screen" offer on My tickets.
 - **Not taken over:** automatic publishing on every change and on a timer, Lighthouse and Dependabot workflows (left
   for the owner to decide), BAI's content-access approvals and per-event currencies, and TMF's file storage (paid plan).
+
+## 21 December 2026: polish after review
+
+- **Ticket PDF** is now phone-shaped (105 mm wide, about 2 : 1 tall) instead of a 210 x 80 mm strip: a black header
+  with the logo and "Admit one", the event poster across the full width at its own shape (never cropped, no black bars;
+  very tall or very wide posters are limited to 4:5 and 16:10 and still shown whole), the event details, then the ticket,
+  price, holder and code beside a 40 mm QR code, and a footer with the gate rules. The whole ticket fits one phone screen
+  and still prints on one page.
+- **Footer** follows the TMF NCE footer: centred logo, the pages in one row, contact details on one line, round social
+  icons (drawn inline, no third-party requests), the age notice, then a bar with the copyright, Back to top and the
+  policies. Partners now appear only on the home page.
+- **Sign in** is no longer a button in the bar: it is the last item in the phone menu, and a plain link at the far right
+  on desktop (where there is no menu button). Signed in, the cart and profile icons stay in the bar.
+- **Sign-in form:** "Remember me" (no extra text) beside "Forgot password?", the Sign in button, then "Sign in with
+  Google" under it.
+- **Site content → Home slideshow:** the chosen slides are listed as rows with their photo, number and description, with
+  buttons to move each one earlier or later or remove it (also for the six original photos, which are not in the gallery).
+  The thumbnails now load on the GitHub Pages address (they were missing the site's base path).

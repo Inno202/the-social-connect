@@ -42,7 +42,7 @@ interface AuthState {
 
 const Ctx = createContext<AuthState | null>(null);
 
-/** Staff on a shared phone (the door phone) who did not tick "Keep me signed in" are signed out after this long idle. */
+/** Staff on a shared phone (the door phone) who did not tick "Remember me" are signed out after this long idle. */
 export const STAFF_IDLE_MINUTES = 30;
 const REMEMBER_KEY = 'msb-remember';
 export function rememberChoice(): boolean {

@@ -105,6 +105,7 @@ test('photos upload without Cloudinary: the gallery shows a photo stored in the 
   await dlg.getByLabel('What is in the photo').fill('Lime and green stripes with a white circle');
   await dlg.getByRole('button', { name: 'Add to gallery' }).click();
   await expect(dlg).toBeHidden();
+  await settle(page, 600); // closing the dialog steps back in history; let that finish before moving on
   await page.goto('/gallery');
   await settle(page, 1500);
   const img = page.getByRole('button', { name: 'Open photo: Lime and green stripes with a white circle' }).locator('img');

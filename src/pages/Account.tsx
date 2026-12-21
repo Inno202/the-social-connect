@@ -10,7 +10,7 @@ function safeNext(n: string | null) {
   return n && /^\/[a-z0-9/_-]*$/i.test(n) && !n.startsWith('//') ? n : '/tickets';
 }
 
-/** Google's own mark: their branding rules ask for it on "Continue with Google". */
+/** Google's own mark: their branding rules ask for it on the Google sign-in button. */
 function GoogleMark() {
   return (
     <svg viewBox="0 0 48 48" className="size-5 shrink-0" aria-hidden><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
@@ -74,19 +74,6 @@ export default function Account() {
         </div>
         {!firebaseReady && <p className="mt-6 panel p-5 text-ink-soft">Accounts are not switched on yet on this copy of the site.</p>}
         <div className="panel p-6 mt-6 space-y-5">
-          <button
-            type="button"
-            className="btn btn-outline btn-block"
-            disabled={!!busy || !firebaseReady}
-            onClick={async () => {
-              setBusy('google');
-              setErrors({});
-              try { await signInWithGoogle(remember); } catch (err) { setErrors({ form: authErrorMessage(err) }); } finally { setBusy(''); }
-            }}
-          >
-            {busy === 'google' ? <Spinner label="Opening Google" /> : <GoogleMark />} Continue with Google
-          </button>
-          <p className="text-center text-sm text-ink-soft">or with your email</p>
           <form onSubmit={submit} noValidate className="space-y-5">
             {mode === 'signup' && (
               <div>
@@ -106,32 +93,44 @@ export default function Account() {
               {errors.password ? <p id="pw-err" className="field-error">{errors.password}</p> : mode === 'signup' && <p id="pw-help" className="field-help">At least 8 characters.</p>}
             </div>
             {mode === 'signin' && (
-              <label className="check-row">
-                <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} aria-describedby="remember-help" />
-                <span>
-                  <span className="font-semibold">Keep me signed in on this device</span>
-                  <span id="remember-help" className="block text-sm text-ink-soft">Untick on a shared phone, such as the door phone: staff are then signed out after 30 minutes without use.</span>
-                </span>
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <label className="check-row">
+                  <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  <span className="font-semibold">Remember me</span>
+                </label>
+                <button
+                  type="button"
+                  className="min-h-[44px] inline-flex items-center font-semibold underline underline-offset-4 hover:text-leaf"
+                  onClick={async () => {
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErrors({ email: 'Enter your email first, then tap Forgot password.' }); document.getElementById('email')?.focus(); return; }
+                    try { await resetPassword(email); } catch { /* same message either way, so emails cannot be probed */ }
+                    toast('If that email has an account, a reset link is on its way.', 'info');
+                  }}
+                >
+                  Forgot password?
+                </button>
+              </div>
             )}
             {errors.form && <p className="field-error" role="alert">{errors.form}</p>}
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!!busy || !firebaseReady}>
               {busy === 'form' && <Spinner label={mode === 'signup' ? 'Creating your account' : 'Signing in'} />} {mode === 'signup' ? 'Create account' : 'Sign in'}
             </button>
-            {mode === 'signin' && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-block"
-                onClick={async () => {
-                  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErrors({ email: 'Enter your email first, then tap Forgot password.' }); document.getElementById('email')?.focus(); return; }
-                  try { await resetPassword(email); } catch { /* same message either way, so emails cannot be probed */ }
-                  toast('If that email has an account, a reset link is on its way.', 'info');
-                }}
-              >
-                Forgot password
-              </button>
-            )}
           </form>
+          <div className="flex items-center gap-3 text-sm text-ink-soft" aria-hidden>
+            <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline btn-block"
+            disabled={!!busy || !firebaseReady}
+            onClick={async () => {
+              setBusy('google');
+              setErrors({});
+              try { await signInWithGoogle(remember); } catch (err) { setErrors({ form: authErrorMessage(err) }); } finally { setBusy(''); }
+            }}
+          >
+            {busy === 'google' ? <Spinner label="Opening Google" /> : <GoogleMark />} {mode === 'signup' ? 'Sign up with Google' : 'Sign in with Google'}
+          </button>
         </div>
       </div>
     </div>

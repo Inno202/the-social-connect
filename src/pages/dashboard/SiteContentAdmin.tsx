@@ -5,6 +5,7 @@ import { auth, db } from '../../lib/firebase';
 import { useGallery, posterImg } from '../../lib/data';
 import { DEFAULT_CONTENT, LIMITS, safeLink, useSiteContent, type SiteContent } from '../../lib/content';
 import { CharCount, Spinner, confirmAction, toast } from '../../components/ui';
+import { slideImg } from '../../components/HeroSlideshow';
 import { logActivity } from '../../lib/activity';
 import { useMediaVersion } from '../../lib/media';
 
@@ -214,20 +215,31 @@ export default function SiteContentAdmin() {
           <h3 id="sc-slides" className="t-card">Home slideshow</h3>
           <span className="pill bg-ink text-lime num shrink-0">{c.heroSlides.length} of {LIMITS.slides}</span>
         </div>
-        <p className="text-sm text-ink-soft">Tap photos from the gallery to add or remove them; they play in the order you pick them. Wide photos with the subject in the middle work best. Add photos to the gallery first in Dashboard → Gallery.</p>
+        <p className="text-sm text-ink-soft">The slideshow plays these photos in this order. Tap a gallery photo below to add or remove it. Wide photos with the subject in the middle work best; add new photos in Dashboard → Gallery first.</p>
         {c.heroSlides.length > 0 && (
-          <ol className="flex flex-wrap gap-2" aria-label="Slideshow order">
+          <ol className="space-y-2" aria-label="Slideshow order">
             {c.heroSlides.map((h, i) => {
-              const img = h.src.startsWith('/brand/hero/') ? { src: h.src.replace(/\.webp$/, '-640.webp') } : posterImg(h.src);
+              const img = slideImg(h.src);
               return (
-                <li key={h.src} className="relative size-20 rounded-xl overflow-hidden bg-mist">
-                  {img && <img src={img.src} alt={h.alt} className="w-full h-full object-cover" loading="lazy" />}
-                  <span className="absolute top-1 left-1 pill bg-ink text-lime num">{i + 1}</span>
+                <li key={h.src} className="flex items-stretch gap-3 rounded-2xl bg-mist p-2 min-w-0">
+                  <div className="relative w-28 sm:w-36 aspect-video shrink-0 rounded-xl overflow-hidden bg-ink">
+                    {img.src && <img src={img.src} srcSet={img.srcSet} sizes="144px" alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />}
+                    <span className="absolute top-1 left-1 min-w-[26px] h-[26px] px-1 rounded-full bg-ink text-lime text-sm font-bold grid place-items-center num" aria-hidden>{i + 1}</span>
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col justify-between gap-1">
+                    <p className="text-sm line-clamp-2 break-words"><span className="sr-only">Slide {i + 1}: </span>{h.alt || 'Photo'}</p>
+                    <div className="flex -ml-2">
+                      <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move slide ${i + 1} earlier`} disabled={i === 0} onClick={() => set({ ...c, heroSlides: move(c.heroSlides, i, -1) })}><ArrowUp aria-hidden /></button>
+                      <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move slide ${i + 1} later`} disabled={i === c.heroSlides.length - 1} onClick={() => set({ ...c, heroSlides: move(c.heroSlides, i, 1) })}><ArrowDown aria-hidden /></button>
+                      <button type="button" className="icon-btn icon-btn-ghost text-danger" aria-label={`Remove slide ${i + 1}`} disabled={c.heroSlides.length === 1} onClick={() => set({ ...c, heroSlides: c.heroSlides.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
+                    </div>
+                  </div>
                 </li>
               );
             })}
           </ol>
         )}
+        <p className="font-semibold">Add photos from the gallery</p>
         <ul className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
           {photos.map((g) => {
             const img = posterImg(g.src)!;

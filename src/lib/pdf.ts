@@ -5,24 +5,22 @@ import { ensureMedia } from './media';
 import { longDate, rands } from './format';
 import type { Ticket } from './types';
 
-/** Draws the whole image (never cropped) centred in a black box of the given aspect ratio; returns a JPEG data URL. */
-async function coverJpeg(url: string, ratio: number, widthPx = 520): Promise<string | null> {
+/** The poster re-encoded as a JPEG at its own shape (never cropped), with its width / height ratio. */
+async function posterJpeg(url: string, widthPx = 1000): Promise<{ data: string; ratio: number } | null> {
   try {
     const res = await fetch(url, { mode: 'cors' });
     if (!res.ok) return null;
     const bmp = await createImageBitmap(await res.blob());
-    const h = Math.round(widthPx / ratio);
+    const w = Math.min(widthPx, bmp.width);
+    const h = Math.round((w * bmp.height) / bmp.width);
     const c = document.createElement('canvas');
-    c.width = widthPx;
+    c.width = w;
     c.height = h;
     const ctx = c.getContext('2d')!;
-    const scale = Math.min(widthPx / bmp.width, h / bmp.height);
-    const dw = bmp.width * scale;
-    const dh = bmp.height * scale;
-    ctx.fillStyle = '#0B0B0C';
-    ctx.fillRect(0, 0, widthPx, h);
-    ctx.drawImage(bmp, (widthPx - dw) / 2, (h - dh) / 2, dw, dh);
-    return c.toDataURL('image/jpeg', 0.86);
+    ctx.fillStyle = '#FFFFFF'; // behind any transparent parts
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    return { data: c.toDataURL('image/jpeg', 0.88), ratio: bmp.width / bmp.height };
   } catch {
     return null;
   }
@@ -45,82 +43,129 @@ async function pngData(url: string): Promise<string | null> {
   }
 }
 const LOGO_RATIO = 304 / 132;
+const INK: [number, number, number] = [11, 11, 12];
+const SOFT: [number, number, number] = [85, 85, 90];
+const LIME: [number, number, number] = [163, 230, 53];
 
-/** Ticket PDF: poster on the left, details and holder in the middle, QR on the right. */
+/**
+ * Ticket PDF shaped like a phone screen (105 mm wide, about 2 : 1 tall), so the whole ticket shows on one screen at
+ * the gate and still prints on one page: a black header with the logo, the event poster across the full width at its
+ * own shape (never cropped, no bars), the event details, then the holder and ticket details beside a large QR code.
+ */
 export async function ticketPdf(t: Ticket): Promise<Blob> {
-  const W = 210;
-  const H = 80;
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [H, W] });
-  const posterW = 64;
+  const W = 105;
+  const PAD = 7;
+  const HEAD = 14;
+  const poster = t.poster ? await posterJpeg(posterSrc(t.poster, 'jpg') || posterSrc(t.poster)) : null;
+  // The poster at its own shape, kept between landscape 16:10 and portrait 4:5 so the page stays phone-shaped.
+  const ratio = poster ? Math.min(1.6, Math.max(0.8, poster.ratio)) : 0;
+  const posterH = poster ? W / ratio : 0;
 
-  const poster = t.poster ? await coverJpeg(posterSrc(t.poster, 'jpg'), posterW / H) : null;
-  if (poster) doc.addImage(poster, 'JPEG', 0, 0, posterW, H);
-  else {
-    doc.setFillColor(11, 11, 12);
-    doc.rect(0, 0, posterW, H, 'F');
-    const white = await pngData(asset('/brand/msb-logo-white.png'));
-    if (white) doc.addImage(white, 'PNG', (posterW - 40) / 2, (H - 40 / LOGO_RATIO) / 2, 40, 40 / LOGO_RATIO);
+  // Measure the title first, so the page is exactly as tall as the ticket.
+  const probe = new jsPDF({ unit: 'mm', format: [W, 200] });
+  probe.setFont('helvetica', 'bolditalic');
+  probe.setFontSize(18);
+  const title = probe.splitTextToSize(t.eventTitle.toUpperCase(), W - PAD * 2).slice(0, 3) as string[];
+  const titleH = title.length * 7.4;
+  const eventH = PAD + titleH + 2 + 6 + (t.venue ? 5.5 : 0) + PAD - 2;
+  const QR = 40;
+  const lowerH = PAD + QR + 9 + PAD;
+  const FOOT = 11;
+  const H = HEAD + posterH + eventH + lowerH + FOOT;
+
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [W, H] });
+  doc.setProperties({ title: `${t.eventTitle} ticket`, author: 'MSB Events' });
+
+  // Header: black band with the logo, and "Admit one".
+  doc.setFillColor(...INK);
+  doc.rect(0, 0, W, HEAD, 'F');
+  const white = await pngData(asset('/brand/msb-logo-white.png'));
+  if (white) doc.addImage(white, 'PNG', PAD, (HEAD - 7) / 2, 7 * LOGO_RATIO, 7);
+  doc.setTextColor(...LIME);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.text('ADMIT ONE', W - PAD, HEAD / 2 + 1.4, { align: 'right', charSpace: 0.6 });
+
+  // Poster, full width at its own shape. If its shape had to be limited, the whole poster still shows, centred.
+  let y = HEAD;
+  if (poster) {
+    doc.setFillColor(...INK);
+    doc.rect(0, y, W, posterH, 'F');
+    const fitW = Math.min(W, posterH * poster.ratio);
+    const fitH = fitW / poster.ratio;
+    doc.addImage(poster.data, 'JPEG', (W - fitW) / 2, y + (posterH - fitH) / 2, fitW, fitH);
+    y += posterH;
   }
 
-  // Middle: details and holder
-  const x = posterW + 8;
-  const mid = 146 - x - 6;
-  const logo = await pngData(asset('/brand/msb-logo-black.png'));
-  if (logo) doc.addImage(logo, 'PNG', x, 4.5, 6 * LOGO_RATIO, 6);
-  else {
-    doc.setTextColor(85, 85, 90);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.text('M S B   E V E N T S', x, 11);
-  }
-  doc.setTextColor(11, 11, 12);
+  // Event: title, date, venue.
+  y += PAD;
+  doc.setTextColor(...INK);
   doc.setFont('helvetica', 'bolditalic');
-  doc.setFontSize(15);
-  const title = doc.splitTextToSize(t.eventTitle.toUpperCase(), mid).slice(0, 2);
-  doc.text(title, x, 19);
-  let y = 19 + title.length * 6.2 + 2;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.text(longDate(t.eventStartsAt), x, y);
-  y += 5;
+  doc.setFontSize(18);
+  doc.text(title, PAD, y + 5.6);
+  y += titleH + 2;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text(longDate(t.eventStartsAt), PAD, y + 4);
+  y += 6;
   if (t.venue) {
-    doc.text(doc.splitTextToSize(t.venue, mid).slice(0, 1), x, y);
-    y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...SOFT);
+    doc.text((doc.splitTextToSize(t.venue, W - PAD * 2) as string[]).slice(0, 1), PAD, y + 4);
+    y += 5.5;
   }
-  y += 3;
-  const row = (label: string, value: string) => {
+  y += PAD - 2;
+
+  // Tear line.
+  doc.setDrawColor(200, 200, 196);
+  doc.setLineWidth(0.3);
+  doc.setLineDashPattern([1.6, 1.4], 0);
+  doc.line(PAD, y, W - PAD, y);
+  doc.setLineDashPattern([], 0);
+
+  // Lower part: details on the left, the QR code on the right.
+  const top = y + PAD;
+  const qx = W - PAD - QR;
+  const colW = qx - PAD - 5;
+  let ly = top;
+  const row = (label: string, value: string, mono = false) => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
-    doc.setTextColor(85, 85, 90);
-    doc.text(label.toUpperCase(), x, y);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(11, 11, 12);
-    doc.text(doc.splitTextToSize(value, mid).slice(0, 1), x, y + 4.5);
-    y += 11;
+    doc.setTextColor(...SOFT);
+    doc.text(label.toUpperCase(), PAD, ly + 2.5, { charSpace: 0.3 });
+    doc.setFont(mono ? 'courier' : 'helvetica', mono ? 'normal' : 'bold');
+    doc.setFontSize(mono ? 7.5 : 10.5);
+    doc.setTextColor(...INK);
+    const lines = (doc.splitTextToSize(value, colW) as string[]).slice(0, 2);
+    doc.text(lines, PAD, ly + 7.2);
+    ly += 7.2 + (lines.length - 1) * 4.4 + 4.6;
   };
-  row('Ticket', `${t.typeName}${t.seatLabel ? ` (${t.seatLabel})` : ''} · ${rands(t.price)}`);
-  row('Holder', t.holderName);
-  doc.setFont('courier', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(85, 85, 90);
-  doc.text(t.id, x, H - 6);
+  row('Ticket', `${t.typeName}${t.seatLabel ? `, ${t.seatLabel}` : ''}`);
+  row('Price', rands(t.price));
+  row(t.seatLabel ? 'Guest' : 'Holder', t.holderName);
+  row('Ticket code', t.id, true);
 
-  // Right: QR on a black panel
-  const qx = 146;
-  doc.setFillColor(11, 11, 12);
-  doc.rect(qx, 0, W - qx, H, 'F');
-  const qr = await qrDataUrl(t.id, 480);
-  const qs = 50;
   doc.setFillColor(255, 255, 255);
-  doc.roundedRect(qx + (W - qx - qs) / 2 - 2, 9, qs + 4, qs + 4, 2, 2, 'F');
-  doc.addImage(qr, 'PNG', qx + (W - qx - qs) / 2, 11, qs, qs);
-  doc.setTextColor(163, 230, 53);
+  doc.setDrawColor(...INK);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(qx - 1.5, top - 1.5, QR + 3, QR + 3, 2, 2, 'FD');
+  const qr = await qrDataUrl(t.id, 600);
+  doc.addImage(qr, 'PNG', qx, top, QR, QR);
+  doc.setTextColor(...INK);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text('SCAN AT THE GATE', qx + (W - qx) / 2, 72, { align: 'center' });
+  doc.setFontSize(8);
+  doc.text('SCAN AT THE GATE', qx + QR / 2, top + QR + 6.5, { align: 'center', charSpace: 0.4 });
 
-  doc.setProperties({ title: `${t.eventTitle} ticket`, author: 'MSB Events' });
+  // Footer: the rules that matter at the gate.
+  doc.setFillColor(...INK);
+  doc.rect(0, H - FOOT, W, FOOT, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.2);
+  doc.text('One entry per QR code: the first scan gets in. Keep it private.', W / 2, H - FOOT + 4.6, { align: 'center' });
+  doc.setTextColor(...LIME);
+  doc.text('Show it on your phone or bring it printed.', W / 2, H - FOOT + 8.2, { align: 'center' });
+
   return doc.output('blob');
 }
 

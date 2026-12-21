@@ -38,8 +38,8 @@ function NoticeBar() {
 }
 
 /**
- * Signed out: the nav, then a "Sign in" button on the far right.
- * Signed in: the nav, then the cart and profile icons on the far right.
+ * Signed out: "Sign in" is a menu item (the last one in the phone menu; a plain link at the far right on desktop).
+ * Signed in: the cart and profile icons on the far right.
  */
 export function Header() {
   const cart = useCart();
@@ -87,7 +87,11 @@ export function Header() {
               </Link>
             </>
           ) : (
-            ready && <Link to={signInHref} className="btn btn-accent">Sign in</Link>
+            ready && (
+              <Link to={signInHref} className="hidden xl:inline-flex px-3 min-h-[44px] items-center text-sm font-semibold uppercase tracking-[0.12em] whitespace-nowrap text-lime hover:text-white">
+                Sign in
+              </Link>
+            )
           )}
           <button type="button" className="icon-btn icon-btn-ghost-light xl:hidden" aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>
             {open ? <X aria-hidden /> : <Menu aria-hidden />}
@@ -96,7 +100,7 @@ export function Header() {
       </div>
       {open && (
         <nav id="mobile-nav" aria-label="Main" className="xl:hidden border-t border-white/10">
-          {/* Cart and profile stay as icons in the bar, so the menu lists pages only. */}
+          {/* Cart and profile stay as icons in the bar; signed out, the menu ends with Sign in. */}
           <ul className="wrap py-2 divide-y divide-white/10">
             {links.map((n) => (
               <li key={n.to}>
@@ -116,6 +120,14 @@ export function Header() {
                 </NavLink>
               </li>
             ))}
+            {ready && !user && (
+              <li>
+                <Link to={signInHref} className="flex items-center justify-between gap-3 min-h-[52px] text-sm font-semibold uppercase tracking-[0.16em] text-lime hover:text-white">
+                  <span>Sign in</span>
+                  <UserRound className="size-5" aria-hidden />
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
       )}
@@ -131,55 +143,64 @@ export function AgeNotice({ className = '' }: { className?: string }) {
   );
 }
 
+/** Brand marks drawn inline (no requests to other sites). */
+const SOCIAL_ICONS = {
+  facebook: <path d="M14 8.5V7c0-.7.3-1 1-1h1.5V3H14c-2.4 0-3.5 1.5-3.5 3.6v1.9H8.5V11.5h2V21h3.5v-9.5h2.3l.4-3H14z" />,
+  instagram: <><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="12" cy="12" r="3.8" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="17.2" cy="6.8" r="1.1" /></>,
+  tiktok: <path d="M16.6 3c.4 2.1 1.6 3.4 3.7 3.6v3.1c-1.4.1-2.6-.3-3.7-1v6.1c0 3.6-2.9 5.7-5.7 5.7a5.6 5.6 0 0 1-1-11.2v3.2a2.5 2.5 0 1 0 2 2.5V3h4.7z" />,
+  x: <path d="M17.8 3h3.2l-7 8 8.2 10.9h-6.4l-5-6.6-5.8 6.6H1.8l7.5-8.6L1.4 3h6.6l4.5 6 5.3-6zm-1.1 17h1.8L7.4 4.9H5.5L16.7 20z" />,
+  youtube: <path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.7 19 12 19 12 19s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3L10 15z" />,
+} as const;
 const SOCIAL_LABEL = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', youtube: 'YouTube' } as const;
 
+/** Footer in the TMF NCE style: centred logo, the pages in one row, contact details on one line, round social
+ *  icons, the age notice, then a thin bar with the copyright, "Back to top" and the policies. */
 export function Footer() {
-  const { partners, contact, socials } = useSiteContent();
+  const { contact, socials } = useSiteContent();
   const social = (Object.keys(SOCIAL_LABEL) as (keyof typeof SOCIAL_LABEL)[]).filter((k) => socials[k]);
+  const reach = [
+    contact.phone && <a key="p" href={`tel:+${phoneDigits(contact.phone)}`} className="num">{contact.phone}</a>,
+    contact.email && <a key="e" href={`mailto:${contact.email}`} className="break-any">{contact.email}</a>,
+    contact.whatsapp && <a key="w" href={`https://wa.me/${phoneDigits(contact.whatsapp)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>,
+    contact.address && <span key="a">{contact.address}</span>,
+  ].filter(Boolean);
   return (
-    <footer className="bg-ink text-white mt-20 md:mt-28">
+    <footer className="bg-ink text-white/80 mt-20 md:mt-28">
       <CookieNotice />
-      <div className="wrap py-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
-        <div className="sm:col-span-2 lg:col-span-1">
-          <Logo className="h-11 w-auto" />
-          <p className="mt-5 max-w-[34ch] text-white/75">Events from Matjhabeng, Welkom, in the Free State. More than 5 years of MSB Events.</p>
-          <AgeNotice className="mt-5 text-white/75 max-w-[44ch]" />
-        </div>
-        <div>
-          <h2 className="eyebrow text-lime">Explore</h2>
-          <ul className="mt-4">
-            {[['/events', 'Events'], ['/tickets', 'My tickets'], ['/news', 'News'], ['/gallery', 'Gallery'], ['/about', 'About'], ['/vendors', 'Become a vendor'], ['/contact', 'Contact']].map(([to, l]) => (
-              <li key={to}><Link to={to} className="inline-flex min-h-[44px] min-w-[44px] items-center text-white/85 hover:text-lime">{l}</Link></li>
+      <div className="wrap flex flex-col items-center text-center gap-7 pt-16 pb-12 md:pt-20">
+        <Link to="/" className="inline-flex min-h-[44px] items-center" aria-label="MSB Events home"><Logo className="h-14 w-auto" /></Link>
+        <ul className="flex flex-wrap justify-center gap-x-7 max-w-5xl">
+          {NAV.map((n) => (
+            <li key={n.to}><Link to={n.to} className="footer-link">{n.label}</Link></li>
+          ))}
+        </ul>
+        {reach.length > 0 && (
+          <p className="flex flex-wrap justify-center items-center gap-x-3 text-sm [&_a]:min-h-[44px] [&_a]:inline-flex [&_a]:items-center [&_a:hover]:text-lime">
+            {reach.map((c, i) => (
+              <span key={i} className="inline-flex items-center gap-3">{i > 0 && <span aria-hidden className="text-white/30">·</span>}{c}</span>
             ))}
-          </ul>
-        </div>
-        <div>
-          <h2 className="eyebrow text-lime">Get in touch</h2>
-          <ul className="mt-4 text-white/85">
-            {contact.email && <li><a href={`mailto:${contact.email}`} className="inline-flex min-h-[44px] items-center hover:text-lime break-any">{contact.email}</a></li>}
-            {contact.phone && <li><a href={`tel:+${phoneDigits(contact.phone)}`} className="inline-flex min-h-[44px] items-center hover:text-lime num">{contact.phone}</a></li>}
-            {contact.whatsapp && <li><a href={`https://wa.me/${phoneDigits(contact.whatsapp)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center hover:text-lime">WhatsApp us</a></li>}
-            <li><Link to="/contact" className="inline-flex min-h-[44px] items-center hover:text-lime">Send a message</Link></li>
+          </p>
+        )}
+        {social.length > 0 && (
+          <ul className="flex justify-center gap-2">
             {social.map((k) => (
-              <li key={k}><a href={socials[k]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center hover:text-lime">{SOCIAL_LABEL[k]}</a></li>
+              <li key={k}>
+                <a href={socials[k]} target="_blank" rel="noopener noreferrer" aria-label={SOCIAL_LABEL[k]} className="size-[44px] inline-flex items-center justify-center rounded-full border border-white/20 text-white hover:bg-lime hover:border-lime hover:text-ink transition-colors">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>{SOCIAL_ICONS[k]}</svg>
+                </a>
+              </li>
             ))}
           </ul>
-        </div>
-        <div>
-          <h2 className="eyebrow text-lime">Partners</h2>
-          <ul className="mt-4 space-y-1.5 text-white/75 text-sm">
-            {partners.map((p) => (
-              <li key={p.name}>{p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer" className="hover:text-lime underline-offset-2 hover:underline">{p.name}</a> : p.name}</li>
-            ))}
-          </ul>
-        </div>
+        )}
+        <AgeNotice className="text-white/70 max-w-[60ch]" />
       </div>
       <div className="border-t border-white/10">
-        <div className="wrap py-4 flex flex-col sm:flex-row gap-2 sm:items-center justify-between text-sm text-white/70">
-          <p>© {new Date().getFullYear()} MSB Events</p>
-          <ul className="flex flex-wrap gap-x-2 -mx-2">
-            {[['/terms', 'Terms'], ['/privacy', 'Privacy'], ['/cookies', 'Cookies']].map(([to, l]) => (
-              <li key={to}><Link to={to} className="inline-flex min-h-[44px] items-center px-2 hover:text-lime">{l}</Link></li>
+        <div className="wrap grid gap-1 justify-items-center text-center text-sm text-white/60 py-5 md:grid-cols-[1fr_auto_1fr] md:items-center">
+          <p className="md:justify-self-start order-2 md:order-none">© <span className="num">{new Date().getFullYear()}</span> MSB Events</p>
+          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="font-semibold uppercase tracking-[0.12em] text-white/85 hover:text-lime min-h-[44px] px-2 order-1 md:order-none">Back to top</button>
+          <ul className="flex gap-5 md:justify-self-end order-3 md:order-none">
+            {[['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookies']].map(([to, l]) => (
+              <li key={to}><Link to={to} className="min-h-[44px] min-w-[44px] justify-center inline-flex items-center hover:text-lime hover:underline">{l}</Link></li>
             ))}
           </ul>
         </div>

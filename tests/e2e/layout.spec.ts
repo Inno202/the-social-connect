@@ -193,7 +193,7 @@ test('home and events page: event posters are exactly the size of the gallery ph
   }
 });
 
-test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Contact; Sign in on the far right until signed in, then cart and profile', async ({ browser }) => {
+test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Contact; Sign in as a menu item until signed in, then cart and profile', async ({ browser }) => {
   const NAV = ['Home', 'Events', 'Tickets', 'News', 'Gallery', 'About', 'Become a vendor', 'Contact'];
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const d = await desk.newPage();
@@ -225,9 +225,10 @@ test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Con
   const p = await phone.newPage();
   await p.goto('/');
   await settle(p, 800);
-  await expect(p.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+  // On a phone Sign in is not in the bar: it is the last item in the menu.
+  await expect(p.getByRole('banner').getByRole('link', { name: 'Sign in' })).toHaveCount(0);
   await p.getByRole('button', { name: 'Open menu' }).click();
-  await expect(p.locator('#mobile-nav').getByRole('link')).toHaveText(NAV);
+  await expect(p.locator('#mobile-nav').getByRole('link')).toHaveText([...NAV, 'Sign in']);
   await shot(p, 'menu-phone', false);
   await phone.close();
   // Signed in on a phone: cart and profile are icons in the bar, not menu items.
@@ -235,7 +236,7 @@ test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Con
   const p2 = await phone2.newPage();
   await signInPage(p2, 'scanner@msb.test');
   await p2.getByRole('button', { name: 'Open menu' }).click();
-  await expect(p2.locator('#mobile-nav').getByRole('link', { name: /Cart|Profile/ })).toHaveCount(0);
+  await expect(p2.locator('#mobile-nav').getByRole('link', { name: /Cart|Profile|Sign in/ })).toHaveCount(0);
   await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toBeVisible();
   await checkLayout(p2, 'menu signed in @360');
   await phone2.close();

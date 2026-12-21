@@ -327,3 +327,7 @@
 .eq span { width: 10px; height: 100%; border-radius: 9999px; background: var(--color-lime); transform-origin: bottom; animation: eq-bounce 1s ease-in-out infinite; }
 @keyframes eq-bounce { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .eq span { animation: none; transform: scaleY(.6); } }
+
+/* Footer page links (TMF NCE footer style, in MSB's type): one centred row, 44px tall tap targets. */
+.footer-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; font-weight: 600; font-size: max(14px, .875rem); text-transform: uppercase; letter-spacing: .12em; color: #fff; transition: color var(--dur-hover) var(--ease-out); }
+.footer-link:hover { color: var(--color-lime); }
