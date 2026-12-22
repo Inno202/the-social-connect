@@ -385,3 +385,9 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   URI. If Google ever shows "redirect_uri_mismatch", check those, or set `VITE_AUTH_ON_SITE=false` and publish.
 - Optional: Google Auth Platform → Branding (app name "MSB Events", logo, privacy and terms links) lets Google show the
   name instead of the address once Google has verified the branding.
+- Google names only the main domain of the sign-in address, so its screen says "clientdev.co.za" (it drops "msb.").
+  Showing "MSB Events" instead needs Google's branding check (Google Auth Platform → Branding, with clientdev.co.za
+  verified in Google Search Console).
+- Speed: while the sign-in page is open it prefetches Firebase's sign-in script (`/__/auth/handler.js`) from the site,
+  so the Google sign-in tab starts from the phone's saved copy, and the helper page starts connecting to Google's
+  servers before its script finishes loading.

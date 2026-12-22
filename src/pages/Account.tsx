@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { PasswordInput, Spinner, toast } from '../components/ui';
 import { useAuth, authErrorMessage, rememberChoice, rememberedAccount, forgetAccount, STAFF_IDLE_MINUTES } from '../lib/auth';
-import { firebaseReady } from '../lib/firebase';
+import { authOnSite, firebaseReady } from '../lib/firebase';
 import { useTitle } from '../lib/useTitle';
 
 function safeNext(n: string | null) {
@@ -23,6 +23,19 @@ export default function Account() {
   useTitle(mode === 'signup' ? 'Create an account' : 'Sign in');
   const next = safeNext(params.get('next'));
   const { user, signIn, signUp, resetPassword, signInWithGoogle } = useAuth();
+  // Google sign-in opens a tab on this site that first downloads Firebase's sign-in script. Fetching it while this page
+  // is open means that tab starts from the phone's saved copy instead of a blank wait.
+  useEffect(() => {
+    if (!authOnSite) return;
+    const links = ['/__/auth/handler.js', '/__/auth/experiments.js', '/__/firebase/init.json'].map((href) => {
+      const l = document.createElement('link');
+      l.rel = 'prefetch';
+      l.href = href;
+      document.head.appendChild(l);
+      return l;
+    });
+    return () => links.forEach((l) => l.remove());
+  }, []);
   const [name, setName] = useState('');
   // "Remember me" from last time: the email is filled in, with a way to clear it on a shared device.
   const [saved, setSaved] = useState(rememberedAccount);

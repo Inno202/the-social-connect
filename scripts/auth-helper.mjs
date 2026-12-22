@@ -25,6 +25,12 @@ const FILES = ['auth/handler', 'auth/handler.js', 'auth/experiments.js', 'auth/i
 /** Relative script links made absolute, so the page works however GitHub Pages serves the address. */
 const absolute = (html) => html.replace(/\b(src|href)="(?!\/|https?:|data:)([^"]+)"/g, (_, a, p) => `${a}="/__/auth/${p}"`);
 
+// The Google servers the sign-in page talks to before it can send the visitor on: connecting to them while its script
+// is still loading saves a few round trips on a phone.
+const HINTS = ['https://identitytoolkit.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', 'https://accounts.google.com']
+  .map((o) => `<link rel="preconnect" href="${o}" crossorigin>`).join('');
+const withHints = (html) => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + HINTS) : html.replace(/^(\s*<!doctype[^>]*>)?/i, (m) => m + HINTS));
+
 async function main() {
   rmSync(out, { recursive: true, force: true });
   if (base !== '/') return note(`Skipped: the site is served under ${base}, and the helper must be at the root of a domain.`);
@@ -45,7 +51,7 @@ async function main() {
     const targets = isPage ? [`${f}.html`, `${f}/index.html`] : [f];
     for (const t of targets) {
       mkdirSync(dirname(join(out, t)), { recursive: true });
-      writeFileSync(join(out, t), isPage ? absolute(body) : body);
+      writeFileSync(join(out, t), isPage ? (f === 'auth/handler' ? withHints(absolute(body)) : absolute(body)) : body);
     }
   }
   if (process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV, 'VITE_AUTH_HELPER=ok\n');

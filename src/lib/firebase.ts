@@ -32,6 +32,9 @@ function authDomain(): string {
   }
 }
 
+/** True when Google sign-in runs on this site's own address (so its helper files can be fetched ahead of time). */
+export const authOnSite = firebaseReady && !useEmulators && authDomain() !== env.VITE_FIREBASE_AUTH_DOMAIN;
+
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;

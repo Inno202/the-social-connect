@@ -80,8 +80,8 @@ jobs:
           done
           # The Google sign-in helper (only on a site served at the root of its own domain).
           if [ -z "$path" ] || [ "$path" = "/" ]; then
-            for f in __/auth/handler __/firebase/init.json; do
-              result=$(curl -sS --max-time 25 -o helper.out -w '%{http_code} %{content_type}' "https://${host}/${f}" 2>&1) || true
+            for f in __/auth/handler __/auth/handler.js __/firebase/init.json; do
+              result=$(curl -sS --compressed --max-time 25 -o helper.out -w '%{http_code} %{content_type} %{size_download}B %{time_total}s' "https://${host}/${f}" 2>&1) || true
               looks=$(grep -o -m1 'handler.js\|projectId' helper.out 2>/dev/null | head -1)
               echo "::notice title=Sign-in helper::/${f} -> ${result}${looks:+ (has ${looks})}"
               rm -f helper.out
