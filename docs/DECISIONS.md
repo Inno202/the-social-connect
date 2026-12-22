@@ -368,3 +368,20 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - **Reports** list each code's uses and discount given, and "Ticket value" subtracts promo discounts.
 - **Rules go live in either order:** until the new `firestore.rules` are published, the editor says promo codes cannot be loaded and buying without a code works as before.
 - No money is taken yet, so a code only changes the recorded price; the Terms say so and describe how codes work.
+
+## Google sign-in on the site's own address (22 December 2026)
+
+- Google's account screen names the address the Firebase sign-in helper runs on. It used to say
+  msbevents-74e03.firebaseapp.com; it now says msb.clientdev.co.za.
+- How: Firebase's "self-host the helper code" option. Each publish (`scripts/auth-helper.mjs`, run by the workflow before
+  the build) copies the helper pages and scripts fresh from firebaseapp.com to `/__/auth/` on the site, and writes
+  `/__/firebase/init.json` from the public web config (Firebase only serves that file on projects with Firebase
+  Hosting). The service worker never caches `/__/`. The workflow's live check reports that both answer.
+- The site signs in through its own address only when all of these hold: `VITE_AUTH_ON_SITE=true` in `.env.production`,
+  the helper was copied in that publish, and the page is open on msb.clientdev.co.za. Otherwise it uses firebaseapp.com
+  as before, so a failed copy never breaks sign-in.
+- Needed once in Google Cloud (done by the owner): the "Web client (auto created by Google Service)" OAuth client has
+  `https://msb.clientdev.co.za` as a JavaScript origin and `https://msb.clientdev.co.za/__/auth/handler` as a redirect
+  URI. If Google ever shows "redirect_uri_mismatch", check those, or set `VITE_AUTH_ON_SITE=false` and publish.
+- Optional: Google Auth Platform → Branding (app name "MSB Events", logo, privacy and terms links) lets Google show the
+  name instead of the address once Google has verified the branding.
