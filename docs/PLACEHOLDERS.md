@@ -15,7 +15,7 @@ Please send the correct event and year for any undated photo, along with artist 
 
 - **reCAPTCHA site key** for App Check (free): see docs/DECISIONS.md, "App Check".
 - **Cloudinary** cloud name, unsigned upload preset and folder: needed for photo uploads in the dashboard.
-- **Google Search Console:** add the site and submit `https://inno202.github.io/the-social-connect/sitemap.xml`.
+- **Google Search Console:** add the property `https://msb.clientdev.co.za/` and submit `https://msb.clientdev.co.za/sitemap.xml`.
 - **Paid items left for later, as agreed:** payments, ticket emails, Blaze plan / Cloud Functions (server queue and
   sharded counters), backups, Firebase Hosting, custom domain, Wallet passes, SMS two-step login for staff.
 

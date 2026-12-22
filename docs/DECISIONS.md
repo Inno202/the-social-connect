@@ -45,7 +45,7 @@ Choices made while building, so they can be changed later. Everything visual is 
 - **Firebase project** `msbevents-74e03`; web config in `.env.production` (public). Google Analytics left out: the Privacy policy promises no tracking.
 - **Sign-in:** email and password, and Google (popup). A first Google sign-in creates a customer profile automatically. Google accounts have no password section; deleting the account asks Google to confirm.
 - **No database indexes needed:** ticket lists are sorted in the browser and ticket types are read per event, so a fresh Firestore works after publishing the rules.
-- **Hosting:** GitHub Pages at `inno202.github.io/<repository>/`, published only by running the workflow by hand. The base path follows the repository name, so renaming to `msb-events` keeps working.
+- **Hosting:** GitHub Pages, published only by running the workflow by hand. First at `inno202.github.io/<repository>/`; from 22 December 2026 at its own address, `msb.clientdev.co.za` (see that date below). The build reads the address from Settings → Pages.
 - **Live content:** the 9 events and the poster gallery are loaded with the dashboard's "Load MSB events" button, not with a script, so no admin keys are ever needed.
 
 ## Responsive system (25 November 2026)
@@ -79,8 +79,9 @@ The Bokamoso rules applied across the whole site. Everything shared is in `src/i
   tags (event pages use the event poster as the share picture). Event pages carry schema.org `Event` data (date, venue,
   prices, availability, line-up) and Home carries `Organization` data, so Google can show events in search. The build
   writes `sitemap.xml` and `robots.txt`. On a `github.io` project address search engines only read `robots.txt` at
-  the domain root, so it takes effect once the site has its own domain; submit `sitemap.xml` in Google Search Console
-  meanwhile. Set `VITE_SITE_ORIGIN` (in `.env.production`) if the address changes.
+  the domain root, so it took effect once the site had its own domain (`msb.clientdev.co.za`); submit `sitemap.xml`
+  in Google Search Console. The address comes from Settings → Pages when publishing (`VITE_SITE_ORIGIN` in
+  `.env.production` is only for local builds).
 - **Event page.** Add to calendar (an `.ics` file for any calendar app, plus a Google Calendar link), Directions (Google
   Maps), WhatsApp and native Share, and a countdown. Without a published end time the calendar entry ends when it
   starts (no made-up end time); events with times to be announced become all-day entries. Home shows a countdown to
@@ -108,7 +109,7 @@ The Bokamoso rules applied across the whole site. Everything shared is in `src/i
   per buyer, admitted in order by the function); the function keeps sharded counters plus a reservation with a
   10-minute hold, so the browser never writes counters at all. Until then the waiting room above covers busy moments.
 - **App Check (bot protection).** Already wired in code: it switches on when `VITE_RECAPTCHA_SITE_KEY` is set. To turn
-  it on: Google Cloud console → reCAPTCHA → create a v3 key for `inno202.github.io`; Firebase console → App Check →
+  it on: Google Cloud console → reCAPTCHA → create a v3 key for the site's addresses (now `msb.clientdev.co.za`); Firebase console → App Check →
   register the web app with that key; put the site key in `.env.production`; publish; watch the App Check metrics for
   a few days, then press Enforce for Cloud Firestore and Authentication.
 - **Fonts** are served from the site (Fontsource packages, latin letters only); Google Fonts is no longer contacted, and
@@ -234,3 +235,26 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   own, and a test checks it on a touch phone (no hover) as well as with a mouse; the test fails on the old stylesheet.
 - **Database rules:** the owner published the rules with the MSB calendar on 21 December 2026, so Site content saves
   the calendar along with everything else (the "Saved, except the MSB calendar" warning was only for the old rules).
+
+## 22 December 2026: the site's own address, msb.clientdev.co.za
+
+- **The address.** The owner added a CNAME record at xneelo: `msb` (TTL 1200) to `inno202.github.io.`, on the same
+  domain as the BAI (`bai.clientdev.co.za`) and TMF NCE (`tmf.clientdev.co.za`) sites, so the site moves to
+  **https://msb.clientdev.co.za**, served from the root. GitHub sends the old `inno202.github.io/the-social-connect/...`
+  addresses there, keeping the rest of the path.
+- **The publish follows Settings → Pages.** The workflow reads the address GitHub serves (`actions/configure-pages`)
+  and builds for it: base `/` and origin `https://msb.clientdev.co.za` once the domain is saved there, the github.io
+  path before. So a publish never mismatches the address, whichever is set. The origin is always written with https
+  (GitHub reports http for a custom domain until "Enforce HTTPS" is ticked). No `public/CNAME` file: with a GitHub
+  Actions publish GitHub ignores it; the domain lives in Settings → Pages only. The repository variable `SITE_BASE`
+  can still override the path.
+- **After each publish the run notes what the live address answers** (https and http, the status, and which script
+  file the page loads), because the address can't be opened from the build sandbox. The check never fails a publish:
+  just after a domain change GitHub may still be issuing the certificate.
+- **What stays the same:** ticket QR codes hold only `MSB1:` and the ticket code, so issued tickets keep scanning;
+  ticket transfer links and the password-reset email use the page's own address; stored photos and posters use paths,
+  not full addresses. Sitemap, robots file, canonical links, share links and the app manifest now use the new address.
+- **Settings the owner changes (Firebase and Google, not in code):** add `msb.clientdev.co.za` to Firebase →
+  Authentication → Settings → Authorized domains (Google sign-in refuses other addresses), to the reCAPTCHA key used by
+  App Check (otherwise the bot check fails there), and to the API key's website restrictions if they were set; then save
+  the domain in GitHub → Settings → Pages, publish straight away, and tick Enforce HTTPS once it is offered.

@@ -97,35 +97,51 @@ npm run build
 `tests/e2e/layout.spec.ts` enforces the responsive rules on every public page at 1280, 768, 390 and 360px, on signed-in pages for every staff role, at 200% zoom and with a larger phone text size: no sideways scrolling, 48px buttons and fields, 44 x 44px icon buttons, no reading text under 14px, button and chip rows that fill the width, equal-height cards, one h1, sized images, dialogs that keep clear of the screen edge, the back button closing overlays, and axe accessibility. The design system itself is described at the top of `src/index.css` and in `docs/DECISIONS.md`. Three scripted checks run against a production build with the emulators running and seeded:
 
 - `tests/e2e/offline-check.mjs`: tickets and the scanner without signal (build with `VITE_USE_EMULATORS=true`, serve with `npx vite preview --port 4173`).
-- `tests/e2e/pages-check.mjs`: the GitHub Pages build under `/the-social-connect/` (build with `VITE_BASE=/the-social-connect/ VITE_USE_EMULATORS=true`, serve with `node scripts/pages-server.mjs`).
+- `tests/e2e/pages-check.mjs`: the GitHub Pages build under `/the-social-connect/` (build with `VITE_BASE=/the-social-connect/ VITE_USE_EMULATORS=true`, serve with `node scripts/pages-server.mjs`), or at the root as on the own domain (build with `VITE_BASE=/`, serve with `node scripts/pages-server.mjs / 4174`, run with `PAGES_ROOT=http://127.0.0.1:4174`).
 - `tests/e2e/import-check.mjs`: "Load MSB events" on an empty database (wipes the emulator data).
 
 Run each with `NODE_PATH=node_modules node <file>`.
 
 ## Firebase project: `msbevents-74e03`
 
-Done by you: the project, Email/Password and Google sign-in, `inno202.github.io` as an authorized domain, and Firestore. The web config is in `.env.production` (public identifiers, not secrets; Google Analytics is left out on purpose because the Privacy policy promises no tracking).
+Done by you: the project, Email/Password and Google sign-in, `inno202.github.io` as an authorized domain, and Firestore. For the own address add `msb.clientdev.co.za` as an authorized domain too (see [The address](#the-address)). The web config is in `.env.production` (public identifiers, not secrets; Google Analytics is left out on purpose because the Privacy policy promises no tracking).
 
 Still to do in the console (in this order):
 
 1. **Publish the database rules (most urgent).** Firestore → **Rules** → replace everything with the contents of [`firestore.rules`](firestore.rules) → **Publish**. Until you do, Firestore uses whatever rules it was created with: in "test mode" anyone can read and change everything; in "production mode" the site cannot load or save anything. No indexes are needed.
    (CLI alternative: `npx firebase login`, then `npx firebase deploy --only firestore:rules`.)
 2. **Email enumeration protection:** Authentication → Settings → User actions → turn on.
-3. **Restrict the API key:** Google Cloud console → APIs & Services → Credentials → "Browser key (auto created by Firebase)" → Website restrictions: `inno202.github.io/*`, `msbevents-74e03.firebaseapp.com/*`, `localhost/*` (plus your own domain later).
+3. **Restrict the API key:** Google Cloud console → APIs & Services → Credentials → "Browser key (auto created by Firebase)" → Website restrictions: `msb.clientdev.co.za/*`, `inno202.github.io/*`, `msbevents-74e03.firebaseapp.com/*`, `localhost/*`.
 4. **First super admin:** once the site is published, sign up on it, then in Firestore → `users` → your user id, change `role` from `USER` to `SUPER_ADMIN`. From then on change roles in the dashboard (Users and roles).
 5. **Load the events:** sign in as that super admin, open Dashboard → Events and press **Load MSB events**. It copies the 9 events from the posters (with their ticket types) and the poster gallery into the live database, through the same rules as everything else.
-6. **Bot protection (later):** create a reCAPTCHA v3 key for `inno202.github.io`, put the site key in `VITE_RECAPTCHA_SITE_KEY` in `.env.production`, register it under Build → App Check, watch the metrics for a few days, then **Enforce**.
+6. **Bot protection:** the reCAPTCHA v3 key (site key in `VITE_RECAPTCHA_SITE_KEY` in `.env.production`, registered under Build → App Check) must list every address the site runs on: `msb.clientdev.co.za`, and `inno202.github.io` while the old address is still in use. Watch the App Check metrics for a few days, then **Enforce**.
 7. **Cloudinary (for poster and photo uploads):** create an account, then Settings → Upload → Add upload preset: Unsigned, folder `msb`, formats `jpg,png,webp`, max 8 MB, incoming transformation `c_limit,w_2400`. Put the cloud name and preset in `.env.production`. Until then, staff paste image links.
 8. **Budget alert** in Google Cloud Billing.
 
-## Publishing on GitHub Pages (only when you approve)
+## Publishing on GitHub Pages
 
-The site is ready to be served at `https://inno202.github.io/the-social-connect/` (or `/msb-events/` if you rename the repository; the path follows the repository name).
+### The address
 
-1. Merge the working branch into `main` (your decision).
-2. GitHub → repository **Settings → Pages → Source: GitHub Actions**.
-3. **Actions → Deploy to GitHub Pages → Run workflow** (it only runs when started by hand). It runs the unit tests, builds, and publishes.
-4. A custom domain later: add it in Settings → Pages, add it to Firebase authorized domains and the API key restrictions, and set the repository variable `SITE_BASE` to `/`.
+The site lives at **https://msb.clientdev.co.za**, on the same domain as the BAI and TMF NCE sites. The DNS record (at
+xneelo) is a CNAME from `msb` to `inno202.github.io`, and the domain is saved in GitHub → the repository's **Settings →
+Pages → Custom domain**, with **Enforce HTTPS** ticked once GitHub has issued the certificate. GitHub sends the old `inno202.github.io/the-social-connect/...`
+addresses there, keeping the rest of the path.
+
+The publish reads the address from Settings → Pages (`actions/configure-pages`), so the build always matches what GitHub
+serves: at the root on the custom domain, under `/<repository>/` on github.io (the repository variable `SITE_BASE` can
+still override the path). Ticket QR codes hold only the ticket code, so tickets keep working wherever the site lives.
+
+To move the site again: first add the new domain to Firebase's authorized domains, the reCAPTCHA key and the API key
+restrictions (steps above), then change it in Settings → Pages and publish straight away (until the new build is up, the
+old one is served at the new address with the old paths and looks broken).
+
+### Publishing
+
+1. Merge the working branch into `main`.
+2. GitHub → repository **Settings → Pages → Source: GitHub Actions** (done).
+3. **Actions → Deploy to GitHub Pages → Run workflow** (it only runs when started by hand). It runs the unit tests,
+   builds for the address in Settings → Pages, publishes, and then notes what the live address answers (on the run's
+   summary page, under "Annotations").
 
 GitHub Pages cannot send security headers, so the Content-Security-Policy and referrer policy are in a `<meta>` tag, a script stops the site being framed, and GitHub forces HTTPS. Unknown paths (cart, tickets, dashboard) are served by `404.html`, which opens the right page in the app.
 
@@ -161,7 +177,7 @@ GitHub Pages cannot send security headers, so the Content-Security-Policy and re
 | 16 | Restrict file uploads | Done in the app (JPG/PNG/WebP, 8 MB) and rules (only Cloudinary or built-in image links). **Needs you:** lock the Cloudinary preset (step 7). |
 | 17 | Trim API responses | Done: public documents hold no emails; tickets hold only what the gate needs. |
 | 18 | Security headers | GitHub Pages: CSP and referrer policy in a `<meta>` tag, plus a frame-busting script (a meta tag cannot block framing). `firebase.json` sends the full set as headers if you ever move to Firebase Hosting. |
-| 19 | Force HTTPS | GitHub Pages forces HTTPS for github.io (tick "Enforce HTTPS" for a custom domain); the CSP adds `upgrade-insecure-requests`. |
+| 19 | Force HTTPS | GitHub Pages serves HTTPS; for `msb.clientdev.co.za` tick **Enforce HTTPS** in Settings → Pages once GitHub has issued the certificate. The CSP adds `upgrade-insecure-requests`. |
 | 20 | Scan dependencies | Done: `npm audit --omit=dev` reports 0. Remaining moderate advisories are in development tools only (firebase-tools). Turn on Dependabot in GitHub settings. |
 
 ## Publishing extras (optional)

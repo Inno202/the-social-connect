@@ -1,8 +1,10 @@
 // Smoke test of the GitHub Pages build (sub-path, 404 fallback, CSP meta) against the local emulators.
 // Build: VITE_BASE=/the-social-connect/ VITE_USE_EMULATORS=true npm run build
 // Serve: node scripts/pages-server.mjs /the-social-connect/ 4174     Then: node tests/e2e/pages-check.mjs
+// The own domain (site at the root): build with VITE_BASE=/, serve with `node scripts/pages-server.mjs / 4174`,
+// then run with PAGES_ROOT=http://127.0.0.1:4174
 import { chromium } from 'playwright';
-const ROOT = 'http://127.0.0.1:4174/the-social-connect';
+const ROOT = (process.env.PAGES_ROOT || 'http://127.0.0.1:4174/the-social-connect').replace(/\/$/, '');
 const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) process.exitCode = 1; };
 const b = await chromium.launch({ executablePath: process.env.PW_CHROMIUM ?? '/opt/pw-browsers/chromium' });
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
