@@ -27,7 +27,7 @@ interface AuthState {
   user: User | null;
   profile: UserProfile | null;
   ready: boolean;
-  signUp(name: string, email: string, password: string): Promise<void>;
+  signUp(name: string, email: string, password: string, remember?: boolean): Promise<void>;
   /** `remember` false: this browser session only, and staff are signed out after STAFF_IDLE_MINUTES without use. */
   signIn(email: string, password: string, remember?: boolean): Promise<void>;
   signInWithGoogle(remember?: boolean): Promise<void>;
@@ -50,7 +50,29 @@ export function rememberChoice(): boolean {
 }
 async function applyRemember(remember: boolean) {
   try { localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0'); } catch { /* storage blocked */ }
+  if (!remember) forgetAccount();
   if (auth) await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+}
+
+/**
+ * "Remember me" also remembers who signed in on this device (the email address and whether with Google), so the
+ * sign-in form is filled in next time. Kept only in this browser's storage, never sent anywhere; unticking the box,
+ * tapping "Not you?" or deleting the account removes it.
+ */
+const ACCOUNT_KEY = 'msb-remember-account';
+export interface RememberedAccount { email: string; method: 'password' | 'google' }
+export function rememberedAccount(): RememberedAccount | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
+    return v && typeof v.email === 'string' && /^[^\s@]+@[^\s@]+$/.test(v.email) ? { email: v.email, method: v.method === 'google' ? 'google' : 'password' } : null;
+  } catch { return null; }
+}
+function saveAccount(email: string | null | undefined, method: RememberedAccount['method']) {
+  if (!email) return;
+  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ email, method })); } catch { /* storage blocked */ }
+}
+export function forgetAccount() {
+  try { localStorage.removeItem(ACCOUNT_KEY); } catch { /* storage blocked */ }
 }
 
 /**
@@ -143,9 +165,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     profile,
     ready,
-    async signUp(name, email, password) {
+    async signUp(name, email, password, remember = true) {
       if (!auth || !db) throw new Error('Accounts are not set up yet.');
+      await applyRemember(remember);
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      if (remember) saveAccount(cred.user.email, 'password');
       await updateProfile(cred.user, { displayName: name.trim() });
       await setDoc(doc(db, 'users', cred.user.uid), {
         name: name.trim(),
@@ -158,12 +182,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async signIn(email, password, remember = true) {
       if (!auth) throw new Error('Accounts are not set up yet.');
       await applyRemember(remember);
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      if (remember) saveAccount(cred.user.email, 'password');
     },
     async signInWithGoogle(remember = true) {
       if (!auth) throw new Error('Accounts are not set up yet.');
       await applyRemember(remember);
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+      if (remember) saveAccount(cred.user.email, 'google');
     },
     hasPassword: Boolean(user?.providerData.some((p) => p.providerId === 'password')),
     async signOut() {
@@ -187,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       else await reauthenticateWithPopup(u, new GoogleAuthProvider());
       await deleteDoc(doc(db, 'users', u.uid));
       await deleteUser(u);
+      forgetAccount();
     },
     async resetPassword(email) {
       if (auth) await sendPasswordResetEmail(auth, email.trim());

@@ -204,3 +204,40 @@ test('a signed-in vendor follows their application on the vendor page: reply, st
   await shot(page, 'vendor-applications-phone');
   await v.ctx.close();
 });
+
+test('Remember me: the email is filled in next time, Not you? clears it, and unticked keeps the sign-in to this tab', async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+  // Ticked (the default): signed in, then signed out: the form remembers who it was.
+  await page.goto('/account?next=/profile');
+  await expect(page.getByLabel('Remember me')).toBeChecked();
+  await expect(page.getByText('Keeps you signed in on this device and fills in your email next time.')).toBeVisible();
+  await page.getByLabel('Email').fill('manager@msb.test');
+  await page.getByLabel('Password', { exact: true }).fill('msb-test-pass');
+  await page.locator('form button[type=submit]').click();
+  await page.waitForURL(/\/profile/);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.goto('/account');
+  await expect(page.getByText('Welcome back,')).toBeVisible();
+  await expect(page.getByLabel('Email')).toHaveValue('manager@msb.test');
+  await shot(page, 'account-remembered', false);
+  // Not you? forgets it.
+  await page.getByRole('button', { name: 'Not you?' }).click();
+  await expect(page.getByLabel('Email')).toHaveValue('');
+  await page.reload();
+  await expect(page.getByText('Welcome back,')).toHaveCount(0);
+  // Unticked: signed in for this tab only (a new tab is signed out), and nothing is remembered.
+  await page.getByLabel('Remember me').uncheck();
+  await expect(page.getByText(/You are signed out when you close the browser/)).toBeVisible();
+  await page.getByLabel('Email').fill('manager@msb.test');
+  await page.getByLabel('Password', { exact: true }).fill('msb-test-pass');
+  await page.locator('form button[type=submit]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/account'));
+  const other = await ctx.newPage();
+  await other.goto('/profile');
+  await expect(other).toHaveURL(/\/account/);
+  await expect(other.getByText('Welcome back,')).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});

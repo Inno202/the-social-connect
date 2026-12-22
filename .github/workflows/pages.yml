@@ -1,9 +1,13 @@
-# Publishes the site to GitHub Pages. It runs only when started by hand (Actions > Deploy to GitHub Pages >
-# Run workflow) from the default branch. One-time setup: Settings > Pages > Source: GitHub Actions.
+# Publishes the site to GitHub Pages: when started by hand (Actions > Deploy to GitHub Pages > Run workflow) from the
+# default branch, and every night at 03:17 South African time (01:17 UTC), so posters, site content and news saved
+# in the dashboard during the day are built into the pages (they show straight away, with no loading step).
+# One-time setup: Settings > Pages > Source: GitHub Actions.
 name: Deploy to GitHub Pages
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * *'
 
 permissions:
   contents: read

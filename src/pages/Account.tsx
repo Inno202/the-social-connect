@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { PlainTitle } from '../components/Layout';
 import { PasswordInput, Spinner, toast } from '../components/ui';
-import { useAuth, authErrorMessage, rememberChoice } from '../lib/auth';
+import { useAuth, authErrorMessage, rememberChoice, rememberedAccount, forgetAccount, STAFF_IDLE_MINUTES } from '../lib/auth';
 import { firebaseReady } from '../lib/firebase';
 import { useTitle } from '../lib/useTitle';
 
@@ -24,7 +24,9 @@ export default function Account() {
   const next = safeNext(params.get('next'));
   const { user, signIn, signUp, resetPassword, signInWithGoogle } = useAuth();
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  // "Remember me" from last time: the email is filled in, with a way to clear it on a shared device.
+  const [saved, setSaved] = useState(rememberedAccount);
+  const [email, setEmail] = useState(() => (mode === 'signin' ? saved?.email ?? '' : ''));
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<'' | 'form' | 'google'>('');
@@ -54,7 +56,7 @@ export default function Account() {
     setBusy('form');
     try {
       if (mode === 'signup') {
-        await signUp(name, email, password);
+        await signUp(name, email, password, remember);
         toast('Your account is ready.');
       } else await signIn(email, password, remember);
     } catch (err) {
@@ -74,6 +76,18 @@ export default function Account() {
         </div>
         {!firebaseReady && <p className="mt-6 panel p-5 text-ink-soft">Accounts are not switched on yet on this copy of the site.</p>}
         <div className="panel p-6 mt-6 space-y-5">
+          {mode === 'signin' && saved && (
+            <p className="text-sm text-ink-soft" aria-live="polite">
+              Welcome back, <strong className="text-ink break-any">{saved.email}</strong>.{saved.method === 'google' ? ' Last time you signed in with Google.' : ''}{' '}
+              <button
+                type="button"
+                className="min-h-[44px] inline-flex items-center font-semibold text-ink underline underline-offset-4 hover:text-leaf"
+                onClick={() => { forgetAccount(); setSaved(null); setEmail(''); setPassword(''); document.getElementById('email')?.focus(); }}
+              >
+                Not you?
+              </button>
+            </p>
+          )}
           <form onSubmit={submit} noValidate className="space-y-5">
             {mode === 'signup' && (
               <div>
@@ -92,13 +106,13 @@ export default function Account() {
               <PasswordInput id="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => { setPassword(e.target.value); setErrors((x) => ({ ...x, password: '' })); }} aria-invalid={!!errors.password} aria-describedby={errors.password ? 'pw-err' : mode === 'signup' ? 'pw-help' : undefined} />
               {errors.password ? <p id="pw-err" className="field-error">{errors.password}</p> : mode === 'signup' && <p id="pw-help" className="field-help">At least 8 characters.</p>}
             </div>
-            {mode === 'signin' && (
+            <div>
               <div className="flex flex-wrap items-center justify-between gap-x-4">
                 <label className="check-row">
-                  <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} aria-describedby="remember-help" />
                   <span className="font-semibold">Remember me</span>
                 </label>
-                <button
+                {mode === 'signin' && <button
                   type="button"
                   className="min-h-[44px] inline-flex items-center font-semibold underline underline-offset-4 hover:text-leaf"
                   onClick={async () => {
@@ -108,9 +122,14 @@ export default function Account() {
                   }}
                 >
                   Forgot password?
-                </button>
+                </button>}
               </div>
-            )}
+              <p id="remember-help" className="field-help mt-1">
+                {remember
+                  ? 'Keeps you signed in on this device and fills in your email next time.'
+                  : `You are signed out when you close the browser (staff after ${STAFF_IDLE_MINUTES} minutes without use). Best on a shared phone.`}
+              </p>
+            </div>
             {errors.form && <p className="field-error" role="alert">{errors.form}</p>}
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!!busy || !firebaseReady}>
               {busy === 'form' && <Spinner label={mode === 'signup' ? 'Creating your account' : 'Signing in'} />} {mode === 'signup' ? 'Create account' : 'Sign in'}

@@ -345,5 +345,16 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   the checkout line) and tries again by itself after a short, growing, random wait, opening the page once there is
   room. Checkout already had its line. This is a friendly retry in the browser, not a server-enforced queue: the
   free Firebase plan's daily database limits still apply, and a real queue would need paid server functions.
-- **Not done: a nightly republish.** Adding a schedule to the publish workflow (so posters uploaded in the day are
-  built in overnight) was not applied; it can be added on the owner's go-ahead.
+- **Nightly republish (added later the same night, see below).** A schedule on the publish workflow (so posters uploaded in the day are
+  built in overnight) was held back at first, then added on the owner's go-ahead.
+
+## 22 December 2026 (late night): Remember me you can see, and a nightly rebuild
+
+- **Remember me.** It already decided whether you stay signed in (ticked: on this device until you sign out;
+  unticked: until the browser closes, and staff after 30 minutes without use), but nothing showed it. Now, when
+  ticked, it also remembers the email address you signed in with (and whether with Google) in this browser only:
+  the sign-in form greets you ("Welcome back, …") with the email filled in, and "Not you?" clears it for a shared
+  phone. A line under the box says what ticking or unticking does. It now applies when creating an account too.
+  Unticking, "Not you?" or deleting the account removes the remembered email. Cookie policy updated.
+- **Nightly rebuild.** On the owner's go-ahead the publish workflow now also runs every night at 03:17 South African
+  time, so posters, site content and news saved in the dashboard during the day are built into the pages.
