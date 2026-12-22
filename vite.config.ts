@@ -34,7 +34,8 @@ function cspMeta(env: Record<string, string>): Plugin {
     "font-src 'self'",
     "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com",
     `connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://${authDomain} https://api.cloudinary.com https://res.cloudinary.com https://www.google.com${local}`,
-    `frame-src https://${authDomain} https://accounts.google.com https://www.google.com${emu ? ' http://127.0.0.1:* http://localhost:*' : ''}`,
+    // 'self': Google sign-in on the site's own address carries its result back through a hidden frame at /__/auth/iframe.
+    `frame-src 'self' https://${authDomain} https://accounts.google.com https://www.google.com${emu ? ' http://127.0.0.1:* http://localhost:*' : ''}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "base-uri 'self'",

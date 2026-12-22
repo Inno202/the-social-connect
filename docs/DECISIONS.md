@@ -392,3 +392,7 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - Speed: while the sign-in page is open it prefetches Firebase's sign-in script (`/__/auth/handler.js`) from the site,
   so the Google sign-in tab starts from the phone's saved copy, and the helper page starts connecting to Google's
   servers before its script finishes loading.
+- The site's security policy allows frames from the site itself (`frame-src 'self'`): on the site's own address,
+  Firebase carries the Google result back to the page through a hidden frame at `/__/auth/iframe`. Without it the
+  sign-in tab stalled after choosing an account and the page said "Google sign-in was closed before it finished".
+  Setting `VITE_AUTH_ON_SITE=false` in `.env.production` goes back to firebaseapp.com.
