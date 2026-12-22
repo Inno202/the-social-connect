@@ -316,3 +316,7 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   footer and the ticket PDF's dark panel, black for light backgrounds (the PDF's white panel). No blue is used.
 - **Smaller.** The owner found the logo too big. In the menu bar it is now 26 px tall on a phone and 32 px on a computer
   (it was 40 px), and 40 px in the footer (it was 56 px). The tap area stays 44 px tall.
+- **Sharp at any size (later the same evening).** The cut-out picture looked soft and smudged on a phone, because the
+  owner's file is a small, compressed JPEG and phones blow pictures up 3×. The lettering was traced into a vector image
+  (`public/brand/msb-logo-white.svg` and `-black.svg`), which the browser draws crisp at any size or zoom. The ticket PDF
+  still needs pictures, so it uses PNGs made from the vector at 1044 × 396 px.
