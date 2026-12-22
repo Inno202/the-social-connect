@@ -27,7 +27,7 @@ export default function Account() {
   // is open means that tab starts from the phone's saved copy instead of a blank wait.
   useEffect(() => {
     if (!authOnSite) return;
-    const links = ['/__/auth/handler.js', '/__/auth/experiments.js', '/__/firebase/init.json'].map((href) => {
+    const links = ['/__/auth/handler.js', '/__/auth/experiments.js'].map((href) => {
       const l = document.createElement('link');
       l.rel = 'prefetch';
       l.href = href;

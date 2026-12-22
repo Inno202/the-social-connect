@@ -374,9 +374,10 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - Google's account screen names the address the Firebase sign-in helper runs on. It used to say
   msbevents-74e03.firebaseapp.com; it now says msb.clientdev.co.za.
 - How: Firebase's "self-host the helper code" option. Each publish (`scripts/auth-helper.mjs`, run by the workflow before
-  the build) copies the helper pages and scripts fresh from firebaseapp.com to `/__/auth/` on the site, and writes
-  `/__/firebase/init.json` from the public web config (Firebase only serves that file on projects with Firebase
-  Hosting). The service worker never caches `/__/`. The workflow's live check reports that both answer.
+  the build) copies the helper pages and scripts fresh from firebaseapp.com to `/__/auth/` on the site. Firebase's list
+  also names `/__/firebase/init.json`, but this project has no Firebase Hosting, so the original answers "not found"
+  for it; the copy leaves it out too (a hand-written one named firebaseapp.com and made the helper stall on the way
+  back from Google). The service worker never caches `/__/`. The workflow's live check reports that the pages answer.
 - The site signs in through its own address only when all of these hold: `VITE_AUTH_ON_SITE=true` in `.env.production`,
   the helper was copied in that publish, and the page is open on msb.clientdev.co.za. Otherwise it uses firebaseapp.com
   as before, so a failed copy never breaks sign-in.

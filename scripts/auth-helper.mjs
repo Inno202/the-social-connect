@@ -13,13 +13,12 @@ const out = join(root, 'public', '__');
 const base = process.env.VITE_BASE || '/';
 const envFile = readFileSync(join(root, '.env.production'), 'utf8');
 const authDomain = (envFile.match(/^VITE_FIREBASE_AUTH_DOMAIN=(.+)$/m)?.[1] || '').trim();
-const val = (k) => (envFile.match(new RegExp(`^${k}=(.+)$`, 'm'))?.[1] || '').trim();
-const projectId = val('VITE_FIREBASE_PROJECT_ID');
 const note = (msg) => console.log(process.env.GITHUB_ACTIONS ? `::notice title=Google sign-in helper::${msg}` : msg);
 
 // The helper's pages and scripts, as Firebase lists them for self-hosting. The list also names /__/firebase/init.json,
-// but Firebase only serves that on projects that use Firebase Hosting, so it is written from the site's own public
-// web config instead (the same values every page already carries).
+// but this project has no Firebase Hosting, so firebaseapp.com answers "not found" for it and the helper works from
+// the sign-in link instead. It is left out here too, so the copy behaves exactly like the original: a hand-written
+// init.json names firebaseapp.com as the sign-in address, and the helper then stalls on the way back from Google.
 const FILES = ['auth/handler', 'auth/handler.js', 'auth/experiments.js', 'auth/iframe', 'auth/iframe.js'];
 
 /** Relative script links made absolute, so the page works however GitHub Pages serves the address. */
@@ -41,10 +40,8 @@ async function main() {
     if (!res.ok) throw new Error(`${f}: HTTP ${res.status}`);
     got[f] = await res.text();
   }
-  // Sanity checks: the pages load their scripts, and init.json belongs to this project.
+  // Sanity check: the pages load their scripts.
   if (!got['auth/handler'].includes('handler.js') || !got['auth/iframe'].includes('iframe.js')) throw new Error('the helper pages look different from expected');
-  if (!projectId || !val('VITE_FIREBASE_API_KEY')) throw new Error('the Firebase web config is incomplete');
-  got['firebase/init.json'] = JSON.stringify({ apiKey: val('VITE_FIREBASE_API_KEY'), appId: val('VITE_FIREBASE_APP_ID'), authDomain, projectId });
   for (const [f, body] of Object.entries(got)) {
     const isPage = f === 'auth/handler' || f === 'auth/iframe';
     // A page is written as name.html (GitHub Pages serves /name from it) and as name/index.html (the fallback).
@@ -55,7 +52,7 @@ async function main() {
     }
   }
   if (process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV, 'VITE_AUTH_HELPER=ok\n');
-  note(`Copied ${FILES.length} files from ${authDomain} and wrote init.json, in /__/ on this site.`);
+  note(`Copied ${FILES.length} files from ${authDomain} to /__/auth/ on this site.`);
 }
 
 main().catch((e) => {
