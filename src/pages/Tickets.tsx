@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Minus, Plus, Tag, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Minus, Plus, Users } from 'lucide-react';
 import { Steps } from '../components/Steps';
 import { Poster } from '../components/Poster';
 import { Skeleton } from '../components/ui';
 import { BusyScreen } from '../components/WaitingRoom';
+import { PromoBox, useFreshPromos } from '../components/PromoBox';
+import { unitPrice, usePromos, type Promo } from '../lib/promo';
 import NotFound from './NotFound';
 import { useEvent } from '../lib/data';
 import { canBuyOnSite, groupTypes, releaseState, remaining } from '../lib/eventState';
@@ -37,14 +39,23 @@ function Qty({ event, type, max }: { event: MsbEvent; type: TicketType; max: num
   );
 }
 
-function ReleaseCard({ event, type, all }: { event: MsbEvent; type: TicketType; all: TicketType[] }) {
+function ReleaseCard({ event, type, all, promo }: { event: MsbEvent; type: TicketType; all: TicketType[]; promo: Promo | null }) {
   const state = releaseState(type, all);
   const left = remaining(type);
+  const price = state === 'on_sale' ? unitPrice(type.price, promo, type.id) : type.price;
   return (
     <li className={`rounded-[var(--radius-xl)] border border-line p-5 flex gap-4 items-start ${state === 'on_sale' ? 'bg-white' : 'bg-mist'}`}>
       <div className="flex-1 min-w-0">
         <h3 className="font-bold text-lg leading-snug break-any">{type.name}</h3>
-        <p className="t-card mt-1 num">{rands(type.price)}</p>
+        {price < type.price ? (
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+            <span className="t-card num text-leaf">{rands(price)}</span>
+            <s className="text-ink-soft num" aria-label={`was ${rands(type.price)}`}>{rands(type.price)}</s>
+            <span className="text-sm font-semibold text-leaf-deep num">with {promo?.code}</span>
+          </p>
+        ) : (
+          <p className="t-card mt-1 num">{rands(type.price)}</p>
+        )}
         <p className="text-sm text-ink-soft mt-1">{event.shortTitle} · <span className="num">{longDate(event.startsAt)}</span></p>
         {type.seats > 1 && (
           <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold"><Users className="size-4 shrink-0" aria-hidden /> Admits {type.seats}: one ticket for the whole table.</p>
@@ -67,6 +78,8 @@ export default function Tickets() {
   const { id } = useParams();
   const { event, loading, busy } = useEvent(id);
   const lines = useCart();
+  const promo = usePromos()[id ?? ''] ?? null;
+  useFreshPromos(id ? [id] : []);
   const [filter, setFilter] = useState('All');
   useTitle(event ? `Tickets: ${event.title}` : 'Tickets');
 
@@ -75,7 +88,7 @@ export default function Tickets() {
   const shown = filter === 'All' ? groups : groups.filter((g) => g.group === filter);
   const mine = lines.filter((l) => l.eventId === id);
   const count = mine.reduce((n, l) => n + l.qty, 0);
-  const total = mine.reduce((n, l) => n + (types.find((t) => t.id === l.typeId)?.price ?? 0) * l.qty, 0);
+  const total = mine.reduce((n, l) => n + unitPrice(types.find((t) => t.id === l.typeId)?.price ?? 0, promo, l.typeId) * l.qty, 0);
 
   if (busy) return <BusyScreen busy={busy} what="the tickets" />;
   if (event === undefined || loading)
@@ -118,7 +131,7 @@ export default function Tickets() {
             {shown.map((g) => (
               <section key={g.group} aria-labelledby={`grp-${g.group}`}>
                 <h2 id={`grp-${g.group}`} className="t-section mb-4">{g.group}</h2>
-                <ul className="space-y-3">{g.types.map((t) => <ReleaseCard key={t.id} event={event} type={t} all={types} />)}</ul>
+                <ul className="space-y-3">{g.types.map((t) => <ReleaseCard key={t.id} event={event} type={t} all={types} promo={promo} />)}</ul>
               </section>
             ))}
             {event.gatePrice != null && (filter === 'All' || filter === 'General') && (
@@ -132,11 +145,7 @@ export default function Tickets() {
             )}
           </div>
 
-          <div className="mt-8 rounded-[var(--radius-xl)] bg-mist p-5 flex items-center gap-3 text-ink-soft" aria-disabled="true">
-            <Tag className="size-5 shrink-0" aria-hidden />
-            <span className="flex-1">Redeem a promo code</span>
-            <span className="text-sm font-semibold">Coming soon</span>
-          </div>
+          <div className="mt-8"><PromoBox eventId={event.id} types={types} /></div>
         </>
       )}
 

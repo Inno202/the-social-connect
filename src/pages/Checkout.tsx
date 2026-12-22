@@ -8,6 +8,7 @@ import { usePricedCart, type PricedLine } from './Cart';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
 import { cart, useCart } from '../lib/cart';
+import { promos } from '../lib/promo';
 import { issueLine, newOrderId, CheckoutError } from '../lib/checkout';
 import { reportError } from '../lib/errorLog';
 import { withQueue, QueueLeft, QueueTimeout, type WaitInfo } from '../lib/queue';
@@ -17,7 +18,7 @@ import { useTitle } from '../lib/useTitle';
 
 type Stage = 'Details' | 'Pay' | 'Success';
 
-function Summary({ priced, total, tickets }: { priced: PricedLine[]; total: number; tickets: number }) {
+function Summary({ priced, total, saved, tickets }: { priced: PricedLine[]; total: number; saved: number; tickets: number }) {
   return (
     <aside className="panel p-6 md:sticky md:top-24" aria-labelledby="summary-title">
       <h2 id="summary-title" className="t-card">Your order</h2>
@@ -26,9 +27,12 @@ function Summary({ priced, total, tickets }: { priced: PricedLine[]; total: numb
           <li key={p.event.id + p.type.id} className="py-3 flex justify-between gap-4">
             <span className="min-w-0">
               <span className="block font-semibold break-any">{p.event.shortTitle}: {p.type.name}</span>
-              <span className="text-sm text-ink-soft num">{p.qty} × {rands(p.type.price)}{p.type.seats > 1 ? `, admits ${p.type.seats}${p.qty > 1 ? ' each' : ''}` : ''}</span>
+              <span className="text-sm text-ink-soft num">
+                {p.qty} × {rands(p.price)}{p.promo && <> <s aria-label={`was ${rands(p.type.price)}`}>{rands(p.type.price)}</s> with {p.promo}</>}
+                {p.type.seats > 1 ? `, admits ${p.type.seats}${p.qty > 1 ? ' each' : ''}` : ''}
+              </span>
             </span>
-            <span className="font-bold num shrink-0">{p.type.price === 0 ? 'Free' : randsPlain(p.type.price * p.qty)}</span>
+            <span className="font-bold num shrink-0">{p.price === 0 ? 'Free' : randsPlain(p.price * p.qty)}</span>
           </li>
         ))}
       </ul>
@@ -36,6 +40,7 @@ function Summary({ priced, total, tickets }: { priced: PricedLine[]; total: numb
         <span className="font-semibold">Total <span className="font-normal text-ink-soft num">({tickets} {tickets === 1 ? 'ticket' : 'tickets'})</span></span>
         <span className="t-section num">{total === 0 ? 'Free' : randsPlain(total)}</span>
       </div>
+      {saved > 0 && <p className="mt-1 text-sm font-semibold text-leaf-deep text-right num">Promo code saving: {randsPlain(saved)}</p>}
       {total > 0 && <p className="mt-1 text-sm text-ink-soft text-right">Charged today: R0</p>}
     </aside>
   );
@@ -44,7 +49,7 @@ function Summary({ priced, total, tickets }: { priced: PricedLine[]; total: numb
 export default function Checkout() {
   useTitle('Checkout');
   const { user, profile, ready } = useAuth();
-  const { priced, byEvent, total, tickets, loading, missing } = usePricedCart();
+  const { priced, byEvent, total, saved, tickets, loading, missing } = usePricedCart();
   const rawLines = useCart();
   const [stage, setStage] = useState<Stage>('Details');
   const [name, setName] = useState('');
@@ -101,7 +106,7 @@ export default function Checkout() {
       try {
         // Busy moments: tried again automatically behind a waiting screen instead of failing.
         const r = await withQueue(
-          () => issueLine(fs, user.uid, name.trim(), { eventId: p.event.id, typeId: p.type.id, qty: p.qty }, guests[`${p.event.id}|${p.type.id}`] ?? [], orderId),
+          () => issueLine(fs, user.uid, name.trim(), { eventId: p.event.id, typeId: p.type.id, qty: p.qty }, guests[`${p.event.id}|${p.type.id}`] ?? [], orderId, p.promo),
           { onWait: setWait, signal: leave.current.signal },
         );
         count += r.tickets;
@@ -112,6 +117,8 @@ export default function Checkout() {
         fails.push(known ? err.message : `${p.type.name}: could not be issued. Please try again.`);
       }
     }
+    // A code is finished with once every ticket for its event is issued; one still in the cart keeps its code.
+    for (const ev of new Set(priced.map((p) => p.event.id))) if (!cart.get().some((l) => l.eventId === ev)) promos.set(ev, null);
     setBusy(false);
     setIssued(count);
     setFailed(fails);
@@ -208,7 +215,7 @@ export default function Checkout() {
               <Link to="/cart" className="btn btn-outline btn-lg">Back to cart</Link>
             </div>
           </form>
-          <div className="md:col-span-2 min-w-0"><Summary priced={priced} total={total} tickets={tickets} /></div>
+          <div className="md:col-span-2 min-w-0"><Summary priced={priced} total={total} saved={saved} tickets={tickets} /></div>
         </div>
       )}
 
@@ -227,7 +234,7 @@ export default function Checkout() {
               <button type="button" className="btn btn-outline btn-lg" onClick={() => setStage('Details')} disabled={busy}>Back to details</button>
             </div>
           </div>
-          <div className="md:col-span-2 min-w-0"><Summary priced={priced} total={total} tickets={tickets} /></div>
+          <div className="md:col-span-2 min-w-0"><Summary priced={priced} total={total} saved={saved} tickets={tickets} /></div>
         </div>
       )}
 

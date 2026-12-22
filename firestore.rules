@@ -10,6 +10,7 @@ service cloud.firestore {
     function holdingDoc(id) { return /databases/$(database)/documents/holdings/$(id); }
     function ticketDoc(id) { return /databases/$(database)/documents/tickets/$(id); }
     function transferDoc(id) { return /databases/$(database)/documents/transfers/$(id); }
+    function promoDoc(eventId, code) { return /databases/$(database)/documents/events/$(eventId)/promoCodes/$(code); }
     function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function hasRole(roles) {
       return signedIn() && exists(userPath())
@@ -117,10 +118,72 @@ service cloud.firestore {
         allow update: if (eventStaff() && validType(request.resource.data) && request.resource.data.sold == resource.data.sold) || buyerUpdate();
         allow delete: if eventStaff() && resource.data.sold == 0;
       }
+
+      // Promo codes. The document id IS the code (capitals, numbers, dashes). Knowing a code lets anyone look it up
+      // (to check it before signing in); only staff can list them. "used" and "given" move only with a new order that
+      // uses the code, by exactly its quantity and its discount, so nobody can reset or fake them.
+      match /promoCodes/{code} {
+        function validPromo(d) {
+          return d.keys().hasOnly(['kind', 'value', 'maxUses', 'used', 'given', 'active', 'typeIds', 'endsAt', 'lastOrderId'])
+            && d.kind in ['percent', 'amount']
+            && d.value is int && d.value >= 1 && d.value <= (d.kind == 'percent' ? 100 : 100000)
+            && d.maxUses is int && d.maxUses >= 0 && d.maxUses <= 100000
+            && d.used is int && d.given is int
+            && d.active is bool
+            && d.typeIds is list && d.typeIds.size() <= 30
+            && (d.endsAt == null || d.endsAt is timestamp);
+        }
+        function buyerUse() {
+          let d = request.resource.data;
+          let orderPath = orderDoc(d.lastOrderId);
+          let o = getAfter(orderPath).data;
+          return signedIn()
+            && d.diff(resource.data).affectedKeys().hasOnly(['used', 'given', 'lastOrderId'])
+            && d.lastOrderId is string
+            && !exists(orderPath)
+            && existsAfter(orderPath)
+            && o.uid == request.auth.uid
+            && o.eventId == eventId
+            && o.promo == code
+            && d.used == resource.data.used + o.qty
+            && d.given == resource.data.given + (o.fullPrice - o.price) * o.qty;
+        }
+        allow get: if true;
+        allow list: if hasRole(['SUPER_ADMIN', 'ADMIN', 'EVENT_MANAGER', 'FINANCE']);
+        allow create: if eventStaff() && code.matches('^[A-Z0-9-]{3,20}$') && validPromo(request.resource.data)
+          && request.resource.data.used == 0 && request.resource.data.given == 0 && !('lastOrderId' in request.resource.data);
+        allow update: if (eventStaff() && validPromo(request.resource.data)
+            && request.resource.data.used == resource.data.used
+            && request.resource.data.given == resource.data.given
+            && request.resource.data.get('lastOrderId', '') == resource.data.get('lastOrderId', ''))
+          || buyerUse();
+        // A code that was used stays (it holds the discount total for the report); switch it off instead.
+        allow delete: if eventStaff() && resource.data.used == 0;
+      }
     }
 
     // ---------- Orders, holdings and tickets ----------
     function typeDoc(eventId, typeId) { return /databases/$(database)/documents/events/$(eventId)/ticketTypes/$(typeId); }
+
+    // The price of one ticket with a promo code: whole rands, rounded in the buyer's favour (same sums as src/lib/promo.ts).
+    function promoUnit(price, p) {
+      return p.kind == 'percent' ? price - math.floor(price * p.value / 100) : (price > p.value ? price - p.value : 0);
+    }
+    // An order that uses a promo code: the code is on, not past its end, covers this ticket type and has room for
+    // this many tickets; the price is the discounted one; and the code's use counter moves in the same transaction.
+    function promoOrder(orderId, d, t) {
+      let path = promoDoc(d.eventId, d.promo);
+      let p = get(path).data;
+      return d.promo is string && d.promo.matches('^[A-Z0-9-]{3,20}$') && exists(path)
+        && p.active == true
+        && (p.endsAt == null || request.time < p.endsAt)
+        && (p.typeIds.size() == 0 || d.typeId in p.typeIds)
+        && (p.maxUses == 0 || p.used + d.qty <= p.maxUses)
+        && d.fullPrice == t.price
+        && d.price == promoUnit(t.price, p)
+        && getAfter(path).data.lastOrderId == orderId
+        && getAfter(path).data.used == p.used + d.qty;
+    }
 
     function validOrder(orderId) {
       let d = request.resource.data;
@@ -130,12 +193,12 @@ service cloud.firestore {
       let holdPath = holdingDoc(request.auth.uid + '_' + d.eventId);
       let held = exists(holdPath) ? get(holdPath).data.count : 0;
       return signedIn()
-        && d.keys().hasOnly(['uid', 'eventId', 'typeId', 'qty', 'price', 'total', 'ticketCount', 'payment', 'createdAt'])
+        && d.keys().hasOnly(['uid', 'eventId', 'typeId', 'qty', 'price', 'total', 'ticketCount', 'payment', 'createdAt', 'promo', 'fullPrice'])
         && d.uid == request.auth.uid
         && d.eventId is string && d.typeId is string
         && d.qty is int && d.qty >= 1 && d.qty <= 10
-        && d.price == t.price
-        && d.total == t.price * d.qty
+        && (('promo' in d) ? promoOrder(orderId, d, t) : (d.price == t.price && !('fullPrice' in d)))
+        && d.total == d.price * d.qty
         && d.ticketCount == d.qty * t.seats
         && d.payment == 'none'
         && d.createdAt == request.time

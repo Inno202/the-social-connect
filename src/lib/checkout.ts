@@ -2,6 +2,7 @@ import { doc, collection, getDoc, runTransaction, serverTimestamp, type Firestor
 import { toEvent, toType } from './data';
 import { releaseState, isPast } from './eventState';
 import { packGuests } from './ticket';
+import { appliesTo, promoProblem, toPromo, unitPrice } from './promo';
 import type { CartLine } from './types';
 
 /** People one account can get tickets for, per event (a VIP table counts each seat). */
@@ -17,26 +18,35 @@ export const newOrderId = (db: Firestore) => doc(collection(db, 'orders')).id;
  * Issues tickets for one cart line in one transaction: the order, its tickets, the release's sold counter and the
  * buyer's per-event holding move together, so counts can never drift. A VIP table is ONE ticket that lets the whole
  * table in ("admits": its seats), with the guest names on it if any were given.
+ * With a promo code the order records the full price and the discounted one, and the code's use counter moves in the
+ * same transaction (so a code limited to 50 tickets can never sell 51).
  * No money is taken: there is no payment provider connected yet. Firestore rules check every value.
  */
 export async function issueLine(
   db: Firestore, uid: string, holderName: string, line: CartLine, guestNames: string[] = [], orderId: string = newOrderId(db),
+  promoCode: string | null = null,
 ): Promise<{ orderId: string; tickets: number; already?: boolean }> {
   let seats = 1;
   try {
-    return await issueOnce(db, uid, holderName, line, guestNames, orderId, 'table', (n) => { seats = n; });
+    try {
+      return await issueOnce(db, uid, holderName, line, guestNames, orderId, 'table', (n) => { seats = n; }, promoCode);
+    } catch (e) {
+      // Database rules from before 22 December 2026 accept a table only as one ticket per seat. Until the new rules are
+      // published, a table is issued that way, so table sales never stop whichever goes live first.
+      if (seats > 1 && !promoCode && (e as { code?: string }).code === 'permission-denied')
+        return issueOnce(db, uid, holderName, line, guestNames, orderId, 'seat', () => undefined, null);
+      throw e;
+    }
   } catch (e) {
-    // Database rules from before 22 December 2026 accept a table only as one ticket per seat. Until the new rules are
-    // published, a table is issued that way, so table sales never stop whichever goes live first.
-    if (seats > 1 && (e as { code?: string }).code === 'permission-denied')
-      return issueOnce(db, uid, holderName, line, guestNames, orderId, 'seat', () => undefined);
+    if (promoCode && (e as { code?: string }).code === 'permission-denied')
+      throw new CheckoutError(`The promo code ${promoCode} could not be used for this ticket. Remove it in your cart and try again.`);
     throw e;
   }
 }
 
 async function issueOnce(
   db: Firestore, uid: string, holderName: string, line: CartLine, guestNames: string[], orderId: string,
-  tables: 'table' | 'seat', seen: (seats: number) => void,
+  tables: 'table' | 'seat', seen: (seats: number) => void, promoCode: string | null,
 ): Promise<{ orderId: string; tickets: number; already?: boolean }> {
   const orderRef = doc(db, 'orders', orderId);
   const eventRef = doc(db, 'events', line.eventId);
@@ -74,6 +84,21 @@ async function issueOnce(
     if (state !== 'on_sale') throw new CheckoutError(`${type.name} is ${state === 'sold_out' ? 'sold out' : 'not on sale yet'}.`);
     if (type.sold + line.qty > type.capacity) throw new CheckoutError(`Only ${type.capacity - type.sold} left for ${type.name}.`);
 
+    // The promo code, read inside the transaction so its use counter cannot be overtaken by someone else's order.
+    let promo = null;
+    const promoRef = promoCode ? doc(db, 'events', line.eventId, 'promoCodes', promoCode) : null;
+    if (promoRef) {
+      const ps = await tx.get(promoRef);
+      if (!ps.exists()) throw new CheckoutError(`The promo code ${promoCode} no longer exists. Remove it in your cart to check out.`);
+      const p = toPromo(ps.id, ps.data());
+      if (appliesTo(p, type.id)) {
+        const problem = promoProblem(p, line.qty);
+        if (problem) throw new CheckoutError(`${problem} Remove it in your cart to check out at the full price.`);
+        promo = p;
+      }
+    }
+    const price = unitPrice(type.price, promo);
+
     const ticketCount = line.qty * type.seats;
     const held = holdSnap.exists() ? (holdSnap.data().count as number) : 0;
     if (held + ticketCount > MAX_TICKETS_PER_EVENT)
@@ -84,12 +109,15 @@ async function issueOnce(
       eventId: ev.id,
       typeId: type.id,
       qty: line.qty,
-      price: type.price,
-      total: type.price * line.qty,
+      price,
+      total: price * line.qty,
       ticketCount,
       payment: 'none',
       createdAt: serverTimestamp(),
+      ...(promo ? { promo: promo.code, fullPrice: type.price } : {}),
     });
+    if (promo && promoRef)
+      tx.update(promoRef, { used: promo.used + line.qty, given: promo.given + (type.price - price) * line.qty, lastOrderId: orderId });
     tx.update(typeRef, { sold: type.sold + line.qty, lastOrderId: orderId });
     tx.set(holdingRef, { uid, eventId: ev.id, count: held + ticketCount, lastOrderId: orderId });
     const base = {
@@ -102,7 +130,7 @@ async function issueOnce(
       eventStartsAt: ev.startsAt,
       venue: [ev.venue, ev.town].filter(Boolean).join(', '),
       poster: ev.poster,
-      price: type.price,
+      price,
       status: 'valid',
       createdAt: serverTimestamp(),
     };

@@ -552,6 +552,106 @@ describe('checkout never orders twice', () => {
   });
 });
 
+describe('promo codes', () => {
+  const promo = (over: Record<string, unknown> = {}) => ({ kind: 'percent', value: 20, maxUses: 3, used: 0, given: 0, active: true, typeIds: [], endsAt: null, ...over });
+  const putPromo = async (code: string, over: Record<string, unknown> = {}) =>
+    env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore() as unknown as Firestore, 'events', 'ev', 'promoCodes', code), promo(over)); });
+  const readAs = async (path: string[]) => {
+    let data: Record<string, unknown> | undefined;
+    await env.withSecurityRulesDisabled(async (ctx) => { data = (await getDoc(doc(ctx.firestore() as unknown as Firestore, path.join('/')))).data(); });
+    return data!;
+  };
+  /** A hand-built promo order, so single fields can be forged. */
+  function promoOrder(code: string, over: { order?: Record<string, unknown>; used?: number; given?: number; skipCounter?: boolean } = {}) {
+    const db = as('alice');
+    const qty = (over.order?.qty as number) ?? 1;
+    const price = (over.order?.price as number) ?? 160;
+    const { batch, orderId } = forgedOrder(db, 'alice', { order: { price, total: price * qty, promo: code, fullPrice: 200, ...over.order }, ticket: { price } });
+    if (!over.skipCounter) batch.update(doc(db, 'events', 'ev', 'promoCodes', code), { used: over.used ?? qty, given: over.given ?? (200 - price) * qty, lastOrderId: orderId });
+    return batch;
+  }
+
+  it('checkout with a code charges the discounted price and counts the use', async () => {
+    await putPromo('SUMMER20');
+    const res = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 2 }, [], 'promoorder0000000001', 'SUMMER20');
+    expect(res.tickets).toBe(2);
+    const o = await readAs(['orders', 'promoorder0000000001']);
+    expect([o.price, o.fullPrice, o.total, o.promo]).toEqual([160, 200, 320, 'SUMMER20']);
+    expect((await readAs(['tickets', 'promoorder0000000001_0'])).price).toBe(160);
+    const p = await readAs(['events', 'ev', 'promoCodes', 'SUMMER20']);
+    expect([p.used, p.given]).toEqual([2, 80]);
+  });
+  it('rand-off codes never go below free, and percent codes round in the buyer’s favour', async () => {
+    await putPromo('BIG', { kind: 'amount', value: 500, maxUses: 0 });
+    await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 1 }, [], 'promoorder0000000002', 'BIG');
+    expect((await readAs(['orders', 'promoorder0000000002'])).price).toBe(0);
+    await putPromo('ODD', { value: 33 });
+    await issueLine(as('bob'), 'bob', 'Bob', { eventId: 'ev', typeId: 'r2', qty: 1 }, [], 'promoorder0000000003', 'ODD');
+    expect((await readAs(['orders', 'promoorder0000000003'])).price).toBe(134); // 200 less 66 (33% of 200)
+  });
+  it('a code only for some ticket types leaves the others at full price', async () => {
+    await putPromo('VIPONLY', { typeIds: ['vip8'] });
+    await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 1 }, [], 'promoorder0000000004', 'VIPONLY');
+    const o = await readAs(['orders', 'promoorder0000000004']);
+    expect(o.price).toBe(200);
+    expect(o.promo).toBeUndefined();
+    await assertFails(promoOrder('VIPONLY').commit());
+  });
+  it('a valid hand-built promo order passes (control for the forged cases)', async () => {
+    await putPromo('SUMMER20');
+    await assertSucceeds(promoOrder('SUMMER20').commit());
+  });
+  it('rejects a forged discount, a fake full price, a skipped or wrong use count, and unknown codes', async () => {
+    await putPromo('SUMMER20');
+    await assertFails(promoOrder('SUMMER20', { order: { price: 100 } }).commit());
+    await assertFails(promoOrder('SUMMER20', { order: { fullPrice: 400 } }).commit());
+    await assertFails(promoOrder('SUMMER20', { skipCounter: true }).commit());
+    await assertFails(promoOrder('SUMMER20', { used: 0 }).commit());
+    await assertFails(promoOrder('SUMMER20', { given: 0 }).commit());
+    await assertFails(promoOrder('NOPE', { skipCounter: true }).commit());
+    // A full-price order cannot carry a "full price" field either.
+    await assertFails(forgedOrder(as('alice'), 'alice', { order: { fullPrice: 200 } }).batch.commit());
+  });
+  it('rejects codes that are switched off, past their end date or used up', async () => {
+    await putPromo('OFF', { active: false });
+    await putPromo('OLD', { endsAt: Timestamp.fromDate(new Date(now - 864e5)) });
+    await putPromo('FULL', { maxUses: 2, used: 2 });
+    await putPromo('ONELEFT', { maxUses: 2, used: 1 });
+    await assertFails(promoOrder('OFF').commit());
+    await assertFails(promoOrder('OLD').commit());
+    await assertFails(promoOrder('FULL', { used: 3 }).commit());
+    await assertFails(promoOrder('ONELEFT', { order: { qty: 2, ticketCount: 2 }, used: 3 }).commit());
+    await assertSucceeds(promoOrder('ONELEFT', { used: 2 }).commit());
+    await expect(issueLine(as('bob'), 'bob', 'Bob', { eventId: 'ev', typeId: 'r2', qty: 1 }, [], 'promoorder0000000005', 'ONELEFT')).rejects.toThrow(/used up/);
+  });
+  it('anyone can check a code they know; only staff list them', async () => {
+    await putPromo('SUMMER20');
+    await assertSucceeds(getDoc(doc(anon(), 'events', 'ev', 'promoCodes', 'SUMMER20')));
+    await assertFails(getDocs(collection(as('alice'), 'events', 'ev', 'promoCodes')));
+    await assertFails(getDocs(collection(anon(), 'events', 'ev', 'promoCodes')));
+    await assertSucceeds(getDocs(collection(as('manager'), 'events', 'ev', 'promoCodes')));
+    await assertSucceeds(getDocs(collection(as('finance'), 'events', 'ev', 'promoCodes')));
+  });
+  it('event staff create, edit and switch off codes; nobody fakes the counters', async () => {
+    const ref = (db: Firestore, code = 'NEW10') => doc(db, 'events', 'ev', 'promoCodes', code);
+    await assertSucceeds(setDoc(ref(as('manager')), promo()));
+    await assertFails(setDoc(ref(as('finance'), 'FIN'), promo()));
+    await assertFails(setDoc(ref(as('alice'), 'MINE'), promo()));
+    await assertFails(setDoc(ref(as('manager'), 'lower'), promo()));
+    await assertFails(setDoc(ref(as('manager'), 'USED'), promo({ used: 5 })));
+    await assertFails(setDoc(ref(as('manager'), 'HUGE'), promo({ value: 150 })));
+    await assertFails(setDoc(ref(as('manager'), 'EXTRA'), promo({ note: 'x' })));
+    await assertSucceeds(updateDoc(ref(as('manager')), { active: false, value: 30 }));
+    await assertFails(updateDoc(ref(as('manager')), { used: 0, given: 0, maxUses: 3, used2: 1 }));
+    await assertFails(updateDoc(ref(as('alice')), { active: true }));
+    await assertFails(updateDoc(ref(as('alice')), { used: 0, lastOrderId: 'nothing' }));
+    await assertSucceeds(deleteDoc(ref(as('manager'))));
+    await putPromo('SPENT', { used: 1, given: 40 });
+    await assertFails(updateDoc(ref(as('manager'), 'SPENT'), { used: 0 }));
+    await assertFails(deleteDoc(ref(as('manager'), 'SPENT')));
+  });
+});
+
 describe('site content', () => {
   const content = (uid: string, over: Record<string, unknown> = {}) => ({
     notice: { on: true, text: 'Summer Blow tickets on sale', link: '/events/summer-blow-2026', linkLabel: 'Get tickets' },

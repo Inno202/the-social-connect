@@ -4,6 +4,7 @@ import { db } from '../../lib/firebase';
 import { closesAt } from '../../lib/eventState';
 import type { MsbEvent, TicketType } from '../../lib/types';
 import { logActivity } from '../../lib/activity';
+import { toPromo, type Promo } from '../../lib/promo';
 
 export function eventPayload(e: MsbEvent) {
   return {
@@ -63,6 +64,48 @@ export async function saveEvent(e: MsbEvent, types: TicketType[], existingTypeId
     await deleteDoc(doc(db, 'events', e.id, 'ticketTypes', id));
   }
   await logActivity(isNew ? 'Created event' : 'Edited event', e.title, e.id);
+}
+
+/** The event's promo codes (staff only: the rules refuse anyone else a list). */
+export async function loadPromos(eventId: string): Promise<Promo[]> {
+  if (!db) return [];
+  const snap = await getDocs(collection(db, 'events', eventId, 'promoCodes'));
+  return snap.docs.map((d) => toPromo(d.id, d.data())).sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/** Only the fields staff may set. "used" and "given" are left alone: buyers' orders move them. */
+function promoPayload(p: Promo) {
+  return {
+    kind: p.kind,
+    value: Math.round(p.value),
+    maxUses: Math.round(p.maxUses),
+    active: p.active,
+    typeIds: p.typeIds,
+    endsAt: p.endsAt ? Timestamp.fromDate(new Date(p.endsAt)) : null,
+  };
+}
+
+/**
+ * Saves the promo codes edited with the event: new codes are created with no uses, changed ones are updated (never
+ * their counters), and removed ones are deleted (the rules only allow that for a code nobody used).
+ */
+export async function savePromos(eventId: string, promos: Promo[], saved: Promo[]) {
+  if (!db) throw new Error('Not connected');
+  const same = (a: Promo, b: Promo) => JSON.stringify(promoPayload(a)) === JSON.stringify(promoPayload(b));
+  let changed = 0;
+  for (const p of promos) {
+    const ref = doc(db, 'events', eventId, 'promoCodes', p.code);
+    const before = saved.find((s) => s.code === p.code);
+    if (!before) await setDoc(ref, { ...promoPayload(p), used: 0, given: 0 });
+    else if (!same(p, before)) await updateDoc(ref, promoPayload(p));
+    else continue;
+    changed++;
+  }
+  for (const s of saved.filter((s) => !promos.some((p) => p.code === s.code))) {
+    await deleteDoc(doc(db, 'events', eventId, 'promoCodes', s.code));
+    changed++;
+  }
+  if (changed) await logActivity('Changed promo codes', eventId, promos.map((p) => p.code).join(', ') || 'none');
 }
 
 export async function duplicateEvent(e: MsbEvent): Promise<string> {

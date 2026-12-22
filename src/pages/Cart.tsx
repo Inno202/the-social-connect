@@ -8,19 +8,26 @@ import { useEvents } from '../lib/data';
 import { longDate, rands, randsPlain } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { useTitle } from '../lib/useTitle';
+import { PromoBox, useFreshPromos } from '../components/PromoBox';
+import { appliesTo, unitPrice, usePromos } from '../lib/promo';
 import type { MsbEvent, TicketType } from '../lib/types';
 
-export interface PricedLine { event: MsbEvent; type: TicketType; qty: number }
+/** One cart line with its price: "price" is per ticket after any promo code, "promo" the code that applies to it. */
+export interface PricedLine { event: MsbEvent; type: TicketType; qty: number; price: number; promo: string | null }
 
 export function usePricedCart() {
   const lines = useCart();
   const { events, loading } = useEvents();
+  const applied = usePromos();
+  useFreshPromos(lines.map((l) => l.eventId));
   const priced: PricedLine[] = [];
   const missing: typeof lines = [];
   lines.forEach((l) => {
     const event = events?.find((e) => e.id === l.eventId);
     const type = event?.ticketTypes?.find((t) => t.id === l.typeId);
-    if (event && type) priced.push({ event, type, qty: l.qty });
+    const p = applied[l.eventId];
+    const promo = p && type && appliesTo(p, type.id) ? p.code : null;
+    if (event && type) priced.push({ event, type, qty: l.qty, price: unitPrice(type.price, promo ? p : null), promo });
     else missing.push(l);
   });
   const byEvent: { event: MsbEvent; lines: PricedLine[] }[] = [];
@@ -29,15 +36,16 @@ export function usePricedCart() {
     if (!g) byEvent.push((g = { event: p.event, lines: [] }));
     g.lines.push(p);
   });
-  const total = priced.reduce((n, p) => n + p.type.price * p.qty, 0);
+  const total = priced.reduce((n, p) => n + p.price * p.qty, 0);
+  const saved = priced.reduce((n, p) => n + (p.type.price - p.price) * p.qty, 0);
   // One ticket per item: a VIP table is one ticket that lets the whole table in.
   const tickets = priced.reduce((n, p) => n + p.qty, 0);
-  return { priced, byEvent, total, tickets, loading: loading && lines.length > 0, missing };
+  return { priced, byEvent, total, saved, tickets, loading: loading && lines.length > 0, missing };
 }
 
 export default function Cart() {
   useTitle('Cart');
-  const { byEvent, total, tickets, loading } = usePricedCart();
+  const { byEvent, total, saved, tickets, loading } = usePricedCart();
   const { user } = useAuth();
   const nav = useNavigate();
 
@@ -64,16 +72,16 @@ export default function Cart() {
                 </div>
               </div>
               <ul className="mt-5 divide-y divide-line">
-                {lines.map(({ type, qty }) => (
+                {lines.map(({ type, qty, price, promo }) => (
                   <li key={type.id} className="py-4 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold break-any">{type.group}: {type.name}</p>
                       <p className="text-sm text-ink-soft num">
-                        {qty} × {rands(type.price)}{type.seats > 1 ? ` · ${qty === 1 ? 'one ticket' : `${qty} tickets`}, admits ${type.seats}${qty > 1 ? ' each' : ''}` : ''}
+                        {qty} × {rands(price)}{promo && <> <s aria-label={`was ${rands(type.price)}`}>{rands(type.price)}</s> with {promo}</>}{type.seats > 1 ? ` · ${qty === 1 ? 'one ticket' : `${qty} tickets`}, admits ${type.seats}${qty > 1 ? ' each' : ''}` : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <p className="font-bold num mr-1">{type.price === 0 ? 'Free' : randsPlain(type.price * qty)}</p>
+                      <p className="font-bold num mr-1">{price === 0 ? 'Free' : randsPlain(price * qty)}</p>
                       <button
                         type="button"
                         className="icon-btn icon-btn-danger"
@@ -86,7 +94,8 @@ export default function Cart() {
                   </li>
                 ))}
               </ul>
-              <Link to={`/events/${event.id}/tickets`} className="link text-sm inline-flex min-h-[44px] items-center">Change tickets</Link>
+              <div className="mt-2"><PromoBox eventId={event.id} types={event.ticketTypes ?? []} compact /></div>
+              <Link to={`/events/${event.id}/tickets`} className="link text-sm inline-flex min-h-[44px] items-center mt-1">Change tickets</Link>
             </section>
           ))}
         </div>
@@ -97,6 +106,7 @@ export default function Cart() {
               <p className="font-semibold">Total <span className="text-ink-soft font-normal num">({tickets} {tickets === 1 ? 'ticket' : 'tickets'})</span></p>
               <p className="t-section num">{total === 0 ? 'Free' : randsPlain(total)}</p>
             </div>
+            {saved > 0 && <p className="mt-1 text-sm font-semibold text-leaf-deep text-right num">You save {randsPlain(saved)} with your promo code</p>}
             <p className="mt-3 text-sm text-ink-soft">{user ? 'No payment is taken on this site yet. Checkout issues your tickets without charging you.' : 'You need to sign in to check out, so your tickets are saved to your account. No payment is taken on this site yet.'}</p>
             <div className="even-row [--even-min:11rem] mt-5">
             <button type="button" className="btn btn-primary btn-lg" onClick={() => nav(user ? '/checkout' : '/account?next=/checkout')}>

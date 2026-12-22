@@ -7,6 +7,8 @@ import { Skeleton } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
 import { admitsOf, admittedOf, guestList, leftOf } from '../../lib/ticket';
 import type { Ticket } from '../../lib/types';
+import { promoLabel, type Promo } from '../../lib/promo';
+import { loadPromos } from './adminData';
 
 /** Stops spreadsheet formulas being smuggled in through names. */
 export function csvCell(v: unknown): string {
@@ -20,11 +22,20 @@ export default function Reports() {
   const sold = useMemo(() => (events ?? []).filter((e) => e.sellMode === 'site').sort((a, b) => b.startsAt.localeCompare(a.startsAt)), [events]);
   const [eventId, setEventId] = useState('');
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
+  const [codes, setCodes] = useState<Promo[]>([]);
   useEffect(() => { if (!eventId && sold[0]) setEventId(sold[0].id); }, [sold, eventId]);
   useEffect(() => {
     if (!db || !eventId) return;
     setTickets(null);
     return onSnapshot(query(collection(db, 'tickets'), where('eventId', '==', eventId)), (s) => setTickets(s.docs.map((d) => ({ ...(d.data() as Ticket), id: d.id }))), () => setTickets([]));
+  }, [eventId]);
+
+  useEffect(() => {
+    if (!eventId) return;
+    let live = true;
+    setCodes([]);
+    loadPromos(eventId).then((c) => live && setCodes(c), () => undefined);
+    return () => { live = false; };
   }, [eventId]);
 
   const ev = sold.find((e) => e.id === eventId);
@@ -34,7 +45,9 @@ export default function Reports() {
   const toCome = tickets?.reduce((n, t) => n + leftOf(t), 0) ?? 0;
   // A ticket passed to a friend shows as two records (the cancelled original and the friend's copy): count it once.
   const issued = tickets?.filter((t) => !(t.status === 'cancelled' && t.transferredTo)).length ?? 0;
-  const value = types.reduce((n, t) => n + t.price * t.sold, 0);
+  // Full price of everything sold, less what promo codes took off.
+  const given = codes.reduce((n, c) => n + c.given, 0);
+  const value = types.reduce((n, t) => n + t.price * t.sold, 0) - given;
 
   function exportCsv() {
     if (!tickets || !ev) return;
@@ -72,7 +85,7 @@ export default function Reports() {
               ['Tickets issued', tickets ? String(issued) : '…'],
               ['People scanned in', tickets ? String(peopleIn) : '…'],
               ['People still to arrive', tickets ? String(toCome) : '…'],
-              ['Ticket value (not charged)', randsPlain(value)],
+              [given ? 'Ticket value after promo codes (not charged)' : 'Ticket value (not charged)', randsPlain(value)],
             ].map(([k, v]) => (
               <div key={k} className="panel p-5 flex flex-col min-w-0"><p className="text-sm text-ink-soft">{k}</p><p className="t-section mt-auto pt-1 num break-any">{v}</p></div>
             ))}
@@ -93,6 +106,25 @@ export default function Reports() {
               </tbody>
             </table>
           </div>
+          {codes.length > 0 && (
+            <div className="panel p-5 overflow-x-auto">
+              <h3 className="font-bold mb-2">Promo codes</h3>
+              <table className="w-full text-sm num min-w-[520px]">
+                <thead><tr className="text-left text-ink-soft"><th className="py-2 pr-3 font-semibold">Code</th><th className="py-2 pr-3 font-semibold">Discount</th><th className="py-2 pr-3 font-semibold">Tickets used</th><th className="py-2 pr-3 font-semibold">Discount given</th><th className="py-2 font-semibold">State</th></tr></thead>
+                <tbody>
+                  {codes.map((c) => (
+                    <tr key={c.code} className="border-t border-line">
+                      <td className="py-2.5 pr-3 font-semibold tracking-wide">{c.code}</td>
+                      <td className="py-2.5 pr-3">{promoLabel(c)}</td>
+                      <td className="py-2.5 pr-3">{c.used}{c.maxUses ? ` of ${c.maxUses}` : ''}</td>
+                      <td className="py-2.5 pr-3">{randsPlain(c.given)}</td>
+                      <td className="py-2.5">{c.active ? 'On' : 'Off'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {!tickets ? <Skeleton className="h-12 w-56" /> : (
             <button type="button" className="btn btn-primary btn-block sm:w-auto" onClick={exportCsv} disabled={tickets.length === 0}>
               Export attendees (CSV)

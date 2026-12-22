@@ -9,7 +9,9 @@ import { CharCount, Dialog, NumberField, Skeleton, Spinner, toast } from '../../
 import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
 import { rands } from '../../lib/format';
 import { CATEGORY_LABEL, type Category, type MsbEvent, type TicketType } from '../../lib/types';
-import { saveEvent, slugify } from './adminData';
+import { loadPromos, saveEvent, savePromos, slugify } from './adminData';
+import { PromoEditor, PromoSection } from './PromoCodes';
+import type { Promo } from '../../lib/promo';
 import { useMediaVersion } from '../../lib/media';
 
 const blankEvent = (): MsbEvent => ({
@@ -128,6 +130,10 @@ export default function EventEditor() {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [editingType, setEditingType] = useState<TicketType | null>(null);
+  const [promos, setPromos] = useState<Promo[]>([]);
+  const [savedPromos, setSavedPromos] = useState<Promo[]>([]);
+  const [promoProblem, setPromoProblem] = useState('');
+  const [editingPromo, setEditingPromo] = useState<Promo | null>(null);
 
   useEffect(() => {
     if (isNew || !db || !id) return;
@@ -140,6 +146,13 @@ export default function EventEditor() {
       const ts = (await getDocs(collection(db!, 'events', id, 'ticketTypes'))).docs.map((x) => toType(x.id, x.data())).sort((a, b) => a.order - b.order);
       existing.current = ts.map((t) => t.id);
       setTypes(ts);
+      try {
+        const ps = await loadPromos(id);
+        setPromos(ps);
+        setSavedPromos(ps);
+      } catch {
+        setPromoProblem('Promo codes could not be loaded. If the new database rules are not published yet, publish them in Firebase and reload this page.');
+      }
     })();
   }, [id, isNew]);
 
@@ -167,10 +180,19 @@ export default function EventEditor() {
     setBusy(true);
     try {
       await saveEvent(final, types, existing.current, isNew);
+    } catch {
+      toast('The event could not be saved. Check the fields and your role.', 'error');
+      setBusy(false);
+      return;
+    }
+    try {
+      if (!promoProblem) await savePromos(final.id, promos, savedPromos);
       toast('Event saved.');
       nav('/dashboard/events');
     } catch {
-      toast('The event could not be saved. Check the fields and your role.', 'error');
+      // The event itself is saved; only the codes failed (usually: the new database rules are not published yet).
+      toast('The event was saved, but the promo codes were not. Publish the new database rules in Firebase, then save again.', 'error');
+      if (isNew) nav(`/dashboard/events/${final.id}`, { replace: true });
     } finally {
       setBusy(false);
     }
@@ -315,6 +337,8 @@ export default function EventEditor() {
               ))}
             </ul>
           </div>
+
+          {ev.sellMode === 'site' && <PromoSection promos={promos} setPromos={setPromos} saved={savedPromos} types={types} problem={promoProblem} onEdit={setEditingPromo} />}
         </section>
 
         <div className="even-row [--even-min:10rem]">
@@ -322,6 +346,7 @@ export default function EventEditor() {
           <Link to="/dashboard/events" className="btn btn-outline btn-lg">Cancel</Link>
         </div>
       </form>
+      <PromoEditor editing={editingPromo} setEditing={setEditingPromo} promos={promos} setPromos={setPromos} types={types} />
       <TicketTypeDialog
         value={editingType}
         all={types}

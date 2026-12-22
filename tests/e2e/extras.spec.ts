@@ -241,3 +241,70 @@ test('Remember me: the email is filled in next time, Not you? clears it, and unt
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+test('promo codes: staff add one to an event, a buyer redeems it and checks out at the lower price', async ({ browser }) => {
+  // Staff: add a 25% code in the event editor.
+  const sctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const staff = await sctx.newPage();
+  const staffErrors = watchErrors(staff);
+  await signIn(staff, 'manager@msb.test', undefined, '/dashboard/events/demo-test-night-2026');
+  await settle(staff, 1200);
+  await expect(staff.getByText('No promo codes yet.')).toBeVisible();
+  await staff.getByRole('button', { name: 'Add promo code' }).click();
+  await staff.getByLabel('Code', { exact: true }).fill('blow-25');
+  await expect(staff.getByLabel('Code', { exact: true })).toHaveValue('BLOW-25');
+  await staff.getByLabel('Percent off each ticket').fill('25');
+  await staff.getByLabel('Ticket limit').fill('5');
+  await checkLayout(staff, 'promo dialog @1280');
+  await staff.getByRole('button', { name: 'Save promo code' }).click();
+  await expect(staff.getByText(/BLOW-25 · 25% off/)).toBeVisible();
+  await staff.getByRole('button', { name: 'Save event' }).click();
+  await staff.waitForURL(/\/dashboard\/events$/);
+
+  // Buyer: wrong code first, then the right one.
+  const { ctx, page } = await signUp(browser, { ...giver, email: `promo${stamp}@msb.test` }, '/events/demo-test-night-2026/tickets');
+  const errors = watchErrors(page);
+  await page.getByRole('button', { name: 'Add one 2nd release ticket' }).click();
+  await page.getByRole('button', { name: 'Redeem a promo code' }).click();
+  await page.getByLabel('Promo code').fill('NOPE');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText('We do not know the code NOPE. Check the spelling.')).toBeVisible();
+  await page.getByLabel('Promo code').fill('blow-25');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText('BLOW-25 applied', { exact: true })).toBeVisible();
+  await expect(page.getByText('R150').first()).toBeVisible(); // R200 less 25%
+  await checkLayout(page, 'tickets with promo @1280');
+  await checkA11y(page, 'tickets with promo');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await settle(page, 400);
+  await checkLayout(page, 'tickets with promo @360');
+  await shot(page, 'promo-tickets-phone');
+
+  await page.goto('/cart');
+  await settle(page, 800);
+  await expect(page.getByText('You save R50 with your promo code')).toBeVisible();
+  await checkLayout(page, 'cart with promo @360');
+  await shot(page, 'promo-cart-phone');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'Checkout' }).click();
+  await page.getByLabel('Everyone on these tickets is 18 or older.').check();
+  await page.getByLabel(/I accept the/).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Promo code saving: R50')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm and get tickets' }).click();
+  await expect(page.getByText('Your tickets are')).toBeVisible();
+
+  // Staff: the report shows the code used once and R50 given.
+  await staff.goto('/dashboard/reports');
+  await settle(staff, 1500);
+  await staff.locator('#rep-ev').selectOption('demo-test-night-2026');
+  await settle(staff, 1200);
+  const row = staff.getByRole('row', { name: /BLOW-25/ });
+  await expect(row).toContainText('1 of 5');
+  await expect(row).toContainText('R50');
+  await checkLayout(staff, 'report with promo codes @1280');
+  expect(errors).toEqual([]);
+  expect(staffErrors).toEqual([]);
+  await ctx.close();
+  await sctx.close();
+});

@@ -358,3 +358,13 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   Unticking, "Not you?" or deleting the account removes the remembered email. Cookie policy updated.
 - **Nightly rebuild.** On the owner's go-ahead the publish workflow now also runs every night at 03:17 South African
   time, so posters, site content and news saved in the dashboard during the day are built into the pages.
+
+## Promo codes (22 December 2026)
+
+- **Where staff make them:** Dashboard → Events → edit an event → "How tickets are sold" → Promo codes (shown when tickets are sold on this site). A code is a percentage or a rand amount off each ticket, optionally limited to some ticket types, a number of tickets and a last day, and can be switched off. Codes are saved with the event. A code that was used cannot be deleted or renamed (it holds the discount total for the report); switch it off instead.
+- **Where buyers use them:** "Redeem a promo code" on the tickets step (it replaced the "Coming soon" row), and "Have a promo code?" on each event in the cart. The code is checked at once, discounted prices show with the full price struck through, and the cart and checkout show the saving. One code per event, kept with the cart on this device and checked again whenever the cart or checkout opens.
+- **Stored at** `events/{eventId}/promoCodes/{CODE}` (the code is the document id). Anyone who knows a code can look it up; only staff and finance can list them.
+- **The browser is not trusted:** the Firestore rules recompute the discounted price of every order (whole rands, rounded in the buyer's favour, never below free), check the code is on, not ended, covers that ticket type and has room, and require the code's `used` and `given` counters to move by exactly that order in the same transaction. Orders keep `promo` and `fullPrice`; tickets carry the price paid. Covered by 8 rule tests (forged discounts, faked counters, used-up, ended and switched-off codes, who can list and edit) and one browser test (staff create → buyer redeems → checkout → report).
+- **Reports** list each code's uses and discount given, and "Ticket value" subtracts promo discounts.
+- **Rules go live in either order:** until the new `firestore.rules` are published, the editor says promo codes cannot be loaded and buying without a code works as before.
+- No money is taken yet, so a code only changes the recorded price; the Terms say so and describe how codes work.
