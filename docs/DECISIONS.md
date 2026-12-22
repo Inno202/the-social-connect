@@ -299,3 +299,12 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - **The countdown** (Next up on the home page, Starts in on an event page) is three equal boxes. On a phone they fill
   the width of the card, so they always sit centred. On a computer the home card keeps them beside the title.
 
+
+## 22 December 2026 (evening): the Summer Blow poster on the home page
+
+- **The poster fills its frame, as on the event page.** The home feature used to show the Summer Blow picture in a
+  square white box with padding, set to fit inside it. That suited the first picture (a square logo on white), but the
+  real line-up poster is portrait, so it showed small with white bars beside it. It now shows whole, at its own shape,
+  edge to edge in a rounded photo frame: across the card on a phone, and beside the text on a computer (at most 384 px
+  wide, so the band stays balanced). A tap still opens the Summer Blow page. While an uploaded poster is loading, the
+  frame shows a dark block of poster shape.

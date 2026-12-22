@@ -116,9 +116,9 @@ export default function Home() {
         )}
       </section>
 
-      {/* Feature: the next big event. Only the name and date are known so far. */}
+      {/* Feature: the next big event, with its poster. */}
       <section className="wrap pt-20 md:pt-28" aria-labelledby="summer-blow">
-        <div className="band p-6 sm:p-10 md:p-12 grid gap-8 md:grid-cols-[1.3fr_1fr] items-center [--pad:1rem]">
+        <div className="band p-6 sm:p-10 md:p-12 grid gap-8 md:grid-cols-[1.3fr_1fr] items-center">
           <div className="min-w-0 order-2 md:order-1">
             <p className="eyebrow text-lime">{summer ? longDate(summer.startsAt) : 'Sat 26 December 2026'}</p>
             <h2 id="summer-blow" className="t-section mt-3">
@@ -132,10 +132,14 @@ export default function Home() {
               <Link to="/vendors" className="btn btn-outline-light">Become a vendor</Link>
             </div>
           </div>
-          <Link to="/events/summer-blow-2026" className="order-1 md:order-2 block rounded-[var(--radius-xl)] bg-white p-4 group" aria-label="Matjhabeng Summer Blow 2026">
-            <div className="aspect-square r-in overflow-hidden">
-              {summerImg && <img src={summerImg.src} srcSet={summerImg.srcSet} sizes="(min-width: 768px) 400px, 100vw" width={summerImg.width} height={summerImg.height} alt="Matjhabeng Summer Blow logo" loading="lazy" decoding="async" className="photo-zoom w-full h-full object-contain" />}
-            </div>
+          {/* The poster whole, at its own shape, edge to edge in its frame (as on the event page). The dark frame
+              colour shows only while an uploaded poster is still loading. */}
+          <Link to="/events/summer-blow-2026" className="order-1 md:order-2 frame bg-white/10 group block w-full md:max-w-sm md:justify-self-end" aria-label="See Matjhabeng Summer Blow 2026">
+            {summerImg ? (
+              <img src={summerImg.src} srcSet={summerImg.srcSet} sizes="(min-width: 768px) 384px, calc(100vw - 5rem)" width={summerImg.width} height={summerImg.height} alt="Matjhabeng Summer Blow 2026 poster" loading="lazy" decoding="async" className="photo-zoom w-full h-auto block" />
+            ) : (
+              <div className="aspect-[4/5]" aria-hidden />
+            )}
           </Link>
         </div>
       </section>
