@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { PasswordInput, Spinner, toast } from '../components/ui';
-import { useAuth, authErrorMessage, rememberChoice, rememberedAccount, forgetAccount, STAFF_IDLE_MINUTES } from '../lib/auth';
+import { useAuth, authErrorMessage, rememberChoice, rememberedAccount, forgetAccount } from '../lib/auth';
 import { authOnSite, firebaseReady } from '../lib/firebase';
 import { useTitle } from '../lib/useTitle';
 
@@ -124,7 +124,7 @@ export default function Account() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-x-4">
                 <label className="check-row">
-                  <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} aria-describedby="remember-help" />
+                  <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} aria-describedby={remember ? 'remember-help' : undefined} />
                   <span className="font-semibold">Remember me</span>
                 </label>
                 {mode === 'signin' && <button
@@ -139,11 +139,7 @@ export default function Account() {
                   Forgot password?
                 </button>}
               </div>
-              <p id="remember-help" className="field-help mt-1">
-                {remember
-                  ? 'Keeps you signed in on this device and fills in your email next time.'
-                  : `You are signed out when you close the browser (staff after ${STAFF_IDLE_MINUTES} minutes without use). Best on a shared phone.`}
-              </p>
+              {remember && <p id="remember-help" className="field-help mt-1">Keeps you signed in on this device and fills in your email next time.</p>}
             </div>
             {errors.form && <p className="field-error" role="alert">{errors.form}</p>}
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!!busy || !firebaseReady}>

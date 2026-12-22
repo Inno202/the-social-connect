@@ -229,7 +229,7 @@ test('Remember me: the email is filled in next time, Not you? clears it, and unt
   await expect(page.getByText('Welcome back,')).toHaveCount(0);
   // Unticked: signed in for this tab only (a new tab is signed out), and nothing is remembered.
   await page.getByLabel('Remember me').uncheck();
-  await expect(page.getByText(/You are signed out when you close the browser/)).toBeVisible();
+  await expect(page.getByText('Keeps you signed in on this device')).toHaveCount(0);
   await page.getByLabel('Email').fill('manager@msb.test');
   await page.getByLabel('Password', { exact: true }).fill('msb-test-pass');
   await page.locator('form button[type=submit]').click();
