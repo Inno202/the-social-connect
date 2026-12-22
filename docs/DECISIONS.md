@@ -396,3 +396,9 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   Firebase carries the Google result back to the page through a hidden frame at `/__/auth/iframe`. Without it the
   sign-in tab stalled after choosing an account and the page said "Google sign-in was closed before it finished".
   Setting `VITE_AUTH_ON_SITE=false` in `.env.production` goes back to firebaseapp.com.
+
+## Ticket history in the menu (22 December 2026)
+
+- The menu item for `/tickets` is "Ticket history" (was "Tickets"), and it only shows when signed in: signed out,
+  "Tickets" read like a way to buy tickets. Buying stays on Events and each event page. The page itself is named
+  "Ticket history" too, and the Terms and Privacy policy name it that way. The footer leaves it out.

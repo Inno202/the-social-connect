@@ -69,7 +69,7 @@ export default function Claim() {
               setBusy(true);
               try {
                 await claimTransfer(db, code, user.uid, profile?.name ?? user.displayName ?? user.email ?? 'Guest');
-                toast('The ticket is yours. Find it in My tickets.');
+                toast('The ticket is yours. Find it in Ticket history.');
                 nav('/tickets', { replace: true });
               } catch (e) {
                 toast(e instanceof TransferError ? e.message : 'The ticket could not be claimed. It may have been used or cancelled.', 'error');

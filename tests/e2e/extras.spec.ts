@@ -255,6 +255,8 @@ test('promo codes: staff add one to an event, a buyer redeems it and checks out 
   await expect(staff.getByLabel('Code', { exact: true })).toHaveValue('BLOW-25');
   await staff.getByLabel('Percent off each ticket').fill('25');
   await staff.getByLabel('Ticket limit').fill('5');
+  // Measure once the dialog has finished settling in (it opens slightly scaled down).
+  await staff.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   await checkLayout(staff, 'promo dialog @1280');
   await staff.getByRole('button', { name: 'Save promo code' }).click();
   await expect(staff.getByText(/BLOW-25 · 25% off/)).toBeVisible();

@@ -9,10 +9,11 @@ import { useBackClose } from './ui';
 import { posterImg } from '../lib/data';
 import { CookieNotice } from './CookieNotice';
 
-const NAV = [
+/** `signedIn`: only shown to signed-in visitors (signed out, "Tickets" read like a way to buy them). */
+const NAV: { to: string; label: string; signedIn?: boolean }[] = [
   { to: '/', label: 'Home' },
   { to: '/events', label: 'Events' },
-  { to: '/tickets', label: 'Tickets' },
+  { to: '/tickets', label: 'Ticket history', signedIn: true },
   { to: '/news', label: 'News' },
   { to: '/gallery', label: 'Gallery' },
   { to: '/about', label: 'About' },
@@ -56,7 +57,10 @@ export function Header() {
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
   useBackClose(open, () => setOpen(false));
-  const links = [...NAV, ...(staff || prebuilt ? [{ to: '/dashboard', label: 'Dashboard', only: prebuilt ? 'auth-staff' : '' }] : [])];
+  const links = [
+    ...NAV.filter((n) => !n.signedIn || signedIn || prebuilt).map((n) => ({ ...n, only: n.signedIn && prebuilt ? 'auth-in' : '' })),
+    ...(staff || prebuilt ? [{ to: '/dashboard', label: 'Dashboard', only: prebuilt ? 'auth-staff' : '' }] : []),
+  ];
   const signInHref = `/account?next=${encodeURIComponent(loc.pathname.startsWith('/account') ? '/tickets' : loc.pathname)}`;
   const onCart = /^\/(cart|checkout)(\/|$)/.test(loc.pathname);
   const onProfile = /^\/profile(\/|$)/.test(loc.pathname);
@@ -74,7 +78,7 @@ export function Header() {
               key={n.to}
               to={n.to}
               end={n.to === '/'}
-              className={({ isActive }) => `px-3 min-h-[44px] inline-flex items-center text-sm font-semibold uppercase tracking-[0.12em] whitespace-nowrap ${isActive ? 'text-lime' : 'text-white/85 hover:text-lime'} ${'only' in n ? n.only : ''}`}
+              className={({ isActive }) => `px-3 min-h-[44px] inline-flex items-center text-sm font-semibold uppercase tracking-[0.12em] whitespace-nowrap ${isActive ? 'text-lime' : 'text-white/85 hover:text-lime'} ${n.only}`}
             >
               {n.label}
             </NavLink>
@@ -117,7 +121,7 @@ export function Header() {
           {/* Cart and profile stay as icons in the bar; signed out, the menu ends with Sign in. */}
           <ul className="wrap py-2 divide-y divide-white/10">
             {links.map((n) => (
-              <li key={n.to}>
+              <li key={n.to} className={n.only}>
                 <NavLink
                   to={n.to}
                   end={n.to === '/'}
@@ -184,7 +188,7 @@ export function Footer() {
       <div className="wrap flex flex-col items-center text-center gap-7 pt-16 pb-12 md:pt-20">
         <Link to="/" className="inline-flex min-h-[44px] items-center" aria-label="MSB Events home"><Logo className="h-10 w-auto" /></Link>
         <ul className="flex flex-wrap justify-center gap-x-7 max-w-5xl">
-          {NAV.map((n) => (
+          {NAV.filter((n) => !n.signedIn).map((n) => (
             <li key={n.to}><Link to={n.to} className="footer-link">{n.label}</Link></li>
           ))}
         </ul>

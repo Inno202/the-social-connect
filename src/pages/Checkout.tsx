@@ -156,7 +156,7 @@ export default function Checkout() {
                   <h2 className="t-card">{p.type.name}: <span className="text-leaf">guests</span></h2>
                   <p className="text-sm text-ink-soft">
                     {p.qty > 1 ? 'Each table gets one ticket' : 'The table gets one ticket'} with one QR code that lets all {p.type.seats} guests in.
-                    Names are optional: they are printed on the ticket for the door team, and you can add or change them later in My tickets.
+                    Names are optional: they are printed on the ticket for the door team, and you can add or change them later in Ticket history.
                   </p>
                   {Array.from({ length: p.qty }, (_, u) => (
                     <div key={u} className="space-y-3">

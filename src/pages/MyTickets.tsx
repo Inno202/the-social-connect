@@ -338,7 +338,7 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
 }
 
 export default function MyTickets() {
-  useTitle('My tickets');
+  useTitle('Ticket history');
   const { user, ready } = useAuth();
   const { tickets, fromCache } = useMyTickets(user?.uid);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -350,7 +350,7 @@ export default function MyTickets() {
 
   return (
     <>
-      <PageHero title="My tickets" photo="/photos/festival-performer-waving-night" position="center 45%" />
+      <PageHero title="Ticket history" photo="/photos/festival-performer-waving-night" position="center 45%" />
       <div className="wrap max-w-2xl py-12 md:py-16">
         {fromCache && tickets && tickets.length > 0 && (
           <p className="mb-4 inline-flex items-center gap-2 text-sm text-ink-soft"><WifiOff className="size-4" aria-hidden /> Showing tickets saved on this device.</p>

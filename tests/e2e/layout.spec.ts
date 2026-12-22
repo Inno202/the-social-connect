@@ -193,8 +193,9 @@ test('home and events page: event posters are exactly the size of the gallery ph
   }
 });
 
-test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Contact; Sign in as a menu item until signed in, then cart and profile', async ({ browser }) => {
-  const NAV = ['Home', 'Events', 'Tickets', 'News', 'Gallery', 'About', 'Become a vendor', 'Contact'];
+test('nav bar: Home, Events, News, Gallery, About, Become a vendor, Contact; Sign in as a menu item until signed in, then Ticket history, cart and profile', async ({ browser }) => {
+  const NAV = ['Home', 'Events', 'News', 'Gallery', 'About', 'Become a vendor', 'Contact'];
+  const SIGNED_IN = ['Home', 'Events', 'Ticket history', 'News', 'Gallery', 'About', 'Become a vendor', 'Contact'];
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const d = await desk.newPage();
   await d.goto('/');
@@ -218,7 +219,7 @@ test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Con
   await expect(banner.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
   await expect(banner.getByRole('link', { name: /^Cart/ })).toBeVisible();
   await expect(banner.getByRole('link', { name: 'Profile' })).toBeVisible();
-  await expect(main.getByRole('link')).toHaveText([...NAV, 'Dashboard']);
+  await expect(main.getByRole('link')).toHaveText([...SIGNED_IN, 'Dashboard']);
   await checkLayout(d, 'header signed in @1280');
   await desk.close();
   const phone = await browser.newContext({ viewport: { width: 360, height: 740 } });
@@ -237,6 +238,7 @@ test('nav bar: Home, Events, Tickets, News, Gallery, About, Become a vendor, Con
   await signInPage(p2, 'scanner@msb.test');
   await p2.getByRole('button', { name: 'Open menu' }).click();
   await expect(p2.locator('#mobile-nav').getByRole('link', { name: /Cart|Profile|Sign in/ })).toHaveCount(0);
+  await expect(p2.locator('#mobile-nav').getByRole('link', { name: 'Ticket history' })).toBeVisible();
   await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toBeVisible();
   await checkLayout(p2, 'menu signed in @360');
   await phone2.close();

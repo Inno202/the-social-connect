@@ -18,7 +18,7 @@ const KEY = 'msb-install-dismissed';
 const standalone = () => typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true);
 const isIos = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
-/** "Add MSB Events to your home screen": offered only where it helps (My tickets, the door scanner), and "Not now"
+/** "Add MSB Events to your home screen": offered only where it helps (Ticket history, the door scanner), and "Not now"
  *  is remembered. On iPhone, where there is no install button, it explains the two taps. */
 export function InstallOffer({ reason, tone = 'light' }: { reason: string; tone?: 'light' | 'dark' }) {
   const [, setTick] = useState(0);

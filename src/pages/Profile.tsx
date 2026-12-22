@@ -83,7 +83,7 @@ export default function Profile() {
     <>
       <PageHero title="Your profile" photo="/photos/festival-crowd-denim" position="center 40%" />
       <div className="wrap max-w-2xl py-12 md:py-16">
-        <p className="mb-6 text-ink-soft">Your tickets are on the <Link to="/tickets" className="link">Tickets</Link> page. Vendor applications you sent while signed in, with replies and any stall fee, are on <Link to="/vendors#my-applications" className="link">Become a vendor</Link>.</p>
+        <p className="mb-6 text-ink-soft">Your tickets are under <Link to="/tickets" className="link">Ticket history</Link>. Vendor applications you sent while signed in, with replies and any stall fee, are on <Link to="/vendors#my-applications" className="link">Become a vendor</Link>.</p>
         <AccountPanel />
       </div>
     </>

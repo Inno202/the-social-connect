@@ -94,7 +94,7 @@ export default function Contact() {
               </ul>
             </div>
           )}
-          <p className="text-sm text-ink-soft">Selling at an event? Apply on <Link to="/vendors" className="link">Become a vendor</Link>. Ticket questions: check <Link to="/tickets" className="link">My tickets</Link> first.</p>
+          <p className="text-sm text-ink-soft">Selling at an event? Apply on <Link to="/vendors" className="link">Become a vendor</Link>. Ticket questions: check <Link to="/tickets" className="link">Ticket history</Link> first.</p>
         </aside>
 
         {sent ? (

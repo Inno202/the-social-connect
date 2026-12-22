@@ -16,7 +16,7 @@ export default function NotFound() {
           <Link to="/" className="btn btn-outline-light">Back to home</Link>
         </div>
         <nav aria-label="Other pages" className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
-          {[['/tickets', 'My tickets'], ['/gallery', 'Gallery'], ['/news', 'News'], ['/contact', 'Contact']].map(([to, label]) => (
+          {[['/tickets', 'Ticket history'], ['/gallery', 'Gallery'], ['/news', 'News'], ['/contact', 'Contact']].map(([to, label]) => (
             <Link key={to} to={to} className="min-h-[44px] min-w-[44px] px-2 inline-flex items-center justify-center text-white/80 hover:text-lime underline-offset-4 hover:underline">{label}</Link>
           ))}
         </nav>
