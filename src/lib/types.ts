@@ -83,8 +83,15 @@ export interface Ticket {
   eventId: string;
   typeId: string;
   typeName: string;
+  /** "Table 1 of 2" when one order has several tables; "Seat 3 of 8" on older seat-by-seat table tickets. */
   seatLabel: string;
   holderName: string;
+  /** People this ticket lets in: the seats of a VIP table (one ticket per table). Missing means 1. */
+  admits?: number;
+  /** Optional guest names for a table, one per line. */
+  guests?: string;
+  /** People already let in on a table ticket that came in a few at a time. Missing means none yet. */
+  admitted?: number;
   eventTitle: string;
   eventStartsAt: string;
   venue: string;

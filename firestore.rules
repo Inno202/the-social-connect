@@ -24,6 +24,10 @@ service cloud.firestore {
     }
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function strList(v, maxItems) { return v is list && v.size() <= maxItems; }
+    // Guest names on a VIP table's ticket: one per line, at most one per seat, 80 characters each.
+    function guestNames(v, seats) {
+      return v is string && (v == '' || v.matches('^[^\\n]{1,80}(\\n[^\\n]{1,80}){0,' + string(seats - 1) + '}$'));
+    }
     function imageRef(v) {
       return v is string && (v == '' || v.matches('^https://res[.]cloudinary[.]com/[A-Za-z0-9_./,-]+$') || v.matches('^/(posters|photos)/[a-z0-9-]+$')
         || v.matches('^media/[A-Za-z0-9]{20}$'));
@@ -167,23 +171,28 @@ service cloud.firestore {
              + getAfter(orderDoc(request.resource.data.lastOrderId)).data.ticketCount;
     }
 
+    // One ticket per item bought: a normal ticket admits one person; a VIP table is ONE ticket that admits all its
+    // seats ("admits"), so an order has exactly as many tickets as its quantity (tables) and never one per seat.
     function validTicket(ticketId) {
       let d = request.resource.data;
       let parts = ticketId.split('_');
       let orderPath = orderDoc(d.orderId);
       let o = getAfter(orderPath).data;
+      let t = get(typeDoc(o.eventId, o.typeId)).data;
       return signedIn()
         && d.keys().hasOnly(['uid', 'orderId', 'eventId', 'typeId', 'typeName', 'seatLabel', 'holderName', 'eventTitle',
-            'eventStartsAt', 'venue', 'poster', 'price', 'status', 'createdAt'])
+            'eventStartsAt', 'venue', 'poster', 'price', 'status', 'createdAt', 'admits', 'guests'])
         && parts.size() == 2 && parts[0] == d.orderId && parts[1].matches('^[0-9]{1,2}$')
-        && int(parts[1]) < o.ticketCount
+        && int(parts[1]) < o.qty
+        && d.get('admits', 1) == t.seats
         && !exists(orderPath)
         && o.uid == request.auth.uid && d.uid == request.auth.uid
         && d.eventId == o.eventId && d.typeId == o.typeId && d.price == o.price
-        && d.typeName == get(typeDoc(o.eventId, o.typeId)).data.name
+        && d.typeName == t.name
         && d.eventTitle == get(eventDoc(o.eventId)).data.title
         && d.eventStartsAt == get(eventDoc(o.eventId)).data.startsAt
         && str(d.seatLabel, 0, 40) && str(d.holderName, 1, 80) && str(d.venue, 0, 200) && imageRef(d.poster)
+        && guestNames(d.get('guests', ''), t.seats)
         && d.status == 'valid'
         && d.createdAt == request.time;
     }
@@ -200,9 +209,11 @@ service cloud.firestore {
       return signedIn()
         && parts.size() == 2 && parts[1] == '0'
         && d.keys().hasOnly(['uid', 'orderId', 'eventId', 'typeId', 'typeName', 'seatLabel', 'holderName', 'eventTitle',
-            'eventStartsAt', 'venue', 'poster', 'price', 'status', 'createdAt', 'transferredFrom'])
+            'eventStartsAt', 'venue', 'poster', 'price', 'status', 'createdAt', 'transferredFrom', 'admits', 'guests'])
         && d.uid == request.auth.uid && request.auth.uid != old.uid
-        && old.uid == t.fromUid && old.status == 'valid'
+        && old.uid == t.fromUid && old.status == 'valid' && old.get('admitted', 0) == 0
+        && d.get('admits', 1) == old.get('admits', 1)
+        && guestNames(d.get('guests', ''), old.get('admits', 1))
         && t.expiresAt > request.time
         && d.transferredFrom == t.ticketId
         && d.orderId == old.orderId && d.eventId == old.eventId && d.typeId == old.typeId && d.typeName == old.typeName
@@ -216,34 +227,48 @@ service cloud.firestore {
         && !existsAfter(transferDoc(code));
     }
 
+    // How many people a scan lets in: more than before, never more than the ticket admits; used once all are in.
+    // Without "admitted" (a normal ticket, or a whole table at once) the scan lets everyone in.
+    function scanCount(before, after) {
+      let admits = before.get('admits', 1);
+      let done = after.get('admitted', admits);
+      return done is int && done > before.get('admitted', 0) && done <= admits
+        && after.status == (done == admits ? 'used' : 'valid');
+    }
+
     match /tickets/{ticketId} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid
         || hasRole(['SUPER_ADMIN', 'ADMIN', 'EVENT_MANAGER', 'FINANCE', 'TICKET_SCANNER']));
       allow create: if validTicket(ticketId) || validTransferTicket(ticketId);
-      // Door scan: valid -> used, once, stamped with the scanner and the server time.
+      // Door scan, stamped with the scanner and the server time. A normal ticket goes valid -> used, once. A VIP table's
+      // ticket may come in a few at a time: "admitted" only goes up, never past "admits", and the ticket is used once
+      // everyone is in.
       allow update: if (
           doorStaff()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'usedAt', 'usedBy'])
-          && resource.data.status == 'valid' && request.resource.data.status == 'used'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'usedAt', 'usedBy', 'admitted'])
+          && resource.data.status == 'valid'
           && request.resource.data.usedAt == request.time
           && request.resource.data.usedBy == request.auth.uid
           && get(eventDoc(resource.data.eventId)).data.status == 'published'
           && request.time < get(eventDoc(resource.data.eventId)).data.closesAt
+          && scanCount(resource.data, request.resource.data)
         ) || (
           hasRole(['SUPER_ADMIN', 'ADMIN'])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
           && request.resource.data.status == 'cancelled'
         ) || (
-          // The ticket owner can change the guest name on a ticket that has not been used.
+          // The ticket owner can change the name on a ticket that has not been used, and a table's guest names.
           signedIn() && resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['holderName'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['holderName', 'guests'])
           && resource.data.status == 'valid'
           && str(request.resource.data.holderName, 1, 80)
+          && guestNames(request.resource.data.get('guests', ''), resource.data.get('admits', 1))
         ) || (
           // Claiming a transfer: the claimer cancels the friend's old ticket while creating their own copy.
           signedIn() && request.auth.uid != resource.data.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'transferredTo'])
           && resource.data.status == 'valid' && request.resource.data.status == 'cancelled'
+          && resource.data.get('admitted', 0) == 0
           && request.resource.data.transferredTo is string
           && get(transferDoc(request.resource.data.transferredTo)).data.ticketId == ticketId
           && get(transferDoc(request.resource.data.transferredTo)).data.fromUid == resource.data.uid
@@ -262,12 +287,15 @@ service cloud.firestore {
       allow create: if signedIn()
         && code.matches('^[A-Za-z0-9]{20,40}$')
         && request.resource.data.keys().hasOnly(['ticketId', 'fromUid', 'fromName', 'orderId', 'eventId', 'typeId', 'typeName', 'seatLabel',
-            'eventTitle', 'eventStartsAt', 'venue', 'poster', 'price', 'createdAt', 'expiresAt'])
+            'eventTitle', 'eventStartsAt', 'venue', 'poster', 'price', 'createdAt', 'expiresAt', 'admits', 'guests'])
         && request.resource.data.fromUid == request.auth.uid
         && str(request.resource.data.fromName, 1, 80)
         && request.resource.data.ticketId is string
         && get(ticketDoc(request.resource.data.ticketId)).data.uid == request.auth.uid
         && get(ticketDoc(request.resource.data.ticketId)).data.status == 'valid'
+        && get(ticketDoc(request.resource.data.ticketId)).data.get('admitted', 0) == 0
+        && request.resource.data.get('admits', 1) == get(ticketDoc(request.resource.data.ticketId)).data.get('admits', 1)
+        && guestNames(request.resource.data.get('guests', ''), get(ticketDoc(request.resource.data.ticketId)).data.get('admits', 1))
         && request.resource.data.orderId == get(ticketDoc(request.resource.data.ticketId)).data.orderId
         && request.resource.data.eventId == get(ticketDoc(request.resource.data.ticketId)).data.eventId
         && request.resource.data.typeId == get(ticketDoc(request.resource.data.ticketId)).data.typeId

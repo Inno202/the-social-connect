@@ -26,7 +26,7 @@ function Summary({ priced, total, tickets }: { priced: PricedLine[]; total: numb
           <li key={p.event.id + p.type.id} className="py-3 flex justify-between gap-4">
             <span className="min-w-0">
               <span className="block font-semibold break-any">{p.event.shortTitle}: {p.type.name}</span>
-              <span className="text-sm text-ink-soft num">{p.qty} × {rands(p.type.price)}{p.type.seats > 1 ? `, ${p.qty * p.type.seats} tickets` : ''}</span>
+              <span className="text-sm text-ink-soft num">{p.qty} × {rands(p.type.price)}{p.type.seats > 1 ? `, admits ${p.type.seats}${p.qty > 1 ? ' each' : ''}` : ''}</span>
             </span>
             <span className="font-bold num shrink-0">{p.type.price === 0 ? 'Free' : randsPlain(p.type.price * p.qty)}</span>
           </li>
@@ -147,32 +147,39 @@ export default function Checkout() {
                 <fieldset key={key} className="panel p-6 space-y-4">
                   <legend className="sr-only">Guest names for {p.type.name}</legend>
                   <h2 className="t-card">{p.type.name}: <span className="text-leaf">guests</span></h2>
-                  <p className="text-sm text-ink-soft">Each seat gets its own ticket with the guest's name. Leave a seat empty to use your name; you can change names later in My tickets.</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-start">
-                    {Array.from({ length: p.qty * p.type.seats }, (_, i) => {
-                      const table = Math.floor(i / p.type.seats) + 1;
-                      const seat = (i % p.type.seats) + 1;
-                      const id = `guest-${p.type.id}-${i}`;
-                      return (
-                        <div key={id} className="min-w-0">
-                          <label htmlFor={id} className="field-label">{p.qty > 1 ? `Table ${table}, seat ${seat}` : `Seat ${seat}`}</label>
-                          <input
-                            id={id}
-                            className="field"
-                            maxLength={80}
-                            autoComplete="off"
-                            placeholder={i === 0 ? name || 'Your name' : 'e.g. Thabo Mokoena'}
-                            value={list[i] ?? ''}
-                            onChange={(e) => {
-                              const nextList = [...list];
-                              nextList[i] = e.target.value;
-                              setGuests({ ...guests, [key]: nextList });
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <p className="text-sm text-ink-soft">
+                    {p.qty > 1 ? 'Each table gets one ticket' : 'The table gets one ticket'} with one QR code that lets all {p.type.seats} guests in.
+                    Names are optional: they are printed on the ticket for the door team, and you can add or change them later in My tickets.
+                  </p>
+                  {Array.from({ length: p.qty }, (_, u) => (
+                    <div key={u} className="space-y-3">
+                      {p.qty > 1 && <h3 className="font-bold">Table {u + 1}</h3>}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3 items-start">
+                        {Array.from({ length: p.type.seats }, (_, seat) => {
+                          const i = u * p.type.seats + seat;
+                          const id = `guest-${p.type.id}-${i}`;
+                          return (
+                            <div key={id} className="min-w-0">
+                              <label htmlFor={id} className="field-label">{p.qty > 1 ? `Table ${u + 1}, guest ${seat + 1}` : `Guest ${seat + 1}`}</label>
+                              <input
+                                id={id}
+                                className="field"
+                                maxLength={80}
+                                autoComplete="off"
+                                placeholder="Optional"
+                                value={list[i] ?? ''}
+                                onChange={(e) => {
+                                  const nextList = [...list];
+                                  nextList[i] = e.target.value;
+                                  setGuests({ ...guests, [key]: nextList });
+                                }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </fieldset>
               );
             })}

@@ -45,7 +45,7 @@ function ReleaseCard({ event, type, all }: { event: MsbEvent; type: TicketType; 
         <p className="t-card mt-1 num">{rands(type.price)}</p>
         <p className="text-sm text-ink-soft mt-1">{event.shortTitle} · <span className="num">{longDate(event.startsAt)}</span></p>
         {type.seats > 1 && (
-          <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold"><Users className="size-4 shrink-0" aria-hidden /> Admits {type.seats}. One ticket per seat.</p>
+          <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold"><Users className="size-4 shrink-0" aria-hidden /> Admits {type.seats}: one ticket for the whole table.</p>
         )}
         {type.includes.length > 0 && (
           <ul className="mt-2 text-sm text-ink-soft list-disc pl-5 space-y-0.5">{type.includes.map((i) => <li key={i}>{i}</li>)}</ul>

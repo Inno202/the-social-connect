@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
 import { longDate } from '../lib/format';
 import { claimTransfer, TransferError, type Transfer } from '../lib/transfer';
+import { tableNote } from '../lib/ticket';
 import { useTitle } from '../lib/useTitle';
 
 /** A friend opens a transfer link here, signs in and adds the ticket to their own tickets. */
@@ -51,7 +52,7 @@ export default function Claim() {
         <div className="min-w-0">
           <p className="font-bold break-any">{t.eventTitle}</p>
           <p className="text-sm text-ink-soft num">{longDate(t.eventStartsAt)}</p>
-          <p className="text-sm">{t.typeName}{t.seatLabel ? ` · ${t.seatLabel}` : ''}</p>
+          <p className="text-sm">{[t.typeName, tableNote(t)].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
       {own ? (

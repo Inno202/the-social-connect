@@ -213,3 +213,52 @@ export function CharCount({ value, max, id }: { value: string; max: number; id?:
     </p>
   );
 }
+
+type NumberFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type' | 'min' | 'max'> & {
+  value: number | null;
+  onChange: (n: number | null) => void;
+  min: number;
+  max: number;
+  /** An empty field means "none" (null) instead of going back to the last number. */
+  allowEmpty?: boolean;
+};
+
+/**
+ * A whole-number field that can be cleared and retyped. The text is kept exactly as typed (digits only), so deleting
+ * the last digit leaves the field empty instead of snapping back to a minimum; the number is kept between `min` and
+ * `max` as you type and tidied when you leave the field. Leaving it empty restores the last number (or "none" with
+ * `allowEmpty`). Shows the phone's number pad.
+ */
+export function NumberField({ value, onChange, min, max, allowEmpty = false, onFocus, onBlur, className = '', ...rest }: NumberFieldProps) {
+  const show = (n: number | null) => (n === null || Number.isNaN(n) ? '' : String(n));
+  const [text, setText] = useState(show(value));
+  const typing = useRef(false);
+  // Follow changes made elsewhere (another item opened, a reset) while nobody is typing here.
+  useEffect(() => { if (!typing.current) setText(show(value)); }, [value]);
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  return (
+    <input
+      {...rest}
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      autoComplete="off"
+      className={`field num ${className}`}
+      value={text}
+      onFocus={(e) => { typing.current = true; onFocus?.(e); }}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 9);
+        setText(digits);
+        if (digits) onChange(clamp(Number(digits)));
+        else if (allowEmpty) onChange(null);
+      }}
+      onBlur={(e) => {
+        typing.current = false;
+        const next = text ? clamp(Number(text)) : allowEmpty ? null : value;
+        setText(show(next));
+        if (next !== value) onChange(next);
+        onBlur?.(e);
+      }}
+    />
+  );
+}

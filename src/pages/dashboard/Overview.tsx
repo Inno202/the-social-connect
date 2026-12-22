@@ -77,12 +77,14 @@ export default function Overview() {
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-stretch">
             {upcoming.map((e) => {
               const types = e.ticketTypes ?? [];
-              const sold = types.reduce((n, t) => n + t.sold * t.seats, 0);
+              // One ticket per table, so tickets and people differ when tables are sold.
+              const sold = types.reduce((n, t) => n + t.sold, 0);
+              const people = types.reduce((n, t) => n + t.sold * t.seats, 0);
               return (
                 <li key={e.id} className="panel p-5 min-w-0 flex flex-col gap-1">
                   <p className="text-sm text-ink-soft num">{shortDate(e.startsAt)}</p>
                   <p className="font-bold break-any">{e.title}</p>
-                  {e.sellMode === 'site' && <p className="text-sm num">{sold} tickets issued</p>}
+                  {e.sellMode === 'site' && <p className="text-sm num">{sold} {sold === 1 ? 'ticket' : 'tickets'} issued{people !== sold ? ` · ${people} people` : ''}</p>}
                   {staff && <Link to={`/dashboard/events/${e.id}`} className="link text-sm mt-auto pt-2 inline-flex min-h-[44px] items-center">Edit event</Link>}
                 </li>
               );

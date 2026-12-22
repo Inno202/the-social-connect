@@ -27,7 +27,9 @@ export function Countdown({ to, label = 'Starts in', className = '', tone = 'dar
   return (
     <div className={className}>
       <p className="eyebrow text-ink-soft mb-2" id={`cd-${to}`}>{label}</p>
-      <p className="flex gap-2" aria-labelledby={`cd-${to}`}>
+      {/* Three equal boxes that share the width they are given: full width on a phone (so they fill the card, centred),
+          snug beside the title where there is room for both. */}
+      <p className="grid grid-cols-3 gap-2" aria-labelledby={`cd-${to}`}>
         {cells.map((c) => (
           <span key={c.u} className={`${box} rounded-2xl px-3 py-2 min-w-[4.25rem] text-center`}>
             <span className="block display text-3xl text-lime num leading-none">{c.n}</span>

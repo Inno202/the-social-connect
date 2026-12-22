@@ -3,6 +3,7 @@ import { closesAt, filterEvents, isPast, priceFrom, releaseState, groupTypes, ca
 import { HoldGuard, parseCode, verdict, resultDuration, qrPayload } from '../../src/lib/scan';
 import { rands, longDate, dateRange } from '../../src/lib/format';
 import { csvCell } from '../../src/pages/dashboard/Reports';
+import { admitLine, admitsOf, admittedOf, guestList, leftOf, packGuests, tableNote } from '../../src/lib/ticket';
 import events from '../../src/data/events.json';
 import type { MsbEvent, Ticket, TicketType } from '../../src/lib/types';
 
@@ -83,6 +84,40 @@ describe('door scanning', () => {
   it('shows admit for 3 s and refusals for 5 s', () => {
     expect(resultDuration(verdict(t, ev, 'ev', now))).toBe(3000);
     expect(resultDuration(verdict(null, ev, 'ev', now))).toBe(5000);
+  });
+  it('a VIP table admits its seats, all at once or a few at a time, and says so when everyone is in', () => {
+    const table = { ...t, typeName: 'VIP table for 8', admits: 8, guests: 'Thabo\nLerato' } as Ticket;
+    const v = verdict(table, ev, 'ev', now);
+    expect(v.ok && v.admits).toBe(8);
+    expect(v.ok && v.left).toBe(8);
+    expect(v.title).toBe('Table for 8');
+    expect(v.ok && v.guests).toEqual(['Thabo', 'Lerato']);
+    const part = verdict({ ...table, admitted: 3 }, ev, 'ev', now);
+    expect(part.ok && part.left).toBe(5);
+    expect(part.detail).toContain('3 of 8 already in');
+    const done = verdict({ ...table, admitted: 8, status: 'used' }, ev, 'ev', now);
+    expect(done.reason).toBe('used');
+    expect(done.detail).toContain('All 8 people');
+    // A normal ticket and an older seat-by-seat table ticket admit one.
+    const one = verdict({ ...t, seatLabel: 'Seat 2 of 8' }, ev, 'ev', now);
+    expect(one.ok && one.admits).toBe(1);
+    expect(one.title).toBe('Admit');
+    expect(one.detail).toContain('Seat 2 of 8');
+  });
+  it('counts people on table tickets and tidies guest names', () => {
+    expect(admitsOf({})).toBe(1);
+    expect(admitsOf({ admits: 8 })).toBe(8);
+    expect(admittedOf({ admits: 8, admitted: 3, status: 'valid' })).toBe(3);
+    expect(admittedOf({ admits: 8, status: 'used' })).toBe(8);
+    expect(leftOf({ admits: 8, admitted: 3, status: 'valid' })).toBe(5);
+    expect(leftOf({ admits: 8, admitted: 3, status: 'cancelled' })).toBe(0);
+    expect(packGuests([' Thabo  Mokoena ', '', 'Lerato', 'x'.repeat(90), 'Sipho'], 3)).toBe(`Thabo Mokoena\nLerato\n${'x'.repeat(80)}`);
+    expect(packGuests(['', ' '], 4)).toBe('');
+    expect(guestList({ guests: 'A\n\nB ' })).toEqual(['A', 'B']);
+    expect(tableNote({ admits: 8, seatLabel: 'Table 1 of 2' })).toBe('Admits 8 · Table 1 of 2');
+    expect(tableNote({ seatLabel: '' })).toBe('');
+    expect(admitLine({})).toBe('ADMIT ONE');
+    expect(admitLine({ admits: 8 })).toBe('ADMIT EIGHT');
   });
   it('checks a code held in view only once', () => {
     const g = new HoldGuard(1500);

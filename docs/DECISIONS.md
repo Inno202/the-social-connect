@@ -27,8 +27,8 @@ Choices made while building, so they can be changed later. Everything visual is 
 ## Tickets
 
 - **One order per ticket type**, issued in one database transaction with the tickets, the sold counter and the buyer's per-event count, so numbers cannot drift.
-- **Per-account limit:** 20 tickets per event (so two 8-seat tables plus four general tickets fit).
-- **VIP tables** issue one ticket per seat ("Seat 2 of 4"). Checkout asks a name for each seat (empty seats use the buyer's name); the owner can change the name on a ticket in My tickets until it is scanned. The database rules allow only that one field to change.
+- **Per-account limit:** tickets for 20 people per event, where a VIP table counts the people it admits (so two 8-seat tables plus four general tickets fit).
+- **VIP tables** issue **one ticket per table** that admits all its seats (since 22 December 2026, see below). Guest names are optional and go on that one ticket. Tables bought before then keep one ticket per seat ("Seat 2 of 4"), and those still scan as before.
 - **Releases** open in order: a release with "Opens after" set goes on sale when that release sells out. "Coming soon" can also be set by hand.
 - **Gate price** is shown for information only.
 - **Promo codes:** the row is shown but switched off ("Coming soon"). Future feature.
@@ -263,3 +263,39 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   Authentication → Settings → Authorized domains (Google sign-in refuses other addresses), to the reCAPTCHA key used by
   App Check (otherwise the bot check fails there), and to the API key's website restrictions if they were set; then save
   the domain in GitHub → Settings → Pages, publish straight away, and tick Enforce HTTPS once it is offered.
+
+## 22 December 2026 (later): one ticket per VIP table, number fields, the countdown
+
+- **One ticket per VIP table.** Buying an 8-seat table used to issue 8 tickets, one per seat. Now it issues **one
+  ticket with one QR code** that admits 8. "Admits" on the ticket type is the table's number of seats. Two tables in
+  one order are two tickets ("Table 1 of 2", "Table 2 of 2"). The ticket stays in the name of the buyer.
+- **Guest names are optional.** Checkout has a name field per seat, grouped by table. The names are printed on the
+  table's PDF under the strip ("Guests (3 of 8)"), shown to door staff, and can be added or changed in My tickets
+  until everyone on the table is in. The database rules allow only the holder name and the guest list to change, and
+  at most as many names (of up to 80 characters each) as the table has seats. The opened ticket in My tickets shows
+  Admits, the holder and the guests, each with its button beside it, so it stays a compact card on a phone (707 px
+  tall on a 390 × 844 screen with four long guest names, against 770 px before; a normal ticket is 620 px).
+- **At the door a table can come in together or a few at a time.** Scanning a table opens a card with "Coming in
+  now" set to everyone still to come. Staff can lower it (say 5 of 8), and the others come in later on the same code.
+  When the last person is in, the ticket is marked used and another scan says "All 8 people on this table ticket are
+  already in." The database rules allow the number let in only to go up, never past the table's seats, and mark the
+  ticket used exactly when it is full. The scanner's header counts people in, not tickets.
+- **Limits count people.** The 20-per-account limit and the order's ticket count still count people (a table for 8
+  counts 8). The "sold" counter and the online allocation of a table type count tables, as before. Reports show
+  tickets issued, people scanned in and people still to arrive. The attendee CSV has Admits, People in and Guests
+  columns.
+- **Sending a table to a friend** passes on the whole table, its size and guest names. It works only before any of
+  its guests have come in, and the same applies to the claim link.
+- **Old tickets are left as they are.** Tables bought earlier keep their seat-by-seat tickets, and those scan one
+  person each as before. Nothing was migrated.
+- **Safe in either order.** The new rules have to be published in the Firebase console. Until they are, the site
+  still sells tables but issues them seat by seat, as today: the first try is refused by the old rules and checkout
+  retries the old way. After they are, a page still running the previous version is refused when it buys a table,
+  until it is reloaded (the next visit loads the new version, because pages come from the network first). Normal tickets work the same under both.
+- **Number fields** (price, admits, online allocation, order, gate price) were browser number inputs that put the
+  smallest allowed value back the moment the field was emptied, so deleting "1" and typing "8" gave "18". They are
+  now plain text fields with the number keypad on phones. While you type they take digits only, so the field can be
+  empty for a moment. Leaving a field empty puts the last number back, except the gate price, which may stay empty.
+- **The countdown** (Next up on the home page, Starts in on an event page) is three equal boxes. On a phone they fill
+  the width of the card, so they always sit centred. On a computer the home card keeps them beside the title.
+

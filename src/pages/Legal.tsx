@@ -4,7 +4,7 @@ import { PageHero } from '../components/Layout';
 import { useTitle } from '../lib/useTitle';
 import { useSiteContent } from '../lib/content';
 
-export const LEGAL_UPDATED = '21 December 2026';
+export const LEGAL_UPDATED = '22 December 2026';
 
 /** Visible marker for details MSB Events still has to supply before launch. */
 function ToAdd({ children }: { children: ReactNode }) {
@@ -53,12 +53,12 @@ export function Terms() {
       <h2>Tickets</h2>
       <ul>
         <li><strong>No payments are taken on this site at the moment.</strong> Checkout issues tickets without charging you. If paid checkout is switched on later, these terms will be updated first.</li>
-        <li>Each ticket has its own QR code and admits one person once. A ticket that has been scanned cannot be used again, so do not share or copy it.</li>
-        <li>A VIP table is sold per table. It comes as one ticket per seat (4 or 8), each with a guest's name, so each guest can be scanned at the door. You can change the name on a ticket in My tickets until it has been scanned. Only enter the names of people who have agreed to it.</li>
+        <li>Each ticket has its own QR code. A normal ticket admits one person once. A ticket that has been fully used cannot be used again, so do not share or copy it.</li>
+        <li>A VIP table is sold per table and comes as one ticket, with one QR code that admits everyone at the table (for example 4 or 8 people). The table can come in together or a few at a time on that same code, up to the number it admits. Guest names are optional: names you add are printed on the ticket and shown to the door team, and you can add or change them, and the name on the ticket, in My tickets until the whole table is in. Only enter the names of people who have agreed to it. Tables bought before 22 December 2026 keep their one ticket per seat.</li>
         <li>Free tickets (for example at activations) work the same way and are still scanned at the door.</li>
         <li>Releases open in order and can sell out. A gate price shown on an event is for information only and is not sold online.</li>
-        <li>One account can hold up to 20 tickets for one event.</li>
-        <li>You can send an unused ticket to a friend with a one-time transfer link from My tickets. When your friend claims it, they get a new ticket in their name with a new QR code and your ticket is cancelled, so your old QR code no longer works. A link works once and expires after 7 days; you can cancel it until it is used. Only send tickets to people you know: MSB Events cannot get back a ticket you sent by mistake.</li>
+        <li>One account can get tickets for up to 20 people for one event; a VIP table counts as the number of people it admits.</li>
+        <li>You can send an unused ticket to a friend with a one-time transfer link from My tickets (a VIP table can be sent until any of its guests have come in). When your friend claims it, they get a new ticket in their name with a new QR code and your ticket is cancelled, so your old QR code no longer works. A link works once and expires after 7 days; you can cancel it until it is used. Only send tickets to people you know: MSB Events cannot get back a ticket you sent by mistake.</li>
         <li>When many people buy at the same moment, checkout may show a waiting screen and try again automatically. Your cart stays saved; leaving the waiting screen does not issue tickets.</li>
         <li>MSB Events plans to sell paid tickets on this site. That will only start once a payment provider is connected and these terms are updated.</li>
         <li>Promo codes are not available yet.</li>
@@ -124,8 +124,8 @@ export function Privacy() {
         <li><strong>Your account:</strong> your name and email address. If you sign up with a password, it is stored only by Google Firebase Authentication in hashed form; we never see it. If you sign in with Google, Google shares your name and email address with us (we do not use your Google photo or contacts).</li>
         <li><strong>Contact messages:</strong> if you send a message on the Contact page, your name, email, phone number (if you give one), the topic and your message, so MSB Events can reply. Only MSB event staff can read messages.</li>
         <li><strong>Site errors:</strong> if a page fails for an unexpected reason, a short technical report: the kind of problem, the page, your browser family (for example "Chrome on Android"), the site version and, if you are signed in, your account id. Email addresses, phone numbers and form contents are removed before it is sent. Only the site's super administrators can read these reports, which help fix problems quickly.</li>
-        <li><strong>Guest names:</strong> names you enter for the seats of a VIP table are stored on those tickets and shown to door staff when the ticket is scanned.</li>
-        <li><strong>Your tickets and orders:</strong> the event, ticket type, quantity, the name on the ticket (your account name), the date issued, and whether and when the ticket was scanned at the door.</li>
+        <li><strong>Guest names:</strong> names you add for a VIP table (optional) are stored on the table's ticket, printed on its PDF and shown to door staff when the ticket is scanned.</li>
+        <li><strong>Your tickets and orders:</strong> the event, ticket type, quantity, the name on the ticket (your account name), the date issued, and whether and when the ticket was scanned at the door (for a VIP table, how many of its guests have come in).</li>
         <li><strong>Ticket transfers:</strong> when you make a transfer link we store the ticket's details and your name, so your friend sees who sent it. After a claim we keep a note on both tickets of where they came from.</li>
         <li><strong>Notify lists:</strong> if you tap "Notify me when tickets go on sale", we store your name, account email and the event, so MSB Events can tell you when tickets open. You can undo it on the event page at any time.</li>
         <li><strong>Vendor applications:</strong> if you apply to sell at an event, your business name, contact person, phone number, email, what you sell, the events you chose, whether you need electricity and any link you give. You do not need an account to apply. If you apply while signed in, the application is linked to your account so you can see its status, any message from MSB Events and any stall fee on the Become a vendor page; staff can add a short message, set a stall fee and record when it is paid. Stall fees are paid outside this site (for example by EFT), using the reference shown.</li>

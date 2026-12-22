@@ -30,7 +30,8 @@ export function usePricedCart() {
     g.lines.push(p);
   });
   const total = priced.reduce((n, p) => n + p.type.price * p.qty, 0);
-  const tickets = priced.reduce((n, p) => n + p.type.seats * p.qty, 0);
+  // One ticket per item: a VIP table is one ticket that lets the whole table in.
+  const tickets = priced.reduce((n, p) => n + p.qty, 0);
   return { priced, byEvent, total, tickets, loading: loading && lines.length > 0, missing };
 }
 
@@ -68,7 +69,7 @@ export default function Cart() {
                     <div className="min-w-0">
                       <p className="font-semibold break-any">{type.group}: {type.name}</p>
                       <p className="text-sm text-ink-soft num">
-                        {qty} × {rands(type.price)}{type.seats > 1 ? ` · ${qty * type.seats} tickets (one per seat)` : ''}
+                        {qty} × {rands(type.price)}{type.seats > 1 ? ` · ${qty === 1 ? 'one ticket' : `${qty} tickets`}, admits ${type.seats}${qty > 1 ? ' each' : ''}` : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">

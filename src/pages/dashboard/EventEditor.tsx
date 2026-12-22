@@ -5,7 +5,7 @@ import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { toEvent, toType } from '../../lib/data';
 import { Poster } from '../../components/Poster';
-import { CharCount, Dialog, Skeleton, Spinner, toast } from '../../components/ui';
+import { CharCount, Dialog, NumberField, Skeleton, Spinner, toast } from '../../components/ui';
 import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
 import { rands } from '../../lib/format';
 import { CATEGORY_LABEL, type Category, type MsbEvent, type TicketType } from '../../lib/types';
@@ -25,7 +25,6 @@ const blankType = (order: number): TicketType => ({
 const splitDate = (iso: string) => ({ date: iso.slice(0, 10), time: iso.slice(11, 16) });
 const joinDate = (date: string, time: string) => (date ? `${date}T${time || '12:00'}:00+02:00` : '');
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
-const int = (v: string, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
 
 function Field({ id, label, children, help, error, className = '' }: { id: string; label: string; children: React.ReactNode; help?: React.ReactNode; error?: string; className?: string }) {
   return (
@@ -82,19 +81,19 @@ function TicketTypeDialog({ value, all, onSave, onClose }: { value: TicketType |
               <input id="tt-name" className="field" value={t.name} maxLength={80} placeholder="1st release" onChange={(e) => { set({ name: e.target.value }); setErr(''); }} aria-invalid={!!err} aria-describedby={err ? 'tt-name-err' : undefined} />
             </Field>
             <Field id="tt-price" label="Price (R)">
-              <input id="tt-price" type="number" inputMode="numeric" min={0} className="field num" value={t.price} onChange={(e) => set({ price: int(e.target.value, 0, 100000) })} />
+              <NumberField id="tt-price" min={0} max={100000} value={t.price} onChange={(n) => set({ price: n ?? 0 })} />
             </Field>
             <Field id="tt-seats" label="Admits">
-              <input id="tt-seats" type="number" inputMode="numeric" min={1} max={20} className="field num" value={t.seats} onChange={(e) => set({ seats: int(e.target.value, 1, 20) })} />
+              <NumberField id="tt-seats" min={1} max={20} value={t.seats} onChange={(n) => set({ seats: n ?? 1 })} />
             </Field>
           </div>
-          <p className="field-help -mt-2">Price 0 makes a free ticket. For a VIP table, “Admits” is 4 or 8: one table issues one ticket per seat.</p>
+          <p className="field-help -mt-2">Price 0 makes a free ticket. For a VIP table, “Admits” is its number of seats (for example 4 or 8): each table gets one ticket that lets them all in.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-start">
             <Field id="tt-cap" label="Online allocation" help={`${t.sold} sold so far. 0 means not sold online.`}>
-              <input id="tt-cap" type="number" inputMode="numeric" min={0} className="field num" value={t.capacity} onChange={(e) => set({ capacity: int(e.target.value, 0, 100000) })} aria-describedby="tt-cap-help" />
+              <NumberField id="tt-cap" min={0} max={100000} value={t.capacity} onChange={(n) => set({ capacity: n ?? 0 })} aria-describedby="tt-cap-help" />
             </Field>
             <Field id="tt-order" label="Order on the page">
-              <input id="tt-order" type="number" inputMode="numeric" className="field num" value={t.order} onChange={(e) => set({ order: int(e.target.value, -999, 999) })} />
+              <NumberField id="tt-order" min={0} max={999} value={t.order} onChange={(n) => set({ order: n ?? 0 })} />
             </Field>
             <Field id="tt-prev" label="Opens after" help="Goes on sale when that release sells out." className="sm:col-span-2">
               <select id="tt-prev" className="field" value={t.prevId ?? ''} onChange={(e) => set({ prevId: e.target.value || null })} aria-describedby="tt-prev-help">
@@ -293,7 +292,7 @@ export default function EventEditor() {
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-start">
             <Field id="gate" label="Gate price (R, information only)">
-              <input id="gate" type="number" inputMode="numeric" min={0} className="field num" value={ev.gatePrice ?? ''} onChange={(e) => set({ gatePrice: e.target.value === '' ? null : int(e.target.value, 0, 100000) })} />
+              <NumberField id="gate" min={0} max={100000} allowEmpty value={ev.gatePrice} onChange={(n) => set({ gatePrice: n })} />
             </Field>
           </div>
 

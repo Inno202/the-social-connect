@@ -2,19 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { collection, doc, getDoc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import jsQR from 'jsqr';
-import { ArrowLeft, CheckCircle2, WifiOff, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Minus, Plus, Users, WifiOff, XCircle } from 'lucide-react';
 import { useAuth, can } from '../lib/auth';
 import { db } from '../lib/firebase';
 import { useEvents } from '../lib/data';
 import { isPast } from '../lib/eventState';
 import { HoldGuard, parseCode, resultDuration, verdict, type Verdict } from '../lib/scan';
 import { logActivity } from '../lib/activity';
+import { admitsOf, admittedOf } from '../lib/ticket';
 import { shortDate } from '../lib/format';
 import { Spinner } from '../components/ui';
 import { useTitle } from '../lib/useTitle';
 import type { Ticket } from '../lib/types';
 
 type Mode = 'camera' | 'type';
+type Admit = Extract<Verdict, { ok: true }>;
+/** A VIP table waiting for the door to say how many of its guests are coming in now. */
+type TableAsk = { ticket: Ticket; v: Admit; count: number };
 
 /** The one live camera stream. Starting a new one always stops the old one first. */
 let liveStream: MediaStream | null = null;
@@ -42,7 +46,11 @@ export default function Scanner() {
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const usedHere = useRef(new Set<string>());
+  const [ask, setAsk] = useState<TableAsk | null>(null);
+  const asking = useRef(false);
+  asking.current = ask !== null;
+  /** People let in on this device per ticket, until the live list catches up (or while there is no signal). */
+  const inHere = useRef(new Map<string, number>());
   const guard = useRef(new HoldGuard(1500));
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -66,7 +74,8 @@ export default function Scanner() {
   useEffect(() => {
     if (!db || !eventId || !can.scan(profile?.role)) return;
     setListReady(false);
-    usedHere.current = new Set();
+    inHere.current = new Map();
+    setAsk(null);
     return onSnapshot(query(collection(db, 'tickets'), where('eventId', '==', eventId)), (snap) => {
       const m = new Map<string, Ticket>();
       snap.docs.forEach((d) => m.set(d.id, { ...(d.data() as Ticket), id: d.id }));
@@ -89,9 +98,34 @@ export default function Scanner() {
     ];
   }, []);
 
+  /** The ticket as this device knows it: the live list plus anyone let in here that the list does not show yet. */
+  const withHere = useCallback((t: Ticket): Ticket => {
+    const here = inHere.current.get(t.id);
+    if (here === undefined) return t;
+    const done = Math.max(admittedOf(t), here);
+    return { ...t, admitted: done, status: t.status === 'valid' && done >= admitsOf(t) ? 'used' : t.status };
+  }, []);
+
+  /** Lets `count` people in on a valid ticket: a normal ticket is used at once; a table counts up until all are in.
+   *  Queued by Firestore when offline; the database rules stamp the server time when it syncs. */
+  const letIn = useCallback((t: Ticket, count: number) => {
+    if (!db || !event) return 0;
+    const admits = admitsOf(t);
+    const done = Math.min(admits, admittedOf(t) + count);
+    inHere.current.set(t.id, done);
+    const data = admits > 1
+      ? { admitted: done, status: done >= admits ? 'used' : 'valid', usedAt: serverTimestamp(), usedBy: user!.uid }
+      : { status: 'used', usedAt: serverTimestamp(), usedBy: user!.uid };
+    updateDoc(doc(db, 'tickets', t.id), data).catch(() => {
+      if (inHere.current.get(t.id) === done) inHere.current.delete(t.id);
+    });
+    void logActivity('Scanned ticket in', event.title, admits > 1 ? `${t.id} · ${count} let in, ${done} of ${admits} in` : t.id);
+    return done;
+  }, [event, user]);
+
   const check = useCallback(
     async (raw: string) => {
-      if (processing.current || !db || !event) return;
+      if (processing.current || asking.current || !db || !event) return;
       const id = parseCode(raw);
       if (!id) return show({ ok: false, reason: 'invalid', title: 'Not an MSB ticket', detail: 'This code is not an MSB Events ticket.' });
       processing.current = true;
@@ -104,23 +138,32 @@ export default function Scanner() {
             if (snap.exists()) t = { ...(snap.data() as Ticket), id };
           } catch { /* not readable: treated as not found */ }
         }
-        if (t && usedHere.current.has(id)) t = { ...t, status: 'used' };
+        if (t) t = withHere(t);
         const v = verdict(t, event, event.id);
-        if (v.ok && t) {
-          usedHere.current.add(id);
-          // Queued by Firestore when offline; the database rules stamp the server time when it syncs.
-          updateDoc(doc(db, 'tickets', id), { status: 'used', usedAt: serverTimestamp(), usedBy: user!.uid }).catch(() => {
-            usedHere.current.delete(id);
-          });
-          void logActivity('Scanned ticket in', event.title, id);
+        if (v.ok && t && v.admits > 1) {
+          // A VIP table: the door says how many are coming in now (all of them unless some come later).
+          timers.current.forEach(clearTimeout);
+          setResult(null);
+          setFrame('ok');
+          setAsk({ ticket: t, v, count: v.left });
+          return;
         }
+        if (v.ok && t) letIn(t, 1);
         show(v);
       } finally {
         processing.current = false;
       }
     },
-    [tickets, event, show, user],
+    [tickets, event, show, withHere, letIn],
   );
+
+  function admitTable() {
+    if (!ask) return;
+    const { ticket, v, count } = ask;
+    const done = letIn(ticket, count);
+    setAsk(null);
+    show({ ...v, title: `Admit ${count}`, detail: `${ticket.holderName} · ${ticket.typeName} · ${done} of ${v.admits} now in` });
+  }
 
   const checkRef = useRef(check);
   checkRef.current = check;
@@ -190,7 +233,10 @@ export default function Scanner() {
     );
 
   const frameColor = frame === 'ok' ? 'border-green-500' : frame === 'bad' ? 'border-red-500' : 'border-white/80';
-  const usedCount = [...tickets.values()].filter((t) => t.status === 'used').length;
+  // People, not tickets: a VIP table's ticket lets several people in.
+  const live = [...tickets.values()].filter((t) => t.status !== 'cancelled').map(withHere);
+  const inCount = live.reduce((n, t) => n + admittedOf(t), 0);
+  const people = live.reduce((n, t) => n + admitsOf(t), 0);
 
   return (
     <div className="screen-full bg-ink text-white flex flex-col overflow-hidden">
@@ -201,7 +247,7 @@ export default function Scanner() {
         <select
           id="scan-event"
           value={eventId}
-          onChange={(e) => { setEventId(e.target.value); guard.current.reset(); }}
+          onChange={(e) => { setEventId(e.target.value); setAsk(null); guard.current.reset(); }}
           className="field field-dark field-pill flex-1 min-w-0 font-semibold truncate"
         >
           {choices.length === 0 && <option value="">No events to scan</option>}
@@ -211,11 +257,11 @@ export default function Scanner() {
 
       <div className="mx-auto w-full max-w-md px-4 mt-3 shrink-0">
         <div role="group" aria-label="Scan mode" className="even-cols">
-          <button type="button" aria-pressed={mode === 'camera'} onClick={() => setMode('camera')} className="btn btn-chip-light">Camera</button>
-          <button type="button" aria-pressed={mode === 'type'} onClick={() => setMode('type')} className="btn btn-chip-light">Type</button>
+          <button type="button" aria-pressed={mode === 'camera'} onClick={() => { setMode('camera'); setAsk(null); }} className="btn btn-chip-light">Camera</button>
+          <button type="button" aria-pressed={mode === 'type'} onClick={() => { setMode('type'); setAsk(null); }} className="btn btn-chip-light">Type</button>
         </div>
         <div className="mt-2 flex items-center justify-between gap-2 text-sm text-white/75 min-h-[1.5rem]">
-          <span aria-live="polite" className="num">{listReady ? `${usedCount} in · ${tickets.size} tickets` : 'Loading tickets'}</span>
+          <span aria-live="polite" className="num">{listReady ? `${inCount} of ${people} ${people === 1 ? 'person' : 'people'} in` : 'Loading tickets'}</span>
           {!online && <span className="inline-flex items-center gap-1.5 text-lime"><WifiOff className="size-4" aria-hidden /> No signal: scans sync later</span>}
         </div>
       </div>
@@ -251,6 +297,33 @@ export default function Scanner() {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 pointer-events-none" aria-live="assertive">
+        {ask && (
+          <div className="scan-result mx-auto max-w-md px-4 pb-4 pointer-events-auto">
+            <section className="rounded-[var(--radius-xl)] p-5 shadow-2xl bg-green-700 text-white" data-testid="scan-table" aria-labelledby="table-title">
+              <div className="flex items-center gap-3">
+                <Users className="size-9 shrink-0" aria-hidden />
+                <div className="min-w-0">
+                  <h2 id="table-title" className="t-section">{ask.v.title}</h2>
+                  <p className="text-white/95 font-medium break-any">{ask.v.detail}</p>
+                </div>
+              </div>
+              {ask.v.guests.length > 0 && <p className="mt-3 text-sm text-white/90 break-any line-clamp-3"><span className="font-semibold">Guests:</span> {ask.v.guests.join(', ')}</p>}
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <p className="font-semibold" id="table-count">Coming in now</p>
+                <div className="flex items-center gap-1 rounded-full bg-white/15 p-0.5" role="group" aria-labelledby="table-count">
+                  <button type="button" className="icon-btn icon-btn-ghost-light" aria-label="One person fewer" disabled={ask.count <= 1} onClick={() => setAsk({ ...ask, count: ask.count - 1 })}><Minus aria-hidden /></button>
+                  <span className="w-8 text-center t-card num" aria-live="polite" data-testid="table-count">{ask.count}</span>
+                  <button type="button" className="icon-btn icon-btn-ghost-light" aria-label="One person more" disabled={ask.count >= ask.v.left} onClick={() => setAsk({ ...ask, count: ask.count + 1 })}><Plus aria-hidden /></button>
+                </div>
+              </div>
+              {ask.count < ask.v.left && <p className="mt-2 text-sm text-white/90 num">The other {ask.v.left - ask.count} can come in later on the same code.</p>}
+              <div className="mt-4 even-cols">
+                <button type="button" className="btn btn-outline-light" onClick={() => { setAsk(null); setFrame('idle'); }}>Cancel</button>
+                <button type="button" className="btn btn-light" onClick={admitTable}>Admit {ask.count}</button>
+              </div>
+            </section>
+          </div>
+        )}
         {result && (
           <div key={result.key} className="scan-result mx-auto max-w-md px-4 pb-4" data-leaving={leaving}>
             <div className={`rounded-[var(--radius-xl)] p-5 shadow-2xl ${result.ok ? 'bg-green-700' : 'bg-red-700'} text-white`} data-testid="scan-result" data-ok={result.ok}>

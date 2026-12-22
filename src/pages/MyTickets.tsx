@@ -14,6 +14,7 @@ import type { Ticket } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
 import { InstallOffer } from '../components/InstallOffer';
 import { cancelTransfer, createTransfer, myTransfers } from '../lib/transfer';
+import { admitsOf, admittedOf, guestList, packGuests, tableNote, GUEST_NAME_MAX } from '../lib/ticket';
 import { whatsappLink } from '../lib/calendar';
 
 const cacheKey = (uid: string) => `msb-tickets-${uid}`;
@@ -61,6 +62,8 @@ function statusOf(t: Ticket) {
   if (t.status === 'cancelled') return { label: 'Cancelled', cls: 'bg-danger text-white' };
   if (t.status === 'used') return { label: 'Used', cls: 'bg-ink-soft text-white' };
   if (isPast({ startsAt: t.eventStartsAt })) return { label: 'Past', cls: 'bg-mist text-ink' };
+  // A table that has started coming in: some of its guests are in, the rest can still come.
+  if (admittedOf(t) > 0) return { label: `${admittedOf(t)} of ${admitsOf(t)} in`, cls: 'bg-ink text-lime' };
   return { label: 'Valid', cls: 'bg-ink text-lime' };
 }
 
@@ -69,14 +72,18 @@ const posterOf = (t: Ticket) => ({ poster: t.poster, posterColor: '#0B0B0C', tit
 /** A ticket in the list: the whole poster (never cropped), the details, and a small QR from 400px wide. */
 function TicketCard({ t, onOpen }: { t: Ticket; onOpen: () => void }) {
   const s = statusOf(t);
+  const admits = admitsOf(t);
   return (
     <li>
-      <button type="button" onClick={onOpen} className="tap-card lift panel overflow-hidden flex items-stretch min-h-[136px]" aria-label={`Open ticket: ${t.eventTitle}, ${t.typeName}${t.seatLabel ? ', ' + t.seatLabel : ''}`}>
+      <button type="button" onClick={onOpen} className="tap-card lift panel overflow-hidden flex items-stretch min-h-[136px]" aria-label={`Open ticket: ${t.eventTitle}, ${[t.typeName, tableNote(t)].filter(Boolean).join(', ')}`}>
         <div className="w-[104px] shrink-0 bg-mist p-2 grid place-items-center">
           <div className="w-full aspect-square rounded-xl overflow-hidden"><Poster event={posterOf(t)} sizes="104px" fit="contain" /></div>
         </div>
         <div className="flex-1 min-w-0 p-4 flex flex-col">
-          <span className={`pill self-start ${s.cls}`}>{s.label}</span>
+          <span className="flex flex-wrap gap-1.5">
+            <span className={`pill ${s.cls}`}>{s.label}</span>
+            {admits > 1 && <span className="pill bg-mist text-ink num">Admits {admits}</span>}
+          </span>
           <p className="font-bold mt-2 line-clamp-2 break-any">{t.eventTitle}</p>
           <p className="text-sm text-ink-soft num line-clamp-1">{longDate(t.eventStartsAt)}</p>
           <p className="text-sm line-clamp-1 mt-auto pt-1">{t.typeName}{t.seatLabel ? ` · ${t.seatLabel}` : ''}</p>
@@ -150,6 +157,78 @@ function TransferBox({ t, open, setOpen }: { t: Ticket; open: boolean; setOpen: 
 
 const claimUrl = (code: string) => `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/claim/${code}`;
 
+/** A dialog row with a button: the label and the value stacked on the left, the button beside them (so the row is
+ *  as tall as the button, which keeps the opened ticket compact on a phone). */
+const ROW = 'col-span-2 min-w-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 items-center';
+const ROW_BUTTON = 'col-start-2 row-start-1 row-span-2';
+
+/** A table's guest names: shown on the ticket and its PDF, and to the door team. Optional; the owner can add or
+ *  change them until the whole table is in. */
+function Guests({ t, canEdit }: { t: Ticket; canEdit: boolean }) {
+  const seats = admitsOf(t);
+  const names = guestList(t);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setEditing(false); }, [t.id]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!db) return;
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, 'tickets', t.id), { guests: packGuests(draft, seats) });
+      toast('Guest names saved.');
+      setEditing(false);
+    } catch { toast('The names could not be saved. Try again.', 'error'); } finally { setSaving(false); }
+  }
+
+  return (
+    <div className={ROW}>
+      <dt className="text-ink-soft" id="guests-label">Guests</dt>
+      {editing ? (
+        <dd className="col-span-2">
+          <form className="mt-1 space-y-3" onSubmit={save} aria-labelledby="guests-label">
+            <p className="text-ink-soft">Optional. The names are printed on the ticket and shown to the door team.</p>
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+              {Array.from({ length: seats }, (_, i) => (
+                <div key={i} className="min-w-0">
+                  <label htmlFor={`guest-${i}`} className="sr-only">Guest {i + 1}</label>
+                  <input
+                    id={`guest-${i}`}
+                    className="field"
+                    value={draft[i] ?? ''}
+                    maxLength={GUEST_NAME_MAX}
+                    autoComplete="off"
+                    placeholder={`Guest ${i + 1}`}
+                    autoFocus={i === 0}
+                    onChange={(e) => { const next = [...draft]; next[i] = e.target.value; setDraft(next); }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="even-cols">
+              <button type="button" className="btn btn-outline" onClick={() => setEditing(false)}>Cancel</button>
+              <button className="btn btn-primary" disabled={saving}>{saving && <Spinner label="Saving" />} Save names</button>
+            </div>
+          </form>
+        </dd>
+      ) : (
+        <>
+          <dd className="col-start-1 min-w-0">
+            {names.length ? <span className="font-semibold break-any">{names.join(', ')}</span> : <span className="text-ink-soft">No names added</span>}
+          </dd>
+          {canEdit && (
+            <dd className={ROW_BUTTON}>
+              <button type="button" className="btn btn-outline" onClick={() => { setDraft(names); setEditing(true); }}>{names.length ? 'Change names' : 'Add names'}</button>
+            </dd>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** The opened ticket: a compact card that fits on a phone screen, QR big enough to scan, poster shown whole. */
 function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -161,6 +240,9 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
   useEffect(() => { setSending(false); }, [t?.id]);
   const s = t ? statusOf(t) : null;
   const canRename = !!t && t.status === 'valid' && !isPast({ startsAt: t.eventStartsAt });
+  // A table that has started coming in stays with its owner: it cannot be sent on.
+  const canSend = canRename && admittedOf(t) === 0;
+  const admits = t ? admitsOf(t) : 1;
 
   return (
     <Dialog
@@ -169,8 +251,8 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
       labelledBy="ticket-title"
       footer={
         t && (
-          <div className={canRename && !sending ? 'even-cols' : ''}>
-          {canRename && !sending && (
+          <div className={canSend && !sending ? 'even-cols' : ''}>
+          {canSend && !sending && (
             <button type="button" className="btn btn-outline" onClick={() => setSending(true)} aria-expanded="false">Send to a friend</button>
           )}
           <button
@@ -186,7 +268,7 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
               } catch { toast('The PDF could not be made. Try again.', 'error'); } finally { setBusy(false); }
             }}
           >
-            {busy && <Spinner label="Making the PDF" />} {canRename && !sending ? 'Download PDF' : 'Download PDF ticket'}
+            {busy && <Spinner label="Making the PDF" />} {canSend && !sending ? 'Download PDF' : 'Download PDF ticket'}
           </button>
           </div>
         )
@@ -207,11 +289,15 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
           </div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
             <div className="min-w-0"><dt className="text-ink-soft">Ticket</dt><dd className="font-semibold break-any">{t.typeName}</dd></div>
-            <div className="min-w-0"><dt className="text-ink-soft">{t.seatLabel ? 'Seat' : 'Price'}</dt><dd className="font-semibold num">{t.seatLabel || rands(t.price)}</dd></div>
-            <div className="col-span-2 min-w-0">
-              <dt className="text-ink-soft">{t.seatLabel ? 'Guest' : 'Holder'}</dt>
+            {admits > 1 ? (
+              <div className="min-w-0"><dt className="text-ink-soft">Admits</dt><dd className="font-semibold num">{admits} people{t.seatLabel ? ` · ${t.seatLabel}` : ''}</dd></div>
+            ) : (
+              <div className="min-w-0"><dt className="text-ink-soft">{t.seatLabel ? 'Seat' : 'Price'}</dt><dd className="font-semibold num">{t.seatLabel || rands(t.price)}</dd></div>
+            )}
+            <div className={ROW}>
+              <dt className="text-ink-soft">{t.seatLabel && admits === 1 ? 'Guest' : 'Holder'}</dt>
               {editing ? (
-                <dd>
+                <dd className="col-span-2">
                   <form
                     className="mt-1 space-y-3"
                     onSubmit={async (e) => {
@@ -231,15 +317,20 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
                   </form>
                 </dd>
               ) : (
-                <dd className="font-semibold flex items-center justify-between gap-2">
-                  <span className="min-w-0 break-any">{t.holderName}</span>
-                  {canRename && <button type="button" className="btn btn-outline shrink-0" onClick={() => setEditing(true)}>Change name</button>}
-                </dd>
+                <>
+                  <dd className="col-start-1 min-w-0 font-semibold break-any">{t.holderName}</dd>
+                  {canRename && (
+                    <dd className={ROW_BUTTON}>
+                      <button type="button" className="btn btn-outline" onClick={() => setEditing(true)}>Change name</button>
+                    </dd>
+                  )}
+                </>
               )}
             </div>
+            {admits > 1 && <Guests t={t} canEdit={canRename} />}
             <div className="col-span-2 min-w-0"><dt className="text-ink-soft">Code</dt><dd className="font-mono text-sm break-all">{t.id}</dd></div>
           </dl>
-          {canRename && <TransferBox t={t} open={sending} setOpen={setSending} />}
+          {canSend && <TransferBox t={t} open={sending} setOpen={setSending} />}
         </div>
       )}
     </Dialog>

@@ -3,6 +3,7 @@ import { qrDataUrl } from './qr';
 import { asset, posterSrc } from './data';
 import { ensureMedia } from './media';
 import { longDate, rands } from './format';
+import { admitLine, admitsOf, guestList, tableNote } from './ticket';
 import type { Ticket } from './types';
 
 type RGB = [number, number, number];
@@ -12,10 +13,13 @@ const LINE: RGB = [208, 208, 202];
 const LIME: RGB = [163, 230, 53];
 const LOGO_RATIO = 304 / 132;
 
-/** The ticket strip: 210 x 80 mm (A4 wide), poster on the left, details in the middle, a black tear-off stub with the QR. */
+/** The ticket strip: 210 x 80 mm (A4 wide), poster on the left, details in the middle, a black tear-off stub with the QR.
+ *  A VIP table with guest names gets a band under the strip listing them; the stub runs down beside it. */
 const W = 210;
 const H = 80;
 const STUB = 56;
+const GUEST_COLS = 4;
+const GUEST_ROW = 5.4;
 
 async function fetchBlob(url: string): Promise<Blob | null> {
   try {
@@ -121,7 +125,11 @@ function fitLine(doc: jsPDF, text: string, max: number): string {
 
 /** Ticket PDF: the landscape ticket strip (poster, details and holder, QR stub). */
 export async function ticketPdf(t: Ticket): Promise<Blob> {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [H, W], compress: true });
+  const admits = admitsOf(t);
+  const guests = admits > 1 ? guestList(t) : [];
+  const band = guests.length ? 10 + Math.ceil(guests.length / GUEST_COLS) * GUEST_ROW + 3 : 0;
+  const PH = H + band;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [PH, W], compress: true });
   doc.setProperties({ title: `${t.eventTitle} ticket`, author: 'MSB Events' });
   const [fonts, poster, black, white, qr] = await Promise.all([
     brandFonts(doc),
@@ -185,10 +193,10 @@ export async function ticketPdf(t: Ticket): Promise<Blob> {
   };
   const gy = 47.5;
   const priceW = 20;
-  // A seat (VIP tables) goes on its own line under the ticket type.
-  field('Ticket', t.typeName, x, gy, mw - priceW - 4, t.seatLabel);
+  // A VIP table's "Admits 8" (and "Table 1 of 2", or an older ticket's seat) goes on its own line under the type.
+  field('Ticket', t.typeName, x, gy, mw - priceW - 4, tableNote(t));
   field('Price', rands(t.price), x + mw - priceW, gy, priceW);
-  field(t.seatLabel ? 'Guest' : 'Holder', t.holderName, x, gy + 14, mw);
+  field(t.seatLabel && admits === 1 ? 'Guest' : 'Holder', t.holderName, x, gy + 14, mw);
 
   // Ticket code, for the door staff if the QR cannot be read.
   doc.setDrawColor(...LINE);
@@ -202,30 +210,49 @@ export async function ticketPdf(t: Ticket): Promise<Blob> {
   doc.setTextColor(...INK);
   doc.text(t.id, codeX, H - 5.6);
 
+  // ---- Guest names (a VIP table): a band under the strip, in columns ----
+  if (guests.length) {
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.25);
+    doc.line(0, H, sx, H);
+    const gx = 8;
+    const colW = (sx - 7 - gx) / GUEST_COLS;
+    font(fonts.strong, 6.5, SOFT);
+    doc.text(`GUESTS (${guests.length} OF ${admits})`, gx, H + 6.5, { charSpace: 0.35 });
+    font(fonts.text, 9.5, INK);
+    guests.forEach((g, i) => {
+      const col = i % GUEST_COLS;
+      const row = Math.floor(i / GUEST_COLS);
+      doc.text(fitLine(doc, g, colW - 3), gx + col * colW, H + 12.5 + row * GUEST_ROW);
+    });
+  }
+
   // ---- Stub (right): black, with tear-off notches and a dashed tear line ----
   doc.setFillColor(...INK);
-  doc.rect(sx, 0, STUB, H, 'F');
+  doc.rect(sx, 0, STUB, PH, 'F');
   doc.setDrawColor(...LINE);
   doc.setLineWidth(0.35);
   doc.setLineDashPattern([1.2, 1.4], 0);
-  doc.line(sx - 0.2, 6, sx - 0.2, H - 6);
+  doc.line(sx - 0.2, 6, sx - 0.2, PH - 6);
   doc.setLineDashPattern([], 0);
   doc.setFillColor(255, 255, 255);
   doc.circle(sx, 0, 3.6, 'F');
-  doc.circle(sx, H, 3.6, 'F');
+  doc.circle(sx, PH, 3.6, 'F');
 
+  // The QR block sits in the middle of the stub, however tall the ticket is.
+  const dy = (PH - H) / 2;
   const cx = sx + STUB / 2;
   font(fonts.title, 13, LIME);
-  doc.text('ADMIT ONE', cx, 13, { align: 'center', charSpace: 0.5 });
+  doc.text(admitLine(t), cx, 13 + dy, { align: 'center', charSpace: 0.5 });
   const QR = 38;
-  const qy = 18.5;
+  const qy = 18.5 + dy;
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(cx - QR / 2 - 2.5, qy - 2.5, QR + 5, QR + 5, 2.5, 2.5, 'F');
   doc.addImage(qr, 'PNG', cx - QR / 2, qy, QR, QR);
   font(fonts.strong, 7.5, [255, 255, 255]);
   doc.text('SCAN AT THE GATE', cx, qy + QR + 9, { align: 'center', charSpace: 0.45 });
   font(fonts.text, 6.8, [190, 190, 186]);
-  doc.text('One entry per QR code. Keep it private.', cx, qy + QR + 13.5, { align: 'center' });
+  doc.text(admits > 1 ? `Lets in ${admits} people. Keep it private.` : 'One entry per QR code. Keep it private.', cx, qy + QR + 13.5, { align: 'center' });
 
   return doc.output('blob');
 }

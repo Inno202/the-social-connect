@@ -18,8 +18,17 @@ export interface Transfer {
   venue: string;
   poster: string;
   price: number;
+  /** A VIP table's ticket: how many it lets in, and its guest names (only set on table tickets). */
+  admits?: number;
+  guests?: string;
   expiresAt: Timestamp;
 }
+
+/** The table fields, only when the ticket has them (normal tickets keep exactly the fields they always had). */
+const tableFields = (t: { admits?: number; guests?: string }) => ({
+  ...((t.admits ?? 1) > 1 ? { admits: t.admits } : {}),
+  ...((t.admits ?? 1) > 1 && t.guests ? { guests: t.guests } : {}),
+});
 
 export class TransferError extends Error {}
 
@@ -49,6 +58,7 @@ export async function createTransfer(db: Firestore, t: Ticket, fromName: string)
     venue: t.venue,
     poster: t.poster,
     price: t.price,
+    ...tableFields(t),
     createdAt: serverTimestamp(),
     expiresAt: Timestamp.fromMillis(Date.now() + LIFETIME_MS),
   });
@@ -85,6 +95,7 @@ export async function claimTransfer(db: Firestore, code: string, uid: string, ho
       venue: t.venue,
       poster: t.poster,
       price: t.price,
+      ...tableFields(t),
       status: 'valid',
       createdAt: serverTimestamp(),
       transferredFrom: t.ticketId,

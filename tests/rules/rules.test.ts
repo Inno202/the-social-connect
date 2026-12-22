@@ -71,20 +71,21 @@ beforeEach(async () => {
 });
 
 /** A hand-built order batch, so single fields can be forged. */
-function forgedOrder(db: Firestore, uid: string, over: { order?: Record<string, unknown>; sold?: number; tickets?: number; typeName?: string; held?: number; typeId?: string; eventId?: string } = {}) {
+function forgedOrder(db: Firestore, uid: string, over: { order?: Record<string, unknown>; sold?: number; tickets?: number; typeName?: string; held?: number; typeId?: string; eventId?: string; ticket?: Record<string, unknown> } = {}) {
   const b = writeBatch(db);
   const orderId = 'order' + Math.random().toString(36).slice(2, 12);
   const eventId = over.eventId ?? 'ev';
   const typeId = over.typeId ?? 'r2';
   const qty = (over.order?.qty as number) ?? 1;
+  const ticketCount = (over.order?.ticketCount as number) ?? qty;
   b.set(doc(db, 'orders', orderId), { uid, eventId, typeId, qty, price: 200, total: 200 * qty, ticketCount: qty, payment: 'none', createdAt: serverTimestamp(), ...over.order });
   b.update(doc(db, 'events', eventId, 'ticketTypes', typeId), { sold: over.sold ?? qty, lastOrderId: orderId });
-  b.set(doc(db, 'holdings', `${uid}_${eventId}`), { uid, eventId, count: over.held ?? qty, lastOrderId: orderId });
+  b.set(doc(db, 'holdings', `${uid}_${eventId}`), { uid, eventId, count: over.held ?? ticketCount, lastOrderId: orderId });
   for (let n = 0; n < (over.tickets ?? qty); n++) {
     b.set(doc(db, 'tickets', `${orderId}_${n}`), {
       uid, orderId, eventId, typeId, typeName: over.typeName ?? '2nd release', seatLabel: '', holderName: 'Alice', eventTitle: 'Test Blow',
       eventStartsAt: eventDoc().startsAt, venue: 'Robs Cricket Club, Welkom', poster: '/posters/spring-blow-2026', price: (over.order?.price as number) ?? 200,
-      status: 'valid', createdAt: serverTimestamp(),
+      status: 'valid', createdAt: serverTimestamp(), ...over.ticket,
     });
   }
   return { batch: b, orderId };
@@ -137,9 +138,47 @@ describe('buying tickets', () => {
     const t = await getDoc(doc(db, 'events', 'ev', 'ticketTypes', 'r2'));
     expect(t.data()?.sold).toBe(2);
   });
-  it('the largest order (an 8-seat table) fits in one write', async () => {
+  it('a VIP table is ONE ticket that admits all its seats', async () => {
     const res = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'vip8', qty: 1 });
-    expect(res.tickets).toBe(8);
+    expect(res.tickets).toBe(1);
+    const t = await getDoc(doc(as('alice'), 'tickets', `${res.orderId}_0`));
+    expect(t.data()?.admits).toBe(8);
+    expect(t.data()?.seatLabel).toBe('');
+    // The order and the holding still count the 8 people, for the per-account limit.
+    const o = await getDoc(doc(as('alice'), 'orders', res.orderId));
+    expect(o.data()?.ticketCount).toBe(8);
+  });
+  it('two tables in one order are two tickets, "Table 1 of 2" and "Table 2 of 2"', async () => {
+    const res = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'vip8', qty: 2 });
+    expect(res.tickets).toBe(2);
+    const [a, b] = await Promise.all([0, 1].map((n) => getDoc(doc(as('alice'), 'tickets', `${res.orderId}_${n}`))));
+    expect([a.data()?.seatLabel, b.data()?.seatLabel]).toEqual(['Table 1 of 2', 'Table 2 of 2']);
+    expect([a.data()?.admits, b.data()?.admits]).toEqual([8, 8]);
+  });
+  it('a table cannot be issued one ticket per seat, as more tickets than tables, or admitting the wrong number', async () => {
+    // Each case starts from a fresh database, so a refusal can only come from the one thing that case changes.
+    const table = async (over: Parameters<typeof forgedOrder>[2] = {}) => {
+      await env.clearFirestore();
+      await seed();
+      return forgedOrder(as('alice'), 'alice', { typeId: 'vip8', typeName: 'VIP table for 8', order: { price: 6000, total: 6000, ticketCount: 8, ...over.order }, ...over }).batch.commit();
+    };
+    await assertSucceeds(table({ ticket: { admits: 8, guests: 'Alice\nThabo' } })); // control: the right way passes
+    await assertSucceeds(table({ ticket: { admits: 8 } })); // names are optional
+    await assertFails(table({ tickets: 8 })); // the old way: 8 tickets that admit one each
+    await assertFails(table({ tickets: 1 })); // one ticket that admits only one
+    await assertFails(table({ tickets: 2, ticket: { admits: 8 } }));
+    await assertFails(table({ ticket: { admits: 20 } }));
+    await assertFails(table({ ticket: { admits: 8, guests: Array.from({ length: 9 }, (_, i) => `Guest ${i}`).join('\n') } }));
+    await assertSucceeds(table({ ticket: { admits: 8, guests: Array.from({ length: 8 }, (_, i) => `Guest ${i}`).join('\n') } }));
+    await assertFails(table({ ticket: { admits: 8, guests: 'x'.repeat(81) } }));
+    await assertSucceeds(table({ ticket: { admits: 8, guests: 'x'.repeat(80) } }));
+    await assertFails(table({ ticket: { admits: 8, guests: ['Alice'] } }));
+    await assertFails(table({ ticket: { admits: 8, guests: 'Alice\n\nThabo' } }));
+    // and a normal ticket cannot claim to admit more than one
+    await env.clearFirestore();
+    await seed();
+    await assertFails(forgedOrder(as('alice'), 'alice', { ticket: { admits: 2 } }).batch.commit());
+    await assertSucceeds(forgedOrder(as('alice'), 'alice', { ticket: { admits: 1 } }).batch.commit());
   });
   it('free tickets use the same flow', async () => {
     const res = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'free', qty: 1 });
@@ -226,12 +265,45 @@ describe('tickets and the door', () => {
     await assertSucceeds(updateDoc(doc(as('scanner'), 'tickets', id), { status: 'used', usedAt: serverTimestamp(), usedBy: 'scanner' }));
     await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { holderName: 'Someone else' }));
   });
-  it('guest names chosen at checkout go on each seat of a table', async () => {
-    const { orderId } = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'vip8', qty: 1 }, ['Alice', 'Thabo', '', 'Lerato']);
-    const seat2 = await getDoc(doc(as('alice'), 'tickets', `${orderId}_1`));
-    const seat3 = await getDoc(doc(as('alice'), 'tickets', `${orderId}_2`));
-    expect(seat2.data()?.holderName).toBe('Thabo');
-    expect(seat3.data()?.holderName).toBe('Alice');
+  it('guest names chosen at checkout go on the table’s one ticket; the owner can change them', async () => {
+    const { orderId } = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'vip8', qty: 1 }, ['Alice', ' Thabo ', '', 'Lerato']);
+    const id = `${orderId}_0`;
+    const t = await getDoc(doc(as('alice'), 'tickets', id));
+    expect(t.data()?.guests).toBe('Alice\nThabo\nLerato');
+    expect(t.data()?.holderName).toBe('Alice');
+    await assertFails(getDoc(doc(as('alice'), 'tickets', `${orderId}_1`)));
+    await assertSucceeds(updateDoc(doc(as('alice'), 'tickets', id), { guests: 'Alice\nThabo Mokoena\nLerato\nSipho' }));
+    await assertSucceeds(updateDoc(doc(as('alice'), 'tickets', id), { guests: '' }));
+    await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { guests: Array.from({ length: 9 }, (_, i) => `G${i}`).join('\n') }));
+    await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { guests: 'y'.repeat(81) }));
+    await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { guests: 'A', admits: 20 }));
+    await assertFails(updateDoc(doc(as('bob'), 'tickets', id), { guests: 'Bob' }));
+  });
+  it('a table comes in all at once or a few at a time, never more than its seats, then it is used', async () => {
+    const { orderId } = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'vip8', qty: 2 });
+    const [one, two] = [`${orderId}_0`, `${orderId}_1`];
+    const s = as('scanner');
+    const scan = (id: string, data: Record<string, unknown>) => updateDoc(doc(s, 'tickets', id), { usedAt: serverTimestamp(), usedBy: 'scanner', ...data });
+    // a few at a time
+    await assertFails(scan(one, { admitted: 3, status: 'used' }));
+    await assertFails(scan(one, { admitted: 0, status: 'valid' }));
+    await assertSucceeds(scan(one, { admitted: 3, status: 'valid' }));
+    await assertFails(scan(one, { admitted: 3, status: 'valid' }));
+    await assertFails(scan(one, { admitted: 2, status: 'valid' }));
+    await assertFails(scan(one, { admitted: 9, status: 'used' }));
+    await assertFails(scan(one, { admitted: 8, status: 'valid' }));
+    await assertSucceeds(scan(one, { admitted: 8, status: 'used' }));
+    await assertFails(scan(one, { admitted: 8, status: 'used' }));
+    // all at once (also how a scanner from before this change marks it)
+    await assertSucceeds(scan(two, { status: 'used' }));
+    await assertFails(scan(two, { status: 'used' }));
+    // customers cannot count themselves in
+    const { orderId: o2 } = await issueLine(as('bob'), 'bob', 'Bob', { eventId: 'ev', typeId: 'vip8', qty: 1 });
+    await assertFails(updateDoc(doc(as('bob'), 'tickets', `${o2}_0`), { admitted: 8, status: 'used', usedAt: serverTimestamp(), usedBy: 'bob' }));
+    // a normal ticket cannot be let in "in parts"
+    const { orderId: o3 } = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 1 });
+    await assertFails(scan(`${o3}_0`, { admitted: 2, status: 'used' }));
+    await assertSucceeds(scan(`${o3}_0`, { admitted: 1, status: 'used' }));
   });
   it('only admins cancel tickets', async () => {
     const id = await buy();
@@ -405,6 +477,31 @@ describe('ticket transfers', () => {
     await assertFails(rawClaim(as('bob'), code, t, 'bob'));
     const fresh = await createTransfer(as('alice'), t, 'Alice');
     await assertSucceeds(rawClaim(as('bob'), fresh, t, 'bob'));
+  });
+
+  it('a table passes on whole, with its size and guest names, but not once its guests have started coming in', async () => {
+    const { orderId } = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'vip8', qty: 2 }, ['Thabo', 'Lerato']);
+    let t1: Ticket | null = null;
+    let t2: Ticket | null = null;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore() as unknown as Firestore;
+      const [a, b] = await Promise.all([getDoc(doc(db, 'tickets', `${orderId}_0`)), getDoc(doc(db, 'tickets', `${orderId}_1`))]);
+      t1 = { id: a.id, ...a.data() } as unknown as Ticket;
+      t2 = { id: b.id, ...b.data() } as unknown as Ticket;
+    });
+    const code = await createTransfer(as('alice'), t1!, 'Alice');
+    const newId = await assertSucceeds(claimTransfer(as('bob'), code, 'bob', 'Bob'));
+    const mine = await getDoc(doc(as('bob'), 'tickets', newId));
+    expect(mine.data()?.admits).toBe(8);
+    expect(mine.data()?.guests).toBe('Thabo\nLerato');
+    expect(mine.data()?.seatLabel).toBe('Table 1 of 2');
+    // The copy cannot be made to admit more people.
+    const c2 = await createTransfer(as('alice'), t2!, 'Alice');
+    await assertFails(rawClaim(as('bob'), c2, { ...t2!, admits: 20 }, 'bob'));
+    // Part of the table is in: it stays with its owner.
+    await assertSucceeds(updateDoc(doc(as('scanner'), 'tickets', t2!.id), { admitted: 2, status: 'valid', usedAt: serverTimestamp(), usedBy: 'scanner' }));
+    await assertFails(rawClaim(as('bob'), c2, t2!, 'bob'));
+    await assertFails(createTransfer(as('alice'), t2!, 'Alice'));
   });
 
   it('a used ticket cannot be passed on', async () => {

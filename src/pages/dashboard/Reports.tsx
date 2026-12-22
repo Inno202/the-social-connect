@@ -5,6 +5,7 @@ import { useEvents } from '../../lib/data';
 import { rands, randsPlain, shortDate } from '../../lib/format';
 import { Skeleton } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
+import { admitsOf, admittedOf, guestList, leftOf } from '../../lib/ticket';
 import type { Ticket } from '../../lib/types';
 
 /** Stops spreadsheet formulas being smuggled in through names. */
@@ -28,15 +29,20 @@ export default function Reports() {
 
   const ev = sold.find((e) => e.id === eventId);
   const types = ev?.ticketTypes ?? [];
-  const scanned = tickets?.filter((t) => t.status === 'used').length ?? 0;
+  // People, not tickets, for the door: a VIP table's one ticket lets the whole table in, a few at a time if need be.
+  const peopleIn = tickets?.reduce((n, t) => n + (t.status === 'cancelled' ? 0 : admittedOf(t)), 0) ?? 0;
+  const toCome = tickets?.reduce((n, t) => n + leftOf(t), 0) ?? 0;
   // A ticket passed to a friend shows as two records (the cancelled original and the friend's copy): count it once.
   const issued = tickets?.filter((t) => !(t.status === 'cancelled' && t.transferredTo)).length ?? 0;
   const value = types.reduce((n, t) => n + t.price * t.sold, 0);
 
   function exportCsv() {
     if (!tickets || !ev) return;
-    const head = ['Holder', 'Ticket type', 'Seat', 'Status', 'Scanned at', 'Ticket code', 'Order'];
-    const rows = tickets.map((t) => [t.holderName, t.typeName, t.seatLabel, t.status === 'cancelled' && t.transferredTo ? 'transferred' : t.status, t.usedAt ? new Date((t.usedAt as Timestamp).toMillis()).toISOString() : '', t.id, t.orderId]);
+    const head = ['Holder', 'Ticket type', 'Seat or table', 'Admits', 'People in', 'Guests', 'Status', 'Scanned at', 'Ticket code', 'Order'];
+    const rows = tickets.map((t) => [
+      t.holderName, t.typeName, t.seatLabel, admitsOf(t), t.status === 'cancelled' ? 0 : admittedOf(t), guestList(t).join('; '),
+      t.status === 'cancelled' && t.transferredTo ? 'transferred' : t.status, t.usedAt ? new Date((t.usedAt as Timestamp).toMillis()).toISOString() : '', t.id, t.orderId,
+    ]);
     const csv = [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
@@ -64,8 +70,8 @@ export default function Reports() {
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 items-stretch">
             {[
               ['Tickets issued', tickets ? String(issued) : '…'],
-              ['Scanned in', tickets ? String(scanned) : '…'],
-              ['Still to arrive', tickets ? String(tickets.filter((t) => t.status === 'valid').length) : '…'],
+              ['People scanned in', tickets ? String(peopleIn) : '…'],
+              ['People still to arrive', tickets ? String(toCome) : '…'],
               ['Ticket value (not charged)', randsPlain(value)],
             ].map(([k, v]) => (
               <div key={k} className="panel p-5 flex flex-col min-w-0"><p className="text-sm text-ink-soft">{k}</p><p className="t-section mt-auto pt-1 num break-any">{v}</p></div>
@@ -73,7 +79,7 @@ export default function Reports() {
           </div>
           <div className="panel p-5 overflow-x-auto">
             <table className="w-full text-sm num min-w-[520px]">
-              <thead><tr className="text-left text-ink-soft"><th className="py-2 pr-3 font-semibold">Ticket type</th><th className="py-2 pr-3 font-semibold">Price</th><th className="py-2 pr-3 font-semibold">Sold</th><th className="py-2 pr-3 font-semibold">Allocation</th><th className="py-2 font-semibold">Tickets</th></tr></thead>
+              <thead><tr className="text-left text-ink-soft"><th className="py-2 pr-3 font-semibold">Ticket type</th><th className="py-2 pr-3 font-semibold">Price</th><th className="py-2 pr-3 font-semibold">Sold</th><th className="py-2 pr-3 font-semibold">Allocation</th><th className="py-2 font-semibold">People</th></tr></thead>
               <tbody>
                 {types.map((t) => (
                   <tr key={t.id} className="border-t border-line">

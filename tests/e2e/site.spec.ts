@@ -7,6 +7,7 @@ import { SHOTS, checkA11y, checkLayout, settle, shot, signIn, watchErrors } from
 const fan = { name: 'Lerato Test', email: `fan${Date.now()}@msb.test`, password: 'blow-2026-test' };
 let ticketCode = '';
 let ticketCode2 = '';
+let tableCode = '';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -80,7 +81,9 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
 
   await page.getByRole('link', { name: 'View cart' }).click();
   await settle(page);
-  await expect(page.getByText('6 tickets')).toBeVisible();
+  // One ticket per table: 2 general tickets + 1 VIP table = 3 tickets (the table lets 4 people in).
+  await expect(page.getByText('3 tickets')).toBeVisible();
+  await expect(page.getByText(/one ticket, admits 4/)).toBeVisible();
   await checkA11y(page, 'cart');
   await shot(page, 'cart-desktop');
   await phoneShot(page, 'cart');
@@ -89,9 +92,10 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   await expect(page.getByText('Details', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText(/Confirm that everyone on these tickets is 18/)).toBeVisible();
-  // Each seat of the VIP table gets a guest name (empty seats use the buyer's name).
+  // The VIP table is one ticket; guest names are optional and go on that ticket.
   await expect(page.getByRole('heading', { name: /VIP table for 4: guests/i })).toBeVisible();
-  await page.getByLabel('Seat 2', { exact: true }).fill('Thabo Guest');
+  await expect(page.getByText(/one QR code that lets all 4 guests in/)).toBeVisible();
+  await page.getByLabel('Guest 2', { exact: true }).fill('Thabo Guest');
   await page.getByLabel('Everyone on these tickets is 18 or older.').check();
   await page.getByLabel(/I accept the/).check();
   await checkLayout(page, 'checkout details @1280');
@@ -110,7 +114,7 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   await shot(page, 'checkout-pay-desktop', false);
   await page.getByRole('button', { name: 'Confirm and get tickets' }).click();
   await expect(page.getByRole('heading', { name: /Your tickets are ready/ })).toBeVisible();
-  await expect(page.getByText('6 tickets were added')).toBeVisible();
+  await expect(page.getByText('3 tickets were added')).toBeVisible();
 
   // Free activation ticket: same flow, R0, still a QR code.
   await page.goto('/events/demo-test-activation-2026');
@@ -127,16 +131,19 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   await page.getByRole('link', { name: 'View my tickets' }).click();
   await settle(page, 1500);
   const cards = page.locator('main ul li button[aria-label^="Open ticket"]');
-  await expect(cards).toHaveCount(7);
+  await expect(cards).toHaveCount(4);
   await expect(cards.first()).toContainText('Test Activation'); // newest first
   await checkA11y(page, 'my tickets');
   await shot(page, 'my-tickets-desktop');
   await phoneShot(page, 'my-tickets');
 
-  // The guest name is on seat 2, and the owner can change it.
-  await page.locator('main ul li button', { hasText: 'Seat 2 of 4' }).click();
+  // The table is ONE ticket that admits 4, with the guest name on it; the owner can add and change names.
+  await expect(page.locator('main ul li button', { hasText: 'Admits 4' })).toHaveCount(1);
+  await page.locator('main ul li button', { hasText: 'Admits 4' }).click();
   const seat = page.locator('dialog[open]');
   await expect(seat.getByText('Thabo Guest')).toBeVisible();
+  await expect(seat.getByText('4 people', { exact: true })).toBeVisible();
+  tableCode = (await seat.locator('dd.font-mono').textContent())!.trim();
   // The ticket opens as a compact card, not a full-screen sheet.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);
@@ -146,10 +153,16 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   await shot(page, 'ticket-open-phone', false);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.waitForTimeout(300);
-  await seat.getByRole('button', { name: 'Change name' }).click();
-  await seat.getByLabel('Name on this ticket').fill('Thabo Mokoena');
-  await seat.getByRole('button', { name: 'Save' }).click();
-  await expect(seat.getByText('Thabo Mokoena')).toBeVisible();
+  await seat.getByRole('button', { name: 'Change names' }).click();
+  await expect(seat.getByLabel('Guest 1', { exact: true })).toHaveValue('Thabo Guest');
+  await seat.getByLabel('Guest 1', { exact: true }).fill('Thabo Mokoena');
+  await seat.getByLabel('Guest 2', { exact: true }).fill('Lerato Dlamini');
+  await seat.getByRole('button', { name: 'Save names' }).click();
+  await expect(seat.getByText('Thabo Mokoena, Lerato Dlamini')).toBeVisible();
+  // The table's PDF: one ticket, ADMIT FOUR, with the guest names under the strip.
+  const [tablePdf] = await Promise.all([page.waitForEvent('download'), seat.getByRole('button', { name: /Download PDF/ }).click()]);
+  mkdirSync('test-results', { recursive: true });
+  await tablePdf.saveAs('test-results/ticket-table.pdf');
   await seat.getByRole('button', { name: 'Close' }).click();
 
   // Open a general ticket, read its code, download the PDF.
@@ -169,6 +182,9 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   expect(ticketCode2).not.toBe(ticketCode);
   await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
   execFileSync('pdftoppm', ['-png', '-r', '150', '-singlefile', 'test-results/ticket.pdf', `${SHOTS}/pdf-ticket`]);
+  execFileSync('pdftoppm', ['-png', '-r', '150', '-singlefile', 'test-results/ticket-table.pdf', `${SHOTS}/pdf-ticket-table`]);
+  // A table's ticket names how many it admits.
+  expect(execFileSync('pdftotext', ['test-results/ticket-table.pdf', '-']).toString()).toMatch(/ADMIT FOUR[\s\S]*Thabo Mokoena/);
   expect(errors).toEqual([]);
   await ctx.close();
 });
@@ -240,6 +256,34 @@ test('door scanner: admit with the camera, refuse the second scan, one camera on
       await expect(result).toContainText('Already scanned');
       await page.waitForTimeout(350);
       await shot(page, `scanner-refuse-${tag}`, false);
+      // A VIP table: one code, the door says how many are coming in now; the rest can follow on the same code.
+      const ask = page.getByTestId('scan-table');
+      await page.getByLabel('Ticket code').fill(tableCode);
+      await page.getByRole('button', { name: 'Check ticket' }).click();
+      await expect(ask).toContainText('Table for 4');
+      await expect(ask).toContainText('Thabo Mokoena, Lerato Dlamini');
+      await expect(page.getByTestId('table-count')).toHaveText('4');
+      await expect(ask.getByRole('button', { name: 'One person more' })).toBeDisabled();
+      await ask.getByRole('button', { name: 'One person fewer' }).click();
+      await ask.getByRole('button', { name: 'One person fewer' }).click();
+      await expect(ask).toContainText('The other 2 can come in later');
+      await page.waitForTimeout(350);
+      await shot(page, `scanner-table-${tag}`, false);
+      await checkLayout(page, `scanner table @${w}`);
+      await ask.getByRole('button', { name: 'Admit 2' }).click();
+      await expect(result).toHaveAttribute('data-ok', 'true');
+      await expect(result).toContainText('2 of 4 now in');
+      await expect(page.getByText(/^\d+ of \d+ people in$/)).toBeVisible();
+      await page.getByLabel('Ticket code').fill(tableCode);
+      await page.getByRole('button', { name: 'Check ticket' }).click();
+      await expect(ask).toContainText('2 of 4 already in');
+      await expect(page.getByTestId('table-count')).toHaveText('2');
+      await ask.getByRole('button', { name: 'Admit 2' }).click();
+      await expect(result).toContainText('4 of 4 now in');
+      await page.getByLabel('Ticket code').fill(tableCode);
+      await page.getByRole('button', { name: 'Check ticket' }).click();
+      await expect(result).toHaveAttribute('data-ok', 'false');
+      await expect(result).toContainText('All 4 people on this table ticket are already in.');
     }
     await checkLayout(page, `scanner @${w}`);
     expect(errors).toEqual([]);
@@ -318,11 +362,35 @@ test('event staff can duplicate an event and add a ticket type in the staff dial
   await expect(dlg.getByLabel('Name')).toBeFocused();
   await dlg.getByLabel('Group').fill('VIP tables');
   await dlg.getByLabel('Name').fill('VIP table for 8');
-  await dlg.getByLabel('Price (R)').fill('6000');
-  await dlg.getByLabel('Admits').fill('8');
+  // Number fields: typed like a person does. Deleting the digits leaves the field empty (it used to snap back to 1,
+  // so "8" became "18"), and leaving it empty puts the last number back.
+  const admits = dlg.getByLabel('Admits');
+  await admits.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await expect(admits).toHaveValue('');
+  await page.keyboard.type('8');
+  await expect(admits).toHaveValue('8');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Tab');
+  await expect(admits).toHaveValue('8');
+  const price = dlg.getByLabel('Price (R)');
+  await price.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await expect(price).toHaveValue('');
+  await page.keyboard.type('6500');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('000');
+  await expect(price).toHaveValue('6000');
+  await page.keyboard.type('x');
+  await expect(price, 'letters are ignored').toHaveValue('6000');
   await dlg.getByRole('button', { name: 'Save ticket type' }).click();
   await expect(dlg).toBeHidden();
   await expect(page.getByText('VIP tables: VIP table for 8')).toBeVisible();
+  await expect(page.getByText(/R6,000 · admits 8/)).toBeVisible();
   await page.getByRole('button', { name: 'Save event' }).click();
   await expect(page.getByText('Event saved.')).toBeVisible();
   await expect(page.getByText('Test Activation (demo event) (copy)')).toBeVisible();
