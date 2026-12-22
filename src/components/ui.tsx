@@ -128,7 +128,8 @@ export function Dialog({
 }
 
 /* ---------------- Confirmation dialog (replaces window.confirm) ---------------- */
-interface ConfirmOpts { title: string; message: string; confirmLabel: string; tone?: 'danger' | 'normal' }
+/** `cancelLabel`: the way out, when plain "Cancel" would read like the action itself (e.g. next to "Cancel event"). */
+interface ConfirmOpts { title: string; message: string; confirmLabel: string; cancelLabel?: string; tone?: 'danger' | 'normal' }
 let pending: (ConfirmOpts & { resolve: (v: boolean) => void }) | null = null;
 const csubs = new Set<() => void>();
 
@@ -162,7 +163,7 @@ export function ConfirmHost() {
       initialFocus={cancelRef}
       footer={
         <div className="alert-actions">
-          <button ref={cancelRef} type="button" className="alert-btn" onClick={() => close(false)}>Cancel</button>
+          <button ref={cancelRef} type="button" className="alert-btn" onClick={() => close(false)}>{current?.cancelLabel ?? 'Cancel'}</button>
           <button type="button" className={`alert-btn ${danger ? 'alert-btn-danger' : ''}`} onClick={() => close(true)}>{current?.confirmLabel}</button>
         </div>
       }

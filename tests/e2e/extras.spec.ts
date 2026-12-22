@@ -174,6 +174,10 @@ test('a signed-in vendor follows their application on the vendor page: reply, st
   await card.getByLabel('Message (optional)').fill('Stall 12, set-up from 10:00. Pay by EFT using your reference.');
   await card.getByLabel('Stall fee in rand (optional)').fill('1500');
   await card.getByRole('button', { name: 'Approve' }).click();
+  // Approving with a stall fee asks first, naming the fee.
+  const ask = sp.locator('dialog[open]');
+  await expect(ask).toContainText('stall fee of R1,500');
+  await ask.getByRole('button', { name: 'Approve' }).click();
   await sp.getByRole('button', { name: 'Approved' }).click();
   const done = sp.locator('li', { hasText: `Lindi's Kota ${stamp}` });
   await expect(done.getByText('R1,500 · Not paid')).toBeVisible();
@@ -309,4 +313,56 @@ test('promo codes: staff add one to an event, a buyer redeems it and checks out 
   expect(staffErrors).toEqual([]);
   await ctx.close();
   await sctx.close();
+});
+
+test('confirmation questions: removing a ticket from the cart, and leaving Site content with unsaved changes', async ({ browser }) => {
+  // Cart: the bin asks first; Cancel keeps the ticket, Remove takes it out.
+  const buyer = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const b = await buyer.newPage();
+  await b.addInitScript(() => localStorage.setItem('msb-cart-v1', JSON.stringify([{ eventId: 'demo-test-night-2026', typeId: 'r2', qty: 2 }])));
+  await b.goto('/cart');
+  const bin = b.getByRole('button', { name: /^Remove 2nd release from cart/ });
+  await bin.click();
+  const ask = b.locator('dialog[open]');
+  await expect(ask.getByRole('heading', { name: 'Remove 2 × 2nd release?' })).toBeVisible();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(bin).toBeVisible();
+  await bin.click();
+  await ask.getByRole('button', { name: 'Remove' }).click();
+  await expect(bin).toHaveCount(0);
+  await buyer.close();
+
+  // Site content: following a link with unsaved changes asks; Stay keeps the page and the change, Leave goes.
+  const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const s = await staff.newPage();
+  await signIn(s, 'admin@msb.test', undefined, '/dashboard/content');
+  await s.goto('/dashboard/content');
+  await s.getByLabel('Notice', { exact: true }).fill('Gates open at 12:00');
+  await s.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'News', exact: true }).click();
+  const leave = s.locator('dialog[open]');
+  await expect(leave.getByRole('heading', { name: 'Leave without saving?' })).toBeVisible();
+  await leave.getByRole('button', { name: 'Stay' }).click();
+  await expect(s).toHaveURL(/\/dashboard\/content/);
+  await expect(s.getByLabel('Notice', { exact: true })).toHaveValue('Gates open at 12:00');
+  await s.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'News', exact: true }).click();
+  await leave.getByRole('button', { name: 'Leave' }).click();
+  await expect(s).toHaveURL(/\/news$/);
+
+  // Event editor: with nothing changed a link just goes; after a change it asks.
+  await s.goto('/dashboard/events/demo-test-night-2026');
+  await expect(s.locator('#title')).toHaveValue(/MSB Test Night/);
+  await expect(s.getByText('3rd release').first()).toBeVisible(); // ticket types are in: the editor has finished loading
+  await s.waitForTimeout(300); // promo codes load right after the ticket types
+  await s.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Events', exact: true }).click();
+  await expect(s).toHaveURL(/\/events$/);
+  await expect(leave).toHaveCount(0);
+  await s.goto('/dashboard/events/demo-test-night-2026');
+  await expect(s.getByText('3rd release').first()).toBeVisible();
+  await s.waitForTimeout(300);
+  await s.locator('#title').fill('MSB Test Night (edited)');
+  await s.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Events', exact: true }).click();
+  await expect(leave.getByRole('heading', { name: 'Leave without saving?' })).toBeVisible();
+  await leave.getByRole('button', { name: 'Stay' }).click();
+  await expect(s).toHaveURL(/\/dashboard\/events\/demo-test-night-2026/);
+  await staff.close();
 });

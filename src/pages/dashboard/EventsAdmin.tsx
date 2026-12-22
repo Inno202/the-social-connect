@@ -78,7 +78,7 @@ export default function EventsAdmin() {
                     className="icon-btn icon-btn-danger"
                     aria-label={`Cancel ${e.title}`}
                     onClick={async () => {
-                      const ok = await confirmAction({ title: `Cancel ${e.shortTitle}?`, message: 'The event page will show it as cancelled and its tickets can no longer be scanned in.', confirmLabel: 'Cancel event', tone: 'danger' });
+                      const ok = await confirmAction({ title: `Cancel ${e.shortTitle}?`, message: 'The event page will show it as cancelled and its tickets can no longer be scanned in.', confirmLabel: 'Cancel event', cancelLabel: 'Keep event', tone: 'danger' });
                       if (!ok) return;
                       try { await setEventStatus(e, 'cancelled'); toast('Event cancelled.'); } catch { toast('The event could not be cancelled.', 'error'); }
                     }}

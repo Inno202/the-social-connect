@@ -4,7 +4,7 @@ import { collection, doc, onSnapshot, query, updateDoc, where, type Timestamp } 
 import { WifiOff } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Poster } from '../components/Poster';
-import { Dialog, Skeleton, Spinner, toast } from '../components/ui';
+import { Dialog, Skeleton, Spinner, confirmAction, toast } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
 import { qrDataUrl } from '../lib/qr';
@@ -122,6 +122,7 @@ function TransferBox({ t, open, setOpen }: { t: Ticket; open: boolean; setOpen: 
   }
   async function cancel() {
     if (!db || !link) return;
+    if (!(await confirmAction({ title: 'Cancel this link?', message: 'Your friend can no longer use it. The ticket stays yours, and you can make a new link later.', confirmLabel: 'Cancel link', cancelLabel: 'Keep link', tone: 'danger' }))) return;
     setBusy(true);
     try { await cancelTransfer(db, link.code); setLink(null); toast('Link cancelled. The ticket stays yours.'); } catch { toast('The link could not be cancelled.', 'error'); } finally { setBusy(false); }
   }

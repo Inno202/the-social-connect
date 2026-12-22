@@ -86,7 +86,12 @@ export default function Cart() {
                         type="button"
                         className="icon-btn icon-btn-danger"
                         aria-label={`Remove ${type.name} from cart`}
-                        onClick={() => { cart.set(event.id, type.id, 0); toast(`${type.name} removed from your cart`, 'info'); }}
+                        onClick={async () => {
+                          const what = qty === 1 ? type.name : `${qty} × ${type.name}`;
+                          if (!(await confirmAction({ title: `Remove ${what}?`, message: 'It is taken out of your cart. You can add it again from the event page.', confirmLabel: 'Remove', tone: 'danger' }))) return;
+                          cart.set(event.id, type.id, 0);
+                          toast(`${type.name} removed from your cart`, 'info');
+                        }}
                       >
                         <Trash2 aria-hidden />
                       </button>

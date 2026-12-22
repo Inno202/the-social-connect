@@ -236,7 +236,11 @@ test('nav bar: Home, Events, News, Gallery, About, Become a vendor, Contact; Sig
   const phone2 = await browser.newContext({ viewport: { width: 360, height: 740 } });
   const p2 = await phone2.newPage();
   await signInPage(p2, 'scanner@msb.test');
+  // Open the menu only once sign-in has landed on its page (a page change closes the menu).
+  await p2.waitForURL(/\/tickets$/);
+  await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toBeVisible();
   await p2.getByRole('button', { name: 'Open menu' }).click();
+  await expect(p2.locator('#mobile-nav')).toBeVisible();
   await expect(p2.locator('#mobile-nav').getByRole('link', { name: /Cart|Profile|Sign in/ })).toHaveCount(0);
   await expect(p2.locator('#mobile-nav').getByRole('link', { name: 'Ticket history' })).toBeVisible();
   await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toBeVisible();

@@ -410,3 +410,12 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   no icon, close button or divider, and plain text buttons on the right (the action in red when it deletes).
   Sizes are fixed in pixels so they match the phone's pop-ups instead of the site's smaller phone text scale.
   Tapping outside, the back button and Escape still cancel; Cancel has the focus when it opens.
+- Where a question is needed (22 December 2026): anything that takes effect at once and cannot simply be undone
+  asks first. Added: removing a ticket type from the cart, cancelling a transfer link ("Keep link"), declining a
+  vendor, approving a vendor with a stall fee (the fee is named), and "Use the original six photos". The way out
+  says what it keeps where plain "Cancel" would be confusing ("Keep event", "Keep link", "Keep editing", "Stay").
+- Unsaved changes: Site content and the event editor ask "Leave without saving?" before following a link inside the
+  site, and closing or reloading the tab gets the browser's own question (`src/lib/useUnsavedGuard.ts`). A news post
+  with unsaved writing asks "Discard your changes?" when it is closed. The phone's back button cannot be stopped by a
+  page, so it is not covered. Edits inside the event editor only count once the event, ticket types and promo codes
+  have loaded (well under a second).

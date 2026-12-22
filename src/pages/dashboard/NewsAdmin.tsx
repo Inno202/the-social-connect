@@ -21,6 +21,12 @@ function NewsDialog({ post, onClose }: { post: NewsPost | null; onClose: () => v
   const [errors, setErrors] = useState<Record<string, string>>({});
   useMediaVersion();
   useEffect(() => { setP(post ?? EMPTY); setErrors({}); }, [post]);
+  // Closing with unsaved writing asks first (the close button, a tap outside, Escape or the back button).
+  const changed = !!post && JSON.stringify(p) !== JSON.stringify(post);
+  const close = async () => {
+    if (changed && !(await confirmAction({ title: 'Discard your changes?', message: 'What you wrote in this post is not saved yet.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', tone: 'danger' }))) return;
+    onClose();
+  };
   const set = (x: Partial<NewsPost>) => setP((v) => ({ ...v, ...x }));
   const live = p.status === 'published' && !!p.id;
   const err = (k: string) => ({ 'aria-invalid': !!errors[k], 'aria-describedby': errors[k] ? `${k}-err` : undefined });
@@ -70,11 +76,11 @@ function NewsDialog({ post, onClose }: { post: NewsPost | null; onClose: () => v
   return (
     <Dialog
       open={!!post}
-      onClose={onClose}
+      onClose={() => void close()}
       title={p.id ? 'Edit news post' : 'New news post'}
       footer={
         <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-          <button type="button" className="btn btn-outline col-span-2 sm:col-span-1" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-outline col-span-2 sm:col-span-1" onClick={() => void close()}>Cancel</button>
           <button type="submit" form="news-form" name="action" value="draft" className="btn btn-outline" disabled={!!busy}>{busy === 'draft' && <Spinner label="Saving" />} {live ? 'Unpublish' : 'Save draft'}</button>
           <button type="submit" form="news-form" name="action" value="publish" className="btn btn-primary" disabled={!!busy}>{busy === 'publish' && <Spinner label="Publishing" />} {live ? 'Save' : 'Publish'}</button>
         </div>

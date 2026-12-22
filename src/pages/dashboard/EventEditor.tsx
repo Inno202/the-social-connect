@@ -6,6 +6,7 @@ import { db } from '../../lib/firebase';
 import { toEvent, toType } from '../../lib/data';
 import { Poster } from '../../components/Poster';
 import { CharCount, Dialog, NumberField, Skeleton, Spinner, toast } from '../../components/ui';
+import { useUnsavedGuard } from '../../lib/useUnsavedGuard';
 import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
 import { rands } from '../../lib/format';
 import { CATEGORY_LABEL, type Category, type MsbEvent, type TicketType } from '../../lib/types';
@@ -134,6 +135,11 @@ export default function EventEditor() {
   const [savedPromos, setSavedPromos] = useState<Promo[]>([]);
   const [promoProblem, setPromoProblem] = useState('');
   const [editingPromo, setEditingPromo] = useState<Promo | null>(null);
+  // Unsaved changes: everything the Save button writes, compared with how it was when the page opened.
+  const snap = (e: MsbEvent | null, l: string, t: TicketType[], p: Promo[]) => JSON.stringify([e, l, t, p]);
+  const [baseline, setBaseline] = useState(() => (isNew ? snap(ev, '', [], []) : ''));
+  const [saved, setSaved] = useState(false);
+  useUnsavedGuard(!saved && !!baseline && !!ev && snap(ev, lineupText, types, promos) !== baseline);
 
   useEffect(() => {
     if (isNew || !db || !id) return;
@@ -141,8 +147,9 @@ export default function EventEditor() {
       const d = await getDoc(doc(db!, 'events', id));
       if (!d.exists()) { setEv(blankEvent()); return; }
       const e = toEvent(d.id, d.data());
+      const lineup = e.lineup.map((l) => (l.group ? `${l.name} | ${l.group}` : l.name)).join('\n');
       setEv(e);
-      setLineupText(e.lineup.map((l) => (l.group ? `${l.name} | ${l.group}` : l.name)).join('\n'));
+      setLineupText(lineup);
       const ts = (await getDocs(collection(db!, 'events', id, 'ticketTypes'))).docs.map((x) => toType(x.id, x.data())).sort((a, b) => a.order - b.order);
       existing.current = ts.map((t) => t.id);
       setTypes(ts);
@@ -150,8 +157,10 @@ export default function EventEditor() {
         const ps = await loadPromos(id);
         setPromos(ps);
         setSavedPromos(ps);
+        setBaseline(snap(e, lineup, ts, ps));
       } catch {
         setPromoProblem('Promo codes could not be loaded. If the new database rules are not published yet, publish them in Firebase and reload this page.');
+        setBaseline(snap(e, lineup, ts, []));
       }
     })();
   }, [id, isNew]);
@@ -180,6 +189,7 @@ export default function EventEditor() {
     setBusy(true);
     try {
       await saveEvent(final, types, existing.current, isNew);
+      setSaved(true);
     } catch {
       toast('The event could not be saved. Check the fields and your role.', 'error');
       setBusy(false);

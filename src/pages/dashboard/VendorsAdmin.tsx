@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, serverTimestamp, updateDoc, type Timestamp } from 'firebase/firestore';
 import { db, auth } from '../../lib/firebase';
 import { useEvents } from '../../lib/data';
-import { Skeleton, Spinner, toast } from '../../components/ui';
+import { Skeleton, Spinner, confirmAction, toast } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
 import { csvCell } from './Reports';
 import { vendorRef } from '../../components/VendorApplications';
@@ -44,9 +44,12 @@ export default function VendorsAdmin() {
 
   async function decide(a: Application, status: Application['status']) {
     if (!db || !auth?.currentUser) return;
+    const sees = a.uid ? ' They see it on the Become a vendor page.' : '';
+    const fee = status === 'approved' ? feeOf(a) : null;
+    if (status === 'declined' && a.status !== 'declined' && !(await confirmAction({ title: `Decline ${a.businessName}?`, message: `The application is marked as declined.${sees}`, confirmLabel: 'Decline', tone: 'danger' }))) return;
+    if (status === 'approved' && fee && (a.status !== 'approved' || fee !== a.fee) && !(await confirmAction({ title: `Approve ${a.businessName}?`, message: `They are charged a stall fee of ${randsPlain(fee)}, paid outside the site.${sees}`, confirmLabel: 'Approve' }))) return;
     setBusy(a.id + status);
     try {
-      const fee = status === 'approved' ? feeOf(a) : null;
       await updateDoc(doc(db, 'vendorApplications', a.id), {
         status, reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp(), response: noteOf(a).trim().slice(0, 500),
         fee, feePaid: fee ? (fee === a.fee ? !!a.feePaid : false) : false,

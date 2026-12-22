@@ -7,6 +7,7 @@ import { DEFAULT_CONTENT, LIMITS, safeLink, saYear, useSiteContent, type SiteCon
 import { checkImage, uploadImage, uploadsReady } from '../../lib/cloudinary';
 import { longDate } from '../../lib/format';
 import { CharCount, Spinner, confirmAction, toast } from '../../components/ui';
+import { useUnsavedGuard } from '../../lib/useUnsavedGuard';
 import { slideImg } from '../../components/HeroSlideshow';
 import { logActivity } from '../../lib/activity';
 import { useMediaVersion } from '../../lib/media';
@@ -147,6 +148,7 @@ export default function SiteContentAdmin() {
   const gallery = useGallery();
   const [c, setC] = useState<SiteContent>(live);
   const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   // Follow the saved copy until someone starts editing.
@@ -381,7 +383,7 @@ export default function SiteContentAdmin() {
             );
           })}
         </ul>
-        <button type="button" className="btn btn-ghost" onClick={() => set({ ...c, heroSlides: DEFAULT_CONTENT.heroSlides })}>Use the original six photos</button>
+        <button type="button" className="btn btn-ghost" onClick={async () => { if (await confirmAction({ title: 'Use the original six photos?', message: 'Your slideshow is replaced by the original photos when you save.', confirmLabel: 'Use original' })) set({ ...c, heroSlides: DEFAULT_CONTENT.heroSlides }); }}>Use the original six photos</button>
       </section>
 
       <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur border-t border-line">
