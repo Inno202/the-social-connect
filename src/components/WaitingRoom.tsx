@@ -41,3 +41,33 @@ export function WaitingRoom({ wait, onLeave }: { wait: WaitInfo | null; onLeave:
     </div>
   );
 }
+
+/**
+ * The same waiting room inside the page, for when the database is too busy to open an event or its tickets. The page
+ * keeps trying by itself (useEvent waits a short, growing, random time between tries) and opens as soon as it can.
+ */
+export function BusyScreen({ busy, what = 'this page' }: { busy: { since: number; attempt: number }; what?: string }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const secs = Math.max(0, Math.floor((Date.now() - busy.since) / 1000));
+  const line = LINES.slice(0, 5)[Math.floor(secs / 5) % 5];
+  const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+  return (
+    <div className="wrap py-8 md:py-12">
+      <section className="band max-w-2xl mx-auto p-8 md:p-12 text-center space-y-6" role="status" aria-labelledby="busy-title">
+        <div className="eq mx-auto" aria-hidden>
+          {Array.from({ length: 7 }, (_, i) => <span key={i} style={{ animationDelay: `${(i * 0.13).toFixed(2)}s` }} />)}
+        </div>
+        <h1 id="busy-title" className="t-title">You are in the <span className="text-lime">line</span></h1>
+        <p className="text-lg text-white/85 min-h-[3.5rem]" aria-live="polite">
+          {offline ? 'You seem to be offline. We will keep trying as soon as your signal is back.' : line}
+        </p>
+        <p className="text-sm text-white/70">It is very busy right now. We open {what} by ourselves as soon as there is room: keep it open.</p>
+        <p className="text-sm text-white/70 num">Waiting {secs < 60 ? `${secs} s` : `${Math.floor(secs / 60)} min ${secs % 60} s`}</p>
+      </section>
+    </div>
+  );
+}

@@ -188,7 +188,7 @@ export function Cookies() {
         <li><strong>Cart:</strong> the tickets in your cart are kept in your browser's local storage until you check out or empty the cart.</li>
         <li><strong>Offline tickets:</strong> your tickets, and the site itself, are saved on your device (IndexedDB and a service worker cache) so they open at the gate without signal. Door staff devices keep the ticket list of the event they are scanning for the same reason.</li>
         <li><strong>Bot protection:</strong> when switched on, Google reCAPTCHA may set its own cookies to tell people from bots.</li>
-        <li><strong>Small settings:</strong> that you closed the cookie notice or the "add to home screen" offer, whether you ticked "Remember me", and a copy of the site's wording (contact details, partners, the MSB calendar) so pages open without signal. These stay in your browser's local storage and are never sent to anyone.</li>
+        <li><strong>Small settings:</strong> that you closed the cookie notice or the "add to home screen" offer, whether you ticked "Remember me", a copy of the site's wording (contact details, partners, the MSB calendar) so pages open without signal, and the shape (width and height) of event posters you have seen, so their loading placeholder already has the right shape next time. These stay in your browser's local storage and are never sent to anyone.</li>
       </ul>
       <p>These are all needed for the site to work, so there is no consent banner. You can clear them at any time in your browser settings; you will then need to sign in again.</p>
     </Doc>

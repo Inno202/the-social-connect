@@ -320,3 +320,30 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   owner's file is a small, compressed JPEG and phones blow pictures up 3×. The lettering was traced into a vector image
   (`public/brand/msb-logo-white.svg` and `-black.svg`), which the browser draws crisp at any size or zoom. The ticket PDF
   still needs pictures, so it uses PNGs made from the vector at 1044 × 396 px.
+
+## 22 December 2026 (night): no poster flash, skeletons, 404 page, waiting room
+
+- **The poster flash.** The owner saw the Summer Blow page show the built-in logo, then a green "SUMMER BLOW" block,
+  then the real poster. Cause: the pre-built page used the built-in poster (the logo); the live event then pointed
+  to the uploaded poster, which lives in the database and had to be fetched, and while it came the page showed the
+  "poster coming soon" block. Fix, in two parts:
+  - **Built in at publish.** The publish step now reads the live events, copies each uploaded poster out of the
+    database into a file (`/media/<id>.webp`) and lists them in the page. The pre-built pages and the app show the
+    real poster from the first frame, with no database wait. A poster uploaded after the last publish still loads
+    live, through the skeleton below, until the next publish.
+  - **One loading state.** While a poster is still on its way, every place shows the same skeleton: a soft
+    shimmering block with the Matjhabeng Summer Blow logo, pulsing (for Summer Blow; other events show the plain
+    shimmer). The logo is drawn in the page (traced into a vector), so it needs no download. The coloured name block
+    now only shows for an event that truly has no poster. The skeleton also sits behind a poster while it downloads,
+    and keeps the poster's shape when it has been seen before (remembered in the browser; Cookie policy updated).
+- **Skeletons.** The shared loading block now shimmers (still for people who ask for less motion). Opening a page
+  whose code is still arriving (tickets, cart, account, dashboard) shows a page-shaped skeleton instead of a spinner.
+- **404 page.** Redesigned as a dark card with a large lime 404, "This page is not here", See events and Back to
+  home buttons and quick links. A tickets page for an event that does not exist now shows it too.
+- **Traffic waiting room.** If the database refuses because it is too busy while someone opens an event or its
+  tickets, the page used to say "page not found". It now shows "You are in the line" (the same playful screen as
+  the checkout line) and tries again by itself after a short, growing, random wait, opening the page once there is
+  room. Checkout already had its line. This is a friendly retry in the browser, not a server-enforced queue: the
+  free Firebase plan's daily database limits still apply, and a real queue would need paid server functions.
+- **Not done: a nightly republish.** Adding a schedule to the publish workflow (so posters uploaded in the day are
+  built in overnight) was not applied; it can be added on the owner's go-ahead.

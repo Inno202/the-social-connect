@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Minus, Plus, Tag, Users } from 'lucide-react';
 import { Steps } from '../components/Steps';
 import { Poster } from '../components/Poster';
 import { Skeleton } from '../components/ui';
+import { BusyScreen } from '../components/WaitingRoom';
+import NotFound from './NotFound';
 import { useEvent } from '../lib/data';
 import { canBuyOnSite, groupTypes, releaseState, remaining } from '../lib/eventState';
 import { longDate, rands, randsPlain } from '../lib/format';
@@ -63,7 +65,7 @@ function ReleaseCard({ event, type, all }: { event: MsbEvent; type: TicketType; 
 
 export default function Tickets() {
   const { id } = useParams();
-  const { event, loading } = useEvent(id);
+  const { event, loading, busy } = useEvent(id);
   const lines = useCart();
   const [filter, setFilter] = useState('All');
   useTitle(event ? `Tickets: ${event.title}` : 'Tickets');
@@ -75,13 +77,14 @@ export default function Tickets() {
   const count = mine.reduce((n, l) => n + l.qty, 0);
   const total = mine.reduce((n, l) => n + (types.find((t) => t.id === l.typeId)?.price ?? 0) * l.qty, 0);
 
+  if (busy) return <BusyScreen busy={busy} what="the tickets" />;
   if (event === undefined || loading)
     return (
       <div className="wrap max-w-3xl py-10 space-y-4" role="status" aria-label="Loading tickets">
         <Skeleton className="h-10" /><Skeleton className="h-24" /><Skeleton className="h-40" /><Skeleton className="h-40" />
       </div>
     );
-  if (!event) return <div className="wrap max-w-3xl py-20"><h1 className="t-title">Event not found</h1></div>;
+  if (!event) return <NotFound />;
 
   const onSale = canBuyOnSite(event);
 

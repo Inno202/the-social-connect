@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Expand, MapPin } from 'lucide-react';
-import { Poster } from '../components/Poster';
+import { Poster, PosterSkeleton, posterRatio, posterState, useImgLoaded } from '../components/Poster';
 import { PhotoViewer } from '../components/PhotoViewer';
+import { BusyScreen } from '../components/WaitingRoom';
 import { AgeNotice } from '../components/Layout';
 import { Skeleton } from '../components/ui';
 import { useEvent, posterImg } from '../lib/data';
@@ -113,12 +114,14 @@ export function BuyButton({ event }: { event: MsbEvent }) {
 export default function EventPage() {
   useMediaVersion(); // re-render when a photo stored in the database arrives
   const { id } = useParams();
-  const { event, loading } = useEvent(id);
+  const { event, loading, busy } = useEvent(id);
   const [tab, setTab] = useState<Tab>('Info');
   const [viewer, setViewer] = useState(false);
+  const posterLoad = useImgLoaded();
   useTitle(event?.title ?? 'Event');
 
   if (event === null) return <NotFound />;
+  if (busy && !event) return <BusyScreen busy={busy} what="the event" />;
   if (!event)
     return (
       <div className="wrap py-10 grid gap-8 md:grid-cols-2" role="status" aria-label="Loading event">
@@ -129,7 +132,8 @@ export default function EventPage() {
 
   const map = mapLink(event);
   const place = event.venue || 'Venue to be announced';
-  const img = posterImg(event.poster);
+  const pState = posterState(event.poster);
+  const img = pState === 'ready' ? posterImg(event.poster) : null;
 
   return (
     <div className="wrap max-w-6xl py-6 md:py-10">
@@ -140,9 +144,12 @@ export default function EventPage() {
         <div className="md:sticky md:top-24 min-w-0">
           {img ? (
             <button type="button" onClick={() => setViewer(true)} className="tap-card zoomable group relative frame" aria-label="Open the poster full screen">
-              <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 768px) 560px, 100vw" width={img.width} height={img.height} alt={`${event.title} poster`} className="w-full h-auto block" {...{ fetchpriority: 'high' }} />
+              {!posterLoad.loaded && <PosterSkeleton eventId={event.id} backdrop />}
+              <img ref={posterLoad.ref} onLoad={posterLoad.onLoad} src={img.src} srcSet={img.srcSet} sizes="(min-width: 768px) 560px, 100vw" width={img.width} height={img.height} alt={`${event.title} poster`} className="relative w-full h-auto block" {...{ fetchpriority: 'high' }} />
               <span className="zoom-hint icon-btn icon-btn-glass absolute top-3 right-3" aria-hidden><Expand /></span>
             </button>
+          ) : pState === 'loading' ? (
+            <div className="frame"><PosterSkeleton eventId={event.id} ratio={posterRatio(event.poster)} /></div>
           ) : (
             <div className="frame aspect-[4/5]"><Poster event={event} eager /></div>
           )}

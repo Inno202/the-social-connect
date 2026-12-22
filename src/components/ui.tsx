@@ -183,7 +183,7 @@ export function Spinner({ className = 'size-4', label = 'Working' }: { className
 }
 
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-2xl bg-mist ${className}`} aria-hidden />;
+  return <div className={`skeleton rounded-2xl ${className}`} aria-hidden />;
 }
 
 /** Password field with a 44px show / hide button inside, on the right. */

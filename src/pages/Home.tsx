@@ -4,6 +4,7 @@ import { ArrowRight, Expand } from 'lucide-react';
 import { HeroSlideshow } from '../components/HeroSlideshow';
 import { EventCard, EventCardSkeleton } from '../components/EventCard';
 import { CalendarRow } from '../components/CalendarRow';
+import { PosterSkeleton, posterRatio, posterState, useImgLoaded } from '../components/Poster';
 import { useEvents, useGallery, posterImg } from '../lib/data';
 import { Countdown } from '../components/Countdown';
 import { filterEvents } from '../lib/eventState';
@@ -52,7 +53,10 @@ export default function Home() {
     [upcoming],
   );
   const summer = events?.find((e) => e.id === 'summer-blow-2026');
-  const summerImg = posterImg(summer?.poster || '/posters/summer-blow-2026');
+  const summerPoster = summer?.poster || '/posters/summer-blow-2026';
+  const summerState = posterState(summerPoster);
+  const summerLoad = useImgLoaded();
+  const summerImg = summerState === 'ready' ? posterImg(summerPoster) : summerState === 'none' ? posterImg('/posters/summer-blow-2026') : null;
   // The MSB calendar for this year (South African time), as set in Dashboard → Site content. From 1 January the new
   // year shows; until its calendar is set there, the section says it will be updated soon.
   const year = saYear();
@@ -132,13 +136,16 @@ export default function Home() {
               <Link to="/vendors" className="btn btn-outline-light">Become a vendor</Link>
             </div>
           </div>
-          {/* The poster whole, at its own shape, edge to edge in its frame (as on the event page). The dark frame
-              colour shows only while an uploaded poster is still loading. */}
-          <Link to="/events/summer-blow-2026" className="order-1 md:order-2 frame bg-white/10 group block w-full md:max-w-sm md:justify-self-end" aria-label="See Matjhabeng Summer Blow 2026">
+          {/* The poster whole, at its own shape, edge to edge in its frame (as on the event page). While an uploaded
+              poster is still loading, the same skeleton as the event page shows (the Summer Blow logo, pulsing). */}
+          <Link to="/events/summer-blow-2026" className="order-1 md:order-2 frame relative group block w-full md:max-w-sm md:justify-self-end" aria-label="See Matjhabeng Summer Blow 2026">
             {summerImg ? (
-              <img src={summerImg.src} srcSet={summerImg.srcSet} sizes="(min-width: 768px) 384px, calc(100vw - 5rem)" width={summerImg.width} height={summerImg.height} alt="Matjhabeng Summer Blow 2026 poster" loading="lazy" decoding="async" className="photo-zoom w-full h-auto block" />
+              <>
+              {!summerLoad.loaded && <PosterSkeleton eventId="summer-blow-2026" backdrop />}
+              <img ref={summerLoad.ref} onLoad={summerLoad.onLoad} src={summerImg.src} srcSet={summerImg.srcSet} sizes="(min-width: 768px) 384px, calc(100vw - 5rem)" width={summerImg.width} height={summerImg.height} alt="Matjhabeng Summer Blow 2026 poster" loading="lazy" decoding="async" className="photo-zoom relative w-full h-auto block" />
+              </>
             ) : (
-              <div className="aspect-[4/5]" aria-hidden />
+              <PosterSkeleton eventId="summer-blow-2026" ratio={posterRatio(summerPoster)} />
             )}
           </Link>
         </div>

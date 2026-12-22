@@ -254,6 +254,17 @@
 /* ---------- Motion: transform and opacity only ---------- */
 .hero-rise > * { animation: rise var(--dur-rise) var(--ease-out-expo) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+/* Loading placeholders: a soft light sweeping across a sand block. With reduced motion it stays still. */
+.skeleton {
+  background-color: var(--color-mist);
+  background-image: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / .55) 50%, transparent 80%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+@keyframes shimmer { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+.skeleton-logo { opacity: .5; animation: breathe 1.8s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .28; } }
 /* On a fresh load titles are simply there: a rise started by the pre-built page would be cut short when the app
    takes over. "booting" is set by the script in the page head (vite.config.ts); the first move to another page clears
    it, and from then on page titles rise in. */

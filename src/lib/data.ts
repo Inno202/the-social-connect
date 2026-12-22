@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { isBusyError } from './queue';
 import { collection, doc, onSnapshot, query, where, type DocumentData } from 'firebase/firestore';
 import { db, firebaseReady } from './firebase';
 import staticEvents from '../data/events.json';
 import staticGallery from '../data/gallery.json';
-import { MEDIA_RE, mediaImg } from './media';
+import { BAKED, MEDIA_RE, mediaImg } from './media';
 import imageSizes from '../data/imageSizes.json';
 import type { GalleryItem, MsbEvent, TicketType } from './types';
 
-export const STATIC_EVENTS = staticEvents as unknown as MsbEvent[];
+// The built-in events, with each poster swapped for the live one the publish step found (see BAKED in media.ts), so
+// the pre-built page and the live page show the same poster.
+export const STATIC_EVENTS = (staticEvents as unknown as MsbEvent[]).map((e) => (BAKED.posters[e.id] ? { ...e, poster: BAKED.posters[e.id] } : e));
 export const STATIC_GALLERY = staticGallery as GalleryItem[];
 
 export function toEvent(id: string, d: DocumentData): MsbEvent {
@@ -107,33 +110,53 @@ export function useEvents(opts: { includeDrafts?: boolean; placeholder?: boolean
   return { events: shown, loading: shown === null, error };
 }
 
+/** Set while the database is too busy to answer: when the wait started and how many tries so far. */
+export interface Busy { since: number; attempt: number }
+
 export function useEvent(id: string | undefined) {
   const staticMatch = STATIC_EVENTS.find((e) => e.id === id) ?? null;
   const [event, setEvent] = useState<MsbEvent | null | undefined>(firebaseReady ? undefined : staticMatch);
   const [types, setTypes] = useState<TicketType[] | null>(null);
+  // Busy moments (a sale opening with many people at once): instead of treating the refusal as "no such event",
+  // wait a short, growing, random time and listen again, so visitors spread out. The page shows a waiting screen.
+  const [busy, setBusy] = useState<Busy | null>(null);
+  const [retry, setRetry] = useState(0);
+  const tries = useRef<Busy | null>(null);
 
   useEffect(() => {
     if (!db || !id) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waitAndRetry = () => {
+      if (timer) return; // both listeners can refuse at once: one retry is enough
+      const b = { since: tries.current?.since ?? Date.now(), attempt: (tries.current?.attempt ?? 0) + 1 };
+      tries.current = b;
+      setBusy(b);
+      const wait = Math.round(Math.min(20_000, 1500 * 2 ** (b.attempt - 1)) * (0.5 + Math.random()));
+      timer = setTimeout(() => setRetry((r) => r + 1), wait);
+    };
+    const answered = () => { tries.current = null; setBusy(null); };
     const un1 = onSnapshot(
       doc(db, 'events', id),
-      (d) => setEvent(d.exists() ? toEvent(d.id, d.data()) : null),
-      () => setEvent(null),
+      (d) => { answered(); setEvent(d.exists() ? toEvent(d.id, d.data()) : null); },
+      (e) => (isBusyError(e) ? waitAndRetry() : setEvent(null)),
     );
     const un2 = onSnapshot(
       collection(db, 'events', id, 'ticketTypes'),
       (snap) => setTypes(snap.docs.map((d) => toType(d.id, d.data())).sort((a, b) => a.order - b.order)),
-      () => setTypes([]),
+      (e) => (isBusyError(e) ? waitAndRetry() : setTypes([])),
     );
     return () => {
       un1();
       un2();
+      if (timer) clearTimeout(timer);
     };
-  }, [id]);
+  }, [id, retry]);
 
-  if (!db) return { event, loading: false };
+  if (!db) return { event, loading: false, busy: null };
+  if (busy) return { event: event ?? staticMatch ?? undefined, loading: true, busy };
   // While the live copy loads, show the built-in copy (same as the pre-rendered page) so nothing jumps.
-  if (event === undefined) return staticMatch ? { event: staticMatch, loading: true } : { event: undefined, loading: true };
-  return { event: event ? { ...event, ticketTypes: types ?? staticMatch?.ticketTypes ?? [] } : null, loading: types === null && !!event };
+  if (event === undefined) return staticMatch ? { event: staticMatch, loading: true, busy: null } : { event: undefined, loading: true, busy: null };
+  return { event: event ? { ...event, ticketTypes: types ?? staticMatch?.ticketTypes ?? [] } : null, loading: types === null && !!event, busy: null };
 }
 
 /** `placeholder`: show the built-in photos (as on the pre-built page) until the live gallery has loaded. */

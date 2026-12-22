@@ -64,6 +64,40 @@ if (!offline) {
     console.log(`Baked ${liveNews.length} published news posts into the pages.`);
   } catch (e) { console.warn(`Could not read the news (${e.message}): news pages load live in the browser.`); }
 }
+// Live event posters: photos uploaded in the dashboard live in the database (media/<id>), which a visitor's browser
+// has to fetch after the page opens. Copy them into files now, so the pages show the real poster straight away.
+const liveMedia = { files: {}, posters: {} };
+if (!offline) {
+  try {
+    const rows = await rest(`${REST}:runQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'events' }], where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'IN', value: { arrayValue: { values: [{ stringValue: 'published' }, { stringValue: 'cancelled' }] } } } }, limit: 300 } }),
+    });
+    const events = (rows ?? []).filter((r) => r.document).map((r) => ({ id: r.document.name.split('/').pop(), poster: plain(r.document.fields?.poster) }));
+    mkdirSync(join(dist, 'media'), { recursive: true });
+    for (const ev of events) {
+      if (typeof ev.poster !== 'string' || !ev.poster) continue;
+      const m = /^media\/([A-Za-z0-9]{20})$/.exec(ev.poster);
+      if (!m) { liveMedia.posters[ev.id] = ev.poster; continue; }
+      const id = m[1];
+      if (!liveMedia.files[id]) {
+        try {
+          const d = await rest(`${REST}/media/${id}`);
+          const data = plain(d?.fields?.data);
+          const x = typeof data === 'string' ? /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(data) : null;
+          if (!x) continue;
+          const ext = x[1] === 'jpeg' ? 'jpg' : x[1];
+          writeFileSync(join(dist, 'media', `${id}.${ext}`), Buffer.from(x[2], 'base64'));
+          liveMedia.files[id] = { path: `/media/${id}.${ext}`, w: Number(plain(d.fields.w)) || 0, h: Number(plain(d.fields.h)) || 0 };
+        } catch (e) { console.warn(`Could not copy the poster for ${ev.id} (${e.message}): it loads live in the browser.`); continue; }
+      }
+      liveMedia.posters[ev.id] = ev.poster;
+    }
+    console.log(`Copied ${Object.keys(liveMedia.files).length} uploaded posters into files; ${Object.keys(liveMedia.posters).length} live posters set on the pages.`);
+  } catch (e) { console.warn(`Could not read the events (${e.message}): uploaded posters load live in the browser.`); }
+}
+globalThis.__MSB_MEDIA__ = liveMedia;
 globalThis.__MSB_CONTENT__ = liveContent;
 globalThis.__MSB_NEWS__ = liveNews;
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
@@ -71,11 +105,12 @@ const { render, head, SITE, PUBLIC_ROUTES } = await import(pathToFileURL(join(pr
 const template = readFileSync(join(dist, 'index.html'), 'utf8');
 // GitHub Pages serves 404.html for unknown paths: the app then opens the right page (cart, tickets, dashboard).
 // Pages that are not pre-rendered (cart, tickets, dashboard, new news posts) are served from 404.html: keep them out of search.
-writeFileSync(join(dist, '404.html'), template.replace('<!--head-->', '<meta name="robots" content="noindex" />'));
+const mediaBlock = `<script type="application/json" id="msb-media">${json(liveMedia)}</script>`;
+writeFileSync(join(dist, '404.html'), template.replace('<!--head-->', '<meta name="robots" content="noindex" />').replace('</body>', `${mediaBlock}</body>`));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 let n = 0;
 const routes = [...PUBLIC_ROUTES, ...liveNews.filter((n) => /^[A-Za-z0-9_-]{1,60}$/.test(n.id)).map((n) => `/news/${n.id}`)];
-const dataBlocks = `<script type="application/json" id="msb-content">${json(liveContent)}</script><script type="application/json" id="msb-news">${json(liveNews)}</script>`;
+const dataBlocks = `<script type="application/json" id="msb-content">${json(liveContent)}</script><script type="application/json" id="msb-news">${json(liveNews)}</script>${mediaBlock}`;
 for (const route of routes) {
   const h = head(route);
   const html = template

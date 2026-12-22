@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
-import { ConfirmHost, Toasts, Spinner } from './components/ui';
+import { ConfirmHost, Toasts, Skeleton } from './components/ui';
 import Home from './pages/Home';
 import About from './pages/About';
 import Events from './pages/Events';
@@ -25,10 +25,14 @@ const Claim = lazy(() => import('./pages/Claim'));
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard'));
 const Scanner = lazy(() => import('./pages/Scanner'));
 
+/** While a page's code arrives: a page-shaped skeleton (title, a line, two panels) instead of a spinner. */
 function Loading() {
   return (
-    <div className="min-h-[50vh] grid place-items-center text-ink-soft" role="status">
-      <span className="inline-flex items-center gap-2"><Spinner /> Loading</span>
+    <div className="wrap max-w-3xl py-10 md:py-14 space-y-4 min-h-[60vh]" role="status" aria-label="Loading the page">
+      <Skeleton className="h-11 w-2/3 max-w-sm" />
+      <Skeleton className="h-5 w-1/2 max-w-xs" />
+      <Skeleton className="h-44 mt-6 rounded-[var(--radius-xl)]" />
+      <Skeleton className="h-28 rounded-[var(--radius-xl)]" />
     </div>
   );
 }
