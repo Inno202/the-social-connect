@@ -249,8 +249,13 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   Actions publish GitHub ignores it; the domain lives in Settings → Pages only. The repository variable `SITE_BASE`
   can still override the path.
 - **After each publish the run notes what the live address answers** (https and http, the status, and which script
-  file the page loads), because the address can't be opened from the build sandbox. The check never fails a publish:
-  just after a domain change GitHub may still be issuing the certificate.
+  file the page loads) and where the old github.io address sends visitors, because the address can't be opened from
+  the build sandbox. The check never fails a publish: just after a domain change GitHub may still be issuing the
+  certificate.
+- **Switched on 22 December 2026.** The owner saved the domain in Settings → Pages and the first publish built for
+  `https://msb.clientdev.co.za/`; https answered at once with the new build. Plain http still returned GitHub's cached
+  copy of the previous build for a few minutes (GitHub keeps pages for up to 10 minutes); ticking Enforce HTTPS sends
+  every http visit to https.
 - **What stays the same:** ticket QR codes hold only `MSB1:` and the ticket code, so issued tickets keep scanning;
   ticket transfer links and the password-reset email use the page's own address; stored photos and posters use paths,
   not full addresses. Sitemap, robots file, canonical links, share links and the app manifest now use the new address.

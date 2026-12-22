@@ -68,3 +68,9 @@ jobs:
             echo "::notice title=Live check::${url} -> ${result} ${script:+script ${script}}"
             rm -f page.html
           done
+          # With a custom domain, the github.io address should send visitors on to it.
+          old="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          if [ "$old" != "https://${host}${path}" ]; then
+            result=$(curl -sS --max-time 25 -o /dev/null -w '%{http_code} -> %{redirect_url}' "$old" 2>&1) || true
+            echo "::notice title=Old address::${old} ${result}"
+          fi
