@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type InputHTMLAttributes } from 'react';
-import { AlertTriangle, CheckCircle2, Eye, EyeOff, Info, Loader2, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Info, Loader2, X, XCircle } from 'lucide-react';
 
 /* ---------------- Back button closes overlays ---------------- */
 let ignorePops = 0;
@@ -85,9 +85,12 @@ export function Toasts() {
 
 /* ---------------- Native dialog with a fixed header and footer ---------------- */
 export function Dialog({
-  open, onClose, title, children, footer, wide = false, labelledBy, initialFocus,
+  open, onClose, title, children, footer, wide = false, alert = false, labelledBy, initialFocus,
 }: {
-  open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; labelledBy?: string; initialFocus?: React.RefObject<HTMLElement | null>;
+  open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean;
+  /** A short yes/no question styled like the phone's own pop-ups: no close button, no header, no divider. */
+  alert?: boolean;
+  labelledBy?: string; initialFocus?: React.RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useRef(`dlg-${Math.random().toString(36).slice(2, 8)}`).current;
@@ -107,15 +110,17 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={`dialog ${wide ? 'dialog-wide' : ''}`}
+      className={`dialog ${wide ? 'dialog-wide' : ''} ${alert ? 'dialog-alert' : ''}`}
       aria-labelledby={labelledBy ?? (title ? titleId : undefined)}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
     >
-      <div className="dialog-head flex items-start justify-between gap-3">
-        {title ? <h2 id={titleId} className="t-card min-w-0">{title}</h2> : <span />}
-        <button type="button" className="icon-btn icon-btn-ghost -mt-1 -mr-2" onClick={onClose} aria-label="Close"><X aria-hidden /></button>
-      </div>
+      {!alert && (
+        <div className="dialog-head flex items-start justify-between gap-3">
+          {title ? <h2 id={titleId} className="t-card min-w-0">{title}</h2> : <span />}
+          <button type="button" className="icon-btn icon-btn-ghost -mt-1 -mr-2" onClick={onClose} aria-label="Close"><X aria-hidden /></button>
+        </div>
+      )}
       <div className="dialog-body">{children}</div>
       {footer && <div className="dialog-foot">{footer}</div>}
     </dialog>
@@ -152,22 +157,18 @@ export function ConfirmHost() {
     <Dialog
       open={!!current}
       onClose={() => close(false)}
+      alert
       labelledBy="confirm-title"
       initialFocus={cancelRef}
       footer={
-        <div className="even-cols">
-          <button ref={cancelRef} type="button" className="btn btn-outline" onClick={() => close(false)}>Cancel</button>
-          <button type="button" className={`btn ${danger ? 'btn-danger-solid' : 'btn-primary'}`} onClick={() => close(true)}>{current?.confirmLabel}</button>
+        <div className="alert-actions">
+          <button ref={cancelRef} type="button" className="alert-btn" onClick={() => close(false)}>Cancel</button>
+          <button type="button" className={`alert-btn ${danger ? 'alert-btn-danger' : ''}`} onClick={() => close(true)}>{current?.confirmLabel}</button>
         </div>
       }
     >
-      <div className="flex items-start gap-3">
-        {danger && <AlertTriangle className="size-6 text-danger shrink-0" aria-hidden />}
-        <div className="min-w-0">
-          <h2 id="confirm-title" className="text-xl font-bold">{current?.title}</h2>
-          <p className="mt-2 text-ink-soft">{current?.message}</p>
-        </div>
-      </div>
+      <h2 id="confirm-title" className="alert-title">{current?.title}</h2>
+      <p className="alert-msg">{current?.message}</p>
     </Dialog>
   );
 }

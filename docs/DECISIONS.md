@@ -402,3 +402,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - The menu item for `/tickets` is "Ticket history" (was "Tickets"), and it only shows when signed in: signed out,
   "Tickets" read like a way to buy tickets. Buying stays on Events and each event page. The page itself is named
   "Ticket history" too, and the Terms and Privacy policy name it that way. The footer leaves it out.
+
+## Confirmation questions styled like the phone's own (22 December 2026)
+
+- `confirmAction` (Empty cart, Delete, Cancel event…) opens a compact box in the phone's own font and weights
+  (`system-ui`: Roboto on Android, San Francisco on iPhone): a medium-weight title, regular message, rounder corners,
+  no icon, close button or divider, and plain text buttons on the right (the action in red when it deletes).
+  Sizes are fixed in pixels so they match the phone's pop-ups instead of the site's smaller phone text scale.
+  Tapping outside, the back button and Escape still cancel; Cancel has the focus when it opens.
