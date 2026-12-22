@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { PlainTitle } from '../components/Layout';
+import { Logo } from '../components/Logo';
 import { PasswordInput, Spinner, toast } from '../components/ui';
 import { useAuth, authErrorMessage, rememberChoice, rememberedAccount, forgetAccount, STAFF_IDLE_MINUTES } from '../lib/auth';
 import { firebaseReady } from '../lib/firebase';
@@ -69,7 +70,10 @@ export default function Account() {
   return (
     <div className="wrap py-12 md:py-20">
       <div className="mx-auto w-full max-w-sm">
-        <PlainTitle title={mode === 'signup' ? 'Create an account' : 'Sign in'} />
+        <div className="text-center">
+          <Logo tone="dark" className="h-12 w-auto mx-auto mb-6" />
+          <PlainTitle title={mode === 'signup' ? 'Create an account' : 'Sign in'} />
+        </div>
         <div role="tablist" aria-label="Account" className="even-cols mt-8">
           <button role="tab" aria-selected={mode === 'signin'} className="btn btn-chip" onClick={() => setMode('signin')}>Sign in</button>
           <button role="tab" aria-selected={mode === 'signup'} className="btn btn-chip" onClick={() => setMode('signup')}>Create account</button>
