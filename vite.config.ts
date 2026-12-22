@@ -107,14 +107,15 @@ export default defineConfig(({ mode }) => {
         workbox: {
           // The app shell, the ticket pages and the posters are kept on the phone so tickets open without signal.
           globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
-          globIgnores: ['brand/hero/**', 'posters/*.jpg', 'photos/**', '404.html'],
+          globIgnores: ['brand/hero/**', 'posters/*.jpg', 'photos/**', '404.html', '__/**'],
           // Pages: newest from the network first, so a new release shows on the next visit;
           // the saved copy (or the app shell) is used only when there is no signal.
           navigateFallback: null,
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {
-              urlPattern: ({ request }) => request.mode === 'navigate',
+              // The Google sign-in helper (/__/auth/) always comes straight from the network.
+              urlPattern: ({ request, url }) => request.mode === 'navigate' && !url.pathname.startsWith('/__/'),
               handler: 'NetworkFirst',
               options: { cacheName: 'pages', networkTimeoutSeconds: 4, expiration: { maxEntries: 40 }, precacheFallback: { fallbackURL: `${base}index.html` } },
             },

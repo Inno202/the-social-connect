@@ -12,3 +12,5 @@ ui-debug.log
 test-results
 playwright-report
 .firebase
+# Google sign-in helper, copied from Firebase at publish time (scripts/auth-helper.mjs)
+public/__/
