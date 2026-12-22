@@ -308,3 +308,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   edge to edge in a rounded photo frame: across the card on a phone, and beside the text on a computer (at most 384 px
   wide, so the band stays balanced). A tap still opens the Summer Blow page. While an uploaded poster is loading, the
   frame shows a dark block of poster shape.
+
+## 22 December 2026 (evening): the new logo, smaller
+
+- **New logo.** The owner sent the MSB Events logo on a blue background. The white lettering was cut out of the
+  background into two transparent images at a sharper size than before (522 × 200 px): white for the black menu bar,
+  footer and the ticket PDF's dark panel, black for light backgrounds (the PDF's white panel). No blue is used.
+- **Smaller.** The owner found the logo too big. In the menu bar it is now 26 px tall on a phone and 32 px on a computer
+  (it was 40 px), and 40 px in the footer (it was 56 px). The tap area stays 44 px tall.

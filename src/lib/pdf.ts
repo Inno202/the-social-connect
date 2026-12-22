@@ -11,7 +11,7 @@ const INK: RGB = [11, 11, 12];
 const SOFT: RGB = [85, 85, 90];
 const LINE: RGB = [208, 208, 202];
 const LIME: RGB = [163, 230, 53];
-const LOGO_RATIO = 304 / 132;
+const LOGO_RATIO = 522 / 200;
 
 /** The ticket strip: 210 x 80 mm (A4 wide), poster on the left, details in the middle, a black tear-off stub with the QR.
  *  A VIP table with guest names gets a band under the strip listing them; the stub runs down beside it. */

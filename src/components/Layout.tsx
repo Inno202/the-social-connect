@@ -66,7 +66,7 @@ export function Header() {
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="wrap h-[68px] flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center min-h-[44px] shrink-0" aria-label="MSB Events home">
-          <Logo className="h-10 w-auto" />
+          <Logo className="h-7 sm:h-8 w-auto" />
         </Link>
         <nav aria-label="Main" className="hidden xl:flex items-center">
           {links.map((n) => (
@@ -182,7 +182,7 @@ export function Footer() {
     <footer className="bg-ink text-white/80 mt-20 md:mt-28">
       <CookieNotice />
       <div className="wrap flex flex-col items-center text-center gap-7 pt-16 pb-12 md:pt-20">
-        <Link to="/" className="inline-flex min-h-[44px] items-center" aria-label="MSB Events home"><Logo className="h-14 w-auto" /></Link>
+        <Link to="/" className="inline-flex min-h-[44px] items-center" aria-label="MSB Events home"><Logo className="h-10 w-auto" /></Link>
         <ul className="flex flex-wrap justify-center gap-x-7 max-w-5xl">
           {NAV.map((n) => (
             <li key={n.to}><Link to={n.to} className="footer-link">{n.label}</Link></li>
