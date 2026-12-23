@@ -245,11 +245,20 @@ test('nav bar: Home, Events, News, Gallery, About, Become a vendor, Contact; Sig
   await expect(p2.locator('#mobile-nav').getByRole('link', { name: 'Ticket history' })).toBeVisible();
   await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toBeVisible();
   await checkLayout(p2, 'menu signed in @360');
-  // Signed in, the menu ends with Sign out (where Sign in was); it signs out and goes home.
+  // Signed in, the menu ends with Sign out (where Sign in was); after the question it signs out and goes home.
   const out = p2.locator('#mobile-nav').getByRole('button', { name: 'Sign out' });
   await expect(out).toBeVisible();
   await p2.screenshot({ path: 'test-results/menu-signout-360.png' });
+  // It asks first: Cancel keeps you signed in, Sign out signs out.
   await out.click();
+  const ask = p2.locator('dialog[open]');
+  await expect(ask.getByRole('heading', { name: 'Sign out?' })).toBeVisible();
+  await p2.screenshot({ path: 'test-results/signout-question-360.png' });
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toBeVisible();
+  await p2.getByRole('button', { name: 'Open menu' }).click();
+  await out.click();
+  await ask.getByRole('button', { name: 'Sign out' }).click();
   await expect(p2).toHaveURL(/\/$/);
   await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toHaveCount(0);
   await p2.getByRole('button', { name: 'Open menu' }).click();

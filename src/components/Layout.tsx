@@ -3,9 +3,9 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { LogIn, LogOut, Menu, ShoppingBag, UserRound, X } from 'lucide-react';
 import { Logo } from './Logo';
 import { useCart } from '../lib/cart';
-import { useAuth, can, authHint } from '../lib/auth';
+import { useAuth, can, authHint, SIGN_OUT_QUESTION } from '../lib/auth';
 import { phoneDigits, useSiteContent } from '../lib/content';
-import { toast, useBackClose } from './ui';
+import { confirmAction, toast, useBackClose } from './ui';
 import { posterImg } from '../lib/data';
 import { CookieNotice } from './CookieNotice';
 
@@ -154,6 +154,7 @@ export function Header() {
                   className="flex w-full items-center justify-between gap-3 min-h-[52px] text-sm font-semibold uppercase tracking-[0.16em] text-white/80 hover:text-white transition-colors"
                   onClick={async () => {
                     setOpen(false);
+                    if (!(await confirmAction({ ...SIGN_OUT_QUESTION, tone: 'normal' }))) return;
                     await signOut();
                     navigate('/');
                     toast('You are signed out', 'info');

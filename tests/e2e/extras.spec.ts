@@ -222,6 +222,8 @@ test('Remember me: the email is filled in next time, Not you? clears it, and unt
   await page.locator('form button[type=submit]').click();
   await page.waitForURL(/\/profile/);
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.goto('/account');
   await expect(page.getByText('Welcome back,')).toBeVisible();
   await expect(page.getByLabel('Email')).toHaveValue('manager@msb.test');

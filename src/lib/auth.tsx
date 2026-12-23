@@ -256,3 +256,11 @@ export function authErrorMessage(e: unknown): string {
   if (code.includes('requires-recent-login')) return 'Please sign in again, then try once more.';
   return 'Something went wrong. Please try again.';
 }
+
+/** The question both Sign out buttons ask first. */
+export const SIGN_OUT_QUESTION = {
+  title: 'Sign out?',
+  message: 'You will need to sign in again to see your tickets and buy more.',
+  confirmLabel: 'Sign out',
+  cancelLabel: 'Cancel',
+} as const;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { PageHero } from '../components/Layout';
 import { PasswordInput, Skeleton, Spinner, confirmAction, toast } from '../components/ui';
-import { useAuth, authErrorMessage } from '../lib/auth';
+import { useAuth, authErrorMessage, SIGN_OUT_QUESTION } from '../lib/auth';
 import { ROLE_LABEL } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
 
@@ -48,7 +48,7 @@ function AccountPanel() {
       )}
       <div className="panel p-6 space-y-4">
         <h2 className="t-card">Sign out</h2>
-        <button type="button" className="btn btn-outline btn-block sm:w-auto" onClick={() => void signOut()}>Sign out</button>
+        <button type="button" className="btn btn-outline btn-block sm:w-auto" onClick={async () => { if (await confirmAction({ ...SIGN_OUT_QUESTION, tone: 'normal' })) await signOut(); }}>Sign out</button>
       </div>
       <form
         className="panel p-6 space-y-4"
