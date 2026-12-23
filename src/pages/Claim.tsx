@@ -48,7 +48,7 @@ export default function Claim() {
     <>
       <PlainTitle eyebrow={`From ${t.fromName}`} title="Claim your ticket" />
       <div className="panel p-4 flex gap-4 items-center">
-        <div className="size-20 shrink-0 rounded-xl overflow-hidden bg-mist"><Poster event={{ poster: t.poster, posterColor: '#0B0B0C', title: t.eventTitle, shortTitle: 'MSB' }} sizes="80px" fit="contain" /></div>
+        <div className="size-20 shrink-0 rounded-xl overflow-hidden bg-mist"><Poster event={{ poster: t.poster, title: t.eventTitle, shortTitle: 'MSB' }} sizes="80px" fit="contain" /></div>
         <div className="min-w-0">
           <p className="font-bold break-any">{t.eventTitle}</p>
           <p className="text-sm text-ink-soft num">{longDate(t.eventStartsAt)}</p>

@@ -328,9 +328,6 @@ export default function EventEditor() {
             <Field id="poster" label="Poster link" error={errors.poster}>
               <input id="poster" type="url" inputMode="url" className="field" value={ev.poster} onChange={(e) => set({ poster: e.target.value })} placeholder="https://res.cloudinary.com/…" {...err('poster')} />
             </Field>
-            <Field id="pcolor" label="Poster colour" help="Used when there is no poster.">
-              <input id="pcolor" type="color" className="h-12 w-24 rounded-xl border border-ink/25" value={ev.posterColor} onChange={(e) => set({ posterColor: e.target.value.toUpperCase() })} aria-describedby="pcolor-help" />
-            </Field>
           </div>
         </section>
 

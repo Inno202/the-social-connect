@@ -20,7 +20,8 @@ export function eventPayload(e: MsbEvent) {
     town: e.town.trim(),
     mapQuery: e.mapQuery.trim(),
     poster: e.poster.trim(),
-    posterColor: e.posterColor,
+    // No longer chosen in the editor; kept so events stay valid under the database rules.
+    posterColor: /^#[0-9A-Fa-f]{6}$/.test(e.posterColor || '') ? e.posterColor : '#0B0B0C',
     is18Plus: e.is18Plus,
     description: e.description.trim(),
     houseRules: e.houseRules.filter(Boolean),

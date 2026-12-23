@@ -67,7 +67,7 @@ function statusOf(t: Ticket) {
   return { label: 'Valid', cls: 'bg-ink text-lime' };
 }
 
-const posterOf = (t: Ticket) => ({ poster: t.poster, posterColor: '#0B0B0C', title: t.eventTitle, shortTitle: 'MSB' });
+const posterOf = (t: Ticket) => ({ poster: t.poster, title: t.eventTitle, shortTitle: 'MSB' });
 
 /** A ticket in the list: the whole poster (never cropped), the details, and a small QR from 400px wide. */
 function TicketCard({ t, onOpen }: { t: Ticket; onOpen: () => void }) {

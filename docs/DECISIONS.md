@@ -445,3 +445,7 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - Most per order can be 1 to 20 (23 December 2026, at the owner's request; empty still means 10). That matches the
   per-account limit of 20 people per event, which stays as it was: a VIP table still counts the people it admits, so a
   limit above 2 on an 8-seat table can never be reached by one account.
+- No poster colour (24 December 2026, at the owner's request). The event editor no longer asks for a poster colour.
+  An event without a poster shows the same soft grey block as the poster loading state, held still, with the faded
+  Summer Blow logo. At the owner's request every event now uses that faded logo, while its poster loads too. Saved events still carry a posterColor of #0B0B0C so they stay valid under the
+  database rules, which therefore did not change.
