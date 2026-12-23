@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Menu, ShoppingBag, UserRound, X } from 'lucide-react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { LogIn, LogOut, Menu, ShoppingBag, UserRound, X } from 'lucide-react';
 import { Logo } from './Logo';
 import { useCart } from '../lib/cart';
 import { useAuth, can, authHint } from '../lib/auth';
 import { phoneDigits, useSiteContent } from '../lib/content';
-import { useBackClose } from './ui';
+import { toast, useBackClose } from './ui';
 import { posterImg } from '../lib/data';
 import { CookieNotice } from './CookieNotice';
 
@@ -48,7 +48,8 @@ function NoticeBar() {
 export function Header() {
   const cart = useCart();
   const count = cart.reduce((n, l) => n + l.qty, 0);
-  const { user, profile, ready } = useAuth();
+  const { user, profile, ready, signOut } = useAuth();
+  const navigate = useNavigate();
   const [hint] = useState(authHint);
   const prebuilt = typeof window === 'undefined';
   const signedIn = user ? true : ready ? false : !!hint;
@@ -118,7 +119,7 @@ export function Header() {
       </div>
       {open && (
         <nav id="mobile-nav" aria-label="Main" className="xl:hidden border-t border-white/10">
-          {/* Cart and profile stay as icons in the bar; signed out, the menu ends with Sign in. */}
+          {/* Cart and profile stay as icons in the bar; the menu ends with Sign in, or Sign out once signed in. */}
           <ul className="wrap py-2 divide-y divide-white/10">
             {links.map((n) => (
               <li key={n.to} className={n.only}>
@@ -142,8 +143,25 @@ export function Header() {
               <li>
                 <Link to={signInHref} className="flex items-center justify-between gap-3 min-h-[52px] text-sm font-semibold uppercase tracking-[0.16em] text-lime hover:text-white">
                   <span>Sign in</span>
-                  <UserRound className="size-5" aria-hidden />
+                  <LogIn className="size-5" aria-hidden />
                 </Link>
+              </li>
+            )}
+            {signedIn && (
+              <li>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-3 min-h-[52px] text-sm font-semibold uppercase tracking-[0.16em] text-white/80 hover:text-white transition-colors"
+                  onClick={async () => {
+                    setOpen(false);
+                    await signOut();
+                    navigate('/');
+                    toast('You are signed out', 'info');
+                  }}
+                >
+                  <span>Sign out</span>
+                  <LogOut className="size-5" aria-hidden />
+                </button>
               </li>
             )}
           </ul>

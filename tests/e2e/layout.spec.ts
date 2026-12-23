@@ -193,7 +193,7 @@ test('home and events page: event posters are exactly the size of the gallery ph
   }
 });
 
-test('nav bar: Home, Events, News, Gallery, About, Become a vendor, Contact; Sign in as a menu item until signed in, then Ticket history, cart and profile', async ({ browser }) => {
+test('nav bar: Home, Events, News, Gallery, About, Become a vendor, Contact; Sign in as a menu item until signed in, then Ticket history, cart, profile and Sign out', async ({ browser }) => {
   const NAV = ['Home', 'Events', 'News', 'Gallery', 'About', 'Become a vendor', 'Contact'];
   const SIGNED_IN = ['Home', 'Events', 'Ticket history', 'News', 'Gallery', 'About', 'Become a vendor', 'Contact'];
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -245,6 +245,15 @@ test('nav bar: Home, Events, News, Gallery, About, Become a vendor, Contact; Sig
   await expect(p2.locator('#mobile-nav').getByRole('link', { name: 'Ticket history' })).toBeVisible();
   await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toBeVisible();
   await checkLayout(p2, 'menu signed in @360');
+  // Signed in, the menu ends with Sign out (where Sign in was); it signs out and goes home.
+  const out = p2.locator('#mobile-nav').getByRole('button', { name: 'Sign out' });
+  await expect(out).toBeVisible();
+  await p2.screenshot({ path: 'test-results/menu-signout-360.png' });
+  await out.click();
+  await expect(p2).toHaveURL(/\/$/);
+  await expect(p2.getByRole('banner').getByRole('link', { name: 'Profile' })).toHaveCount(0);
+  await p2.getByRole('button', { name: 'Open menu' }).click();
+  await expect(p2.locator('#mobile-nav').getByRole('link').last()).toHaveText('Sign in');
   await phone2.close();
 });
 

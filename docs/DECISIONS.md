@@ -430,3 +430,6 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   with "INTERNAL ASSERTION FAILED", and because it has stopped, the error log could not record it either). Now one tab
   keeps the offline copy and any other tab uses memory. As a safety net, if the database client still stops, the page
   quietly reloads once when it is next on screen, and the error screen does the same instead of showing the error.
+- Phone menu Sign out (23 December 2026): signed in, the menu ends with Sign out where Sign in was (arrow out of a
+  door; Sign in has the arrow going in). It is white like other items so it does not look like the current page, and
+  it signs out, goes to Home and says "You are signed out". Profile keeps its own Sign out.
