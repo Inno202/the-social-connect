@@ -41,6 +41,11 @@ export interface TicketType {
   /** The release that must sell out before this one opens. */
   prevId: string | null;
   comingSoon: boolean;
+  /** Most that can be bought in one order (1 to 10); 0 means the usual 10. */
+  maxPerOrder: number;
+  /** Timed special: a lower price that applies until `specialEndsAt` (ISO), then the normal price again. */
+  specialPrice: number | null;
+  specialEndsAt: string | null;
   lastOrderId?: string;
 }
 

@@ -1,6 +1,6 @@
 import { doc, collection, getDoc, runTransaction, serverTimestamp, type Firestore } from 'firebase/firestore';
 import { toEvent, toType } from './data';
-import { releaseState, isPast } from './eventState';
+import { releaseState, isPast, currentPrice, perOrderLimit, specialOn } from './eventState';
 import { packGuests } from './ticket';
 import { appliesTo, promoProblem, toPromo, unitPrice } from './promo';
 import type { CartLine } from './types';
@@ -27,9 +27,10 @@ export async function issueLine(
   promoCode: string | null = null,
 ): Promise<{ orderId: string; tickets: number; already?: boolean }> {
   let seats = 1;
+  let special = false;
   try {
     try {
-      return await issueOnce(db, uid, holderName, line, guestNames, orderId, 'table', (n) => { seats = n; }, promoCode);
+      return await issueOnce(db, uid, holderName, line, guestNames, orderId, 'table', (n, sp) => { seats = n; special = Boolean(sp); }, promoCode);
     } catch (e) {
       // Database rules from before 22 December 2026 accept a table only as one ticket per seat. Until the new rules are
       // published, a table is issued that way, so table sales never stop whichever goes live first.
@@ -38,6 +39,9 @@ export async function issueLine(
       throw e;
     }
   } catch (e) {
+    // The special ended between reading the price and the database checking it (it goes by the server's clock).
+    if (special && (e as { code?: string }).code === 'permission-denied')
+      throw new CheckoutError('The special price has just ended. Your cart now shows the normal price: check out again to buy at that price.');
     if (promoCode && (e as { code?: string }).code === 'permission-denied')
       throw new CheckoutError(`The promo code ${promoCode} could not be used for this ticket. Remove it in your cart and try again.`);
     throw e;
@@ -46,7 +50,7 @@ export async function issueLine(
 
 async function issueOnce(
   db: Firestore, uid: string, holderName: string, line: CartLine, guestNames: string[], orderId: string,
-  tables: 'table' | 'seat', seen: (seats: number) => void, promoCode: string | null,
+  tables: 'table' | 'seat', seen: (seats: number, special?: boolean) => void, promoCode: string | null,
 ): Promise<{ orderId: string; tickets: number; already?: boolean }> {
   const orderRef = doc(db, 'orders', orderId);
   const eventRef = doc(db, 'events', line.eventId);
@@ -72,7 +76,9 @@ async function issueOnce(
     if (!evSnap.exists() || !typeSnap.exists()) throw new CheckoutError('This ticket is no longer available.');
     const ev = toEvent(evSnap.id, evSnap.data());
     const type = toType(typeSnap.id, typeSnap.data());
-    seen(type.seats);
+    seen(type.seats, specialOn(type));
+    const limit = perOrderLimit(type);
+    if (line.qty > limit) throw new CheckoutError(`${type.name}: up to ${limit} per order. Lower the number in your cart.`);
     if (ev.sellMode !== 'site' || ev.status !== 'published' || isPast(ev)) throw new CheckoutError(`${ev.title} is not on sale here.`);
 
     let prev = null;
@@ -97,7 +103,8 @@ async function issueOnce(
         promo = p;
       }
     }
-    const price = unitPrice(type.price, promo);
+    const salePrice = currentPrice(type); // the timed special until it ends, then the normal price
+    const price = unitPrice(salePrice, promo);
 
     const ticketCount = line.qty * type.seats;
     const held = holdSnap.exists() ? (holdSnap.data().count as number) : 0;
@@ -114,10 +121,10 @@ async function issueOnce(
       ticketCount,
       payment: 'none',
       createdAt: serverTimestamp(),
-      ...(promo ? { promo: promo.code, fullPrice: type.price } : {}),
+      ...(promo ? { promo: promo.code, fullPrice: salePrice } : {}),
     });
     if (promo && promoRef)
-      tx.update(promoRef, { used: promo.used + line.qty, given: promo.given + (type.price - price) * line.qty, lastOrderId: orderId });
+      tx.update(promoRef, { used: promo.used + line.qty, given: promo.given + (salePrice - price) * line.qty, lastOrderId: orderId });
     tx.update(typeRef, { sold: type.sold + line.qty, lastOrderId: orderId });
     tx.set(holdingRef, { uid, eventId: ev.id, count: held + ticketCount, lastOrderId: orderId });
     const base = {

@@ -434,3 +434,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   door; Sign in has the arrow going in). It is white like other items so it does not look like the current page, and
   it asks "Sign out?" first (Cancel or Sign out), then signs out, goes to Home and says "You are signed out".
   Profile keeps its own Sign out, which asks the same question.
+- Most per order and timed specials (23 December 2026). Each ticket type can have "Most per order" (1 to 10; empty
+  means the usual 10) and a timed special (a lower price and an end date and time, South African time). Buyers see the
+  special price, the normal price crossed out and "Special price · ends in …", which ticks down and switches back to
+  the normal price on its own. The database rules enforce both: an order over the limit is refused, and an order is
+  accepted only at the special price before the end and the normal price after it, by the server's clock (a buyer's
+  phone clock cannot extend a special). A promo code comes off the special price. Savings lines now read "You save R…"
+  because they include specials. Rules and site can go live in either order: unset options are left out of the saved
+  ticket type, so the old rules still accept it, and a special can only be saved once the new rules are live.

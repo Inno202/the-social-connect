@@ -83,14 +83,20 @@ service cloud.firestore {
     }
 
     function validType(d) {
-      return d.keys().hasOnly(['group', 'name', 'price', 'seats', 'includes', 'capacity', 'sold', 'order', 'prevId', 'comingSoon', 'lastOrderId'])
+      return d.keys().hasOnly(['group', 'name', 'price', 'seats', 'includes', 'capacity', 'sold', 'order', 'prevId', 'comingSoon', 'lastOrderId',
+          'maxPerOrder', 'specialPrice', 'specialEndsAt'])
         && str(d.group, 1, 40) && str(d.name, 1, 80)
         && d.price is int && d.price >= 0 && d.price <= 100000
         && d.seats is int && d.seats >= 1 && d.seats <= 20
         && strList(d.includes, 12)
         && d.capacity is int && d.capacity >= 0 && d.capacity <= 100000
         && d.order is int && (d.prevId == null || d.prevId is string)
-        && d.comingSoon is bool;
+        && d.comingSoon is bool
+        // Most per order: 1 to 10, or 0 for the usual 10.
+        && (d.get('maxPerOrder', 0) is int && d.get('maxPerOrder', 0) >= 0 && d.get('maxPerOrder', 0) <= 10)
+        // Timed special: a lower price with an end time, or neither.
+        && ((d.get('specialPrice', null) == null && d.get('specialEndsAt', null) == null)
+          || (d.specialPrice is int && d.specialPrice >= 0 && d.specialPrice < d.price && d.specialEndsAt is timestamp));
     }
 
     match /events/{eventId} {
@@ -165,6 +171,17 @@ service cloud.firestore {
     // ---------- Orders, holdings and tickets ----------
     function typeDoc(eventId, typeId) { return /databases/$(database)/documents/events/$(eventId)/ticketTypes/$(typeId); }
 
+    // The price a ticket sells at right now: its timed special until the special's end (by the server's clock), then
+    // its normal price. Same as currentPrice in src/lib/eventState.ts.
+    function salePrice(t) {
+      return (t.get('specialPrice', null) != null && t.get('specialEndsAt', null) != null && request.time < t.specialEndsAt)
+        ? t.specialPrice : t.price;
+    }
+    // Most of one ticket type in a single order (set per ticket type, else 10).
+    function perOrder(t) {
+      return t.get('maxPerOrder', 0) > 0 ? t.maxPerOrder : 10;
+    }
+
     // The price of one ticket with a promo code: whole rands, rounded in the buyer's favour (same sums as src/lib/promo.ts).
     function promoUnit(price, p) {
       return p.kind == 'percent' ? price - math.floor(price * p.value / 100) : (price > p.value ? price - p.value : 0);
@@ -179,8 +196,8 @@ service cloud.firestore {
         && (p.endsAt == null || request.time < p.endsAt)
         && (p.typeIds.size() == 0 || d.typeId in p.typeIds)
         && (p.maxUses == 0 || p.used + d.qty <= p.maxUses)
-        && d.fullPrice == t.price
-        && d.price == promoUnit(t.price, p)
+        && d.fullPrice == salePrice(t)
+        && d.price == promoUnit(salePrice(t), p)
         && getAfter(path).data.lastOrderId == orderId
         && getAfter(path).data.used == p.used + d.qty;
     }
@@ -196,8 +213,8 @@ service cloud.firestore {
         && d.keys().hasOnly(['uid', 'eventId', 'typeId', 'qty', 'price', 'total', 'ticketCount', 'payment', 'createdAt', 'promo', 'fullPrice'])
         && d.uid == request.auth.uid
         && d.eventId is string && d.typeId is string
-        && d.qty is int && d.qty >= 1 && d.qty <= 10
-        && (('promo' in d) ? promoOrder(orderId, d, t) : (d.price == t.price && !('fullPrice' in d)))
+        && d.qty is int && d.qty >= 1 && d.qty <= perOrder(t)
+        && (('promo' in d) ? promoOrder(orderId, d, t) : (d.price == salePrice(t) && !('fullPrice' in d)))
         && d.total == d.price * d.qty
         && d.ticketCount == d.qty * t.seats
         && d.payment == 'none'

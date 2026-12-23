@@ -4,8 +4,9 @@ import { ArrowRight, ChevronDown } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Poster } from '../components/Poster';
 import { Skeleton, confirmAction, toast } from '../components/ui';
-import { useCart, cart, MAX_PER_LINE } from '../lib/cart';
-import { releaseState, remaining } from '../lib/eventState';
+import { useCart, cart } from '../lib/cart';
+import { currentPrice, perOrderLimit, releaseState, remaining } from '../lib/eventState';
+import { SpecialNote, useNow } from '../components/Special';
 import { useEvents } from '../lib/data';
 import { longDate, rands, randsPlain } from '../lib/format';
 import { useAuth } from '../lib/auth';
@@ -17,13 +18,14 @@ import { appliesTo, unitPrice, usePromos } from '../lib/promo';
 import type { MsbEvent, TicketType } from '../lib/types';
 
 /** One cart line with its price: "price" is per ticket after any promo code, "promo" the code that applies to it. */
-export interface PricedLine { event: MsbEvent; type: TicketType; qty: number; price: number; promo: string | null }
+export interface PricedLine { event: MsbEvent; type: TicketType; qty: number; price: number; promo: string | null; now: number }
 
 export function usePricedCart() {
   const lines = useCart();
   const { events, loading } = useEvents();
   const applied = usePromos();
   useFreshPromos(lines.map((l) => l.eventId));
+  const now = useNow((events ?? []).filter((e) => lines.some((l) => l.eventId === e.id)).flatMap((e) => e.ticketTypes ?? []));
   const priced: PricedLine[] = [];
   const missing: typeof lines = [];
   lines.forEach((l) => {
@@ -31,7 +33,7 @@ export function usePricedCart() {
     const type = event?.ticketTypes?.find((t) => t.id === l.typeId);
     const p = applied[l.eventId];
     const promo = p && type && appliesTo(p, type.id) ? p.code : null;
-    if (event && type) priced.push({ event, type, qty: l.qty, price: unitPrice(type.price, promo ? p : null), promo });
+    if (event && type) priced.push({ event, type, qty: l.qty, price: unitPrice(currentPrice(type, now), promo ? p : null), promo, now });
     else missing.push(l);
   });
   const byEvent: { event: MsbEvent; lines: PricedLine[] }[] = [];
@@ -41,6 +43,7 @@ export function usePricedCart() {
     g.lines.push(p);
   });
   const total = priced.reduce((n, p) => n + p.price * p.qty, 0);
+  // Savings from specials and promo codes together, against the normal price.
   const saved = priced.reduce((n, p) => n + (p.type.price - p.price) * p.qty, 0);
   // One ticket per item: a VIP table is one ticket that lets the whole table in.
   const tickets = priced.reduce((n, p) => n + p.qty, 0);
@@ -53,9 +56,10 @@ export function usePricedCart() {
  * step's limit: 10 a line, never more than are left, and only while that release is on sale (otherwise it can only
  * go down).
  */
-function CartLine({ line: { event, type, qty, price, promo } }: { line: PricedLine }) {
+function CartLine({ line: { event, type, qty, price, promo, now } }: { line: PricedLine }) {
   const [picking, setPicking] = useState(false);
-  const max = releaseState(type, event.ticketTypes ?? []) === 'on_sale' ? Math.min(MAX_PER_LINE, remaining(type)) : qty;
+  const limit = perOrderLimit(type);
+  const max = releaseState(type, event.ticketTypes ?? []) === 'on_sale' ? Math.min(limit, remaining(type)) : qty;
   const remove = () => { cart.set(event.id, type.id, 0); toast(`${type.name} removed from your cart`, 'info'); };
   return (
     <li>
@@ -63,8 +67,10 @@ function CartLine({ line: { event, type, qty, price, promo } }: { line: PricedLi
         <div className="px-5 sm:px-6 py-4">
           <p className="font-semibold break-any">{type.group}: {type.name}</p>
           <p className="text-sm text-ink-soft num">
-            {rands(price)} each{promo && <> <s aria-label={`was ${rands(type.price)}`}>{rands(type.price)}</s> with {promo}</>}{type.seats > 1 ? ` · ${qty === 1 ? 'one ticket' : `${qty} tickets`}, admits ${type.seats}${qty > 1 ? ' each' : ''}` : ''}
+            {rands(price)} each{price < type.price && <> <s aria-label={`was ${rands(type.price)}`}>{rands(type.price)}</s>{promo && <> with {promo}</>}</>}{type.seats > 1 ? ` · ${qty === 1 ? 'one ticket' : `${qty} tickets`}, admits ${type.seats}${qty > 1 ? ' each' : ''}` : ''}
           </p>
+          <SpecialNote type={type} now={now} className="mt-1" />
+          {qty > limit && <p className="mt-1 text-sm font-semibold text-danger num">Up to {limit} per order. Lower the number to check out.</p>}
           <div className="mt-2 flex items-center justify-between gap-3">
             <button type="button" className="-ml-2 inline-flex min-h-[44px] items-center gap-1 rounded-full px-2 font-semibold hover:bg-mist" aria-haspopup="dialog" aria-label={`Quantity: ${qty}. Change ${type.name}`} onClick={() => setPicking(true)}>
               Qty <span className="num">{qty}</span> <ChevronDown className="size-4" aria-hidden />
@@ -128,7 +134,7 @@ export default function Cart() {
               <p className="font-semibold">Total <span className="text-ink-soft font-normal num">({tickets} {tickets === 1 ? 'ticket' : 'tickets'})</span></p>
               <p className="t-section num">{total === 0 ? 'Free' : randsPlain(total)}</p>
             </div>
-            {saved > 0 && <p className="mt-1 text-sm font-semibold text-leaf-deep text-right num">You save {randsPlain(saved)} with your promo code</p>}
+            {saved > 0 && <p className="mt-1 text-sm font-semibold text-leaf-deep text-right num">You save {randsPlain(saved)}</p>}
             <p className="mt-3 text-sm text-ink-soft">{user ? 'No payment is taken on this site yet. Checkout issues your tickets without charging you.' : 'You need to sign in to check out, so your tickets are saved to your account. No payment is taken on this site yet.'}</p>
             <div className="even-row [--even-min:11rem] mt-5">
             <button type="button" className="btn btn-primary btn-lg" onClick={() => nav(user ? '/checkout' : '/account?next=/checkout')}>

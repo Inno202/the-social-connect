@@ -56,6 +56,9 @@ export function toType(id: string, d: DocumentData): TicketType {
     order: d.order ?? 0,
     prevId: d.prevId ?? null,
     comingSoon: Boolean(d.comingSoon),
+    maxPerOrder: typeof d.maxPerOrder === 'number' ? d.maxPerOrder : 0,
+    specialPrice: typeof d.specialPrice === 'number' ? d.specialPrice : null,
+    specialEndsAt: d.specialEndsAt?.toDate ? d.specialEndsAt.toDate().toISOString() : typeof d.specialEndsAt === 'string' ? d.specialEndsAt : null,
     lastOrderId: d.lastOrderId,
   };
 }

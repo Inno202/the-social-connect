@@ -7,7 +7,7 @@ import { admitLine, admitsOf, admittedOf, guestList, leftOf, packGuests, tableNo
 import events from '../../src/data/events.json';
 import type { MsbEvent, Ticket, TicketType } from '../../src/lib/types';
 
-const T = (o: Partial<TicketType>): TicketType => ({ id: 'x', group: 'General', name: 'n', price: 200, seats: 1, includes: [], capacity: 10, sold: 0, order: 1, prevId: null, comingSoon: false, ...o });
+const T = (o: Partial<TicketType>): TicketType => ({ id: 'x', group: 'General', name: 'n', price: 200, seats: 1, includes: [], capacity: 10, sold: 0, order: 1, prevId: null, comingSoon: false, maxPerOrder: 0, specialPrice: null, specialEndsAt: null, ...o });
 const all = events as unknown as MsbEvent[];
 const today = new Date('2026-11-24T12:00:00+02:00').getTime();
 

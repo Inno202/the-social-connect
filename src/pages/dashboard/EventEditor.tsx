@@ -11,7 +11,7 @@ import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage 
 import { rands } from '../../lib/format';
 import { CATEGORY_LABEL, type Category, type MsbEvent, type TicketType } from '../../lib/types';
 import { loadPromos, saveEvent, savePromos, slugify } from './adminData';
-import { PromoEditor, PromoSection } from './PromoCodes';
+import { PromoEditor, PromoSection, endText, fromLocal, toLocal } from './PromoCodes';
 import type { Promo } from '../../lib/promo';
 import { useMediaVersion } from '../../lib/media';
 
@@ -23,6 +23,7 @@ const blankEvent = (): MsbEvent => ({
 
 const blankType = (order: number): TicketType => ({
   id: `t${Math.random().toString(36).slice(2, 8)}`, group: 'General', name: '', price: 0, seats: 1, includes: [], capacity: 100, sold: 0, order, prevId: null, comingSoon: false,
+  maxPerOrder: 0, specialPrice: null, specialEndsAt: null,
 });
 
 const splitDate = (iso: string) => ({ date: iso.slice(0, 10), time: iso.slice(11, 16) });
@@ -43,9 +44,13 @@ function Field({ id, label, children, help, error, className = '' }: { id: strin
 function TicketTypeDialog({ value, all, onSave, onClose }: { value: TicketType | null; all: TicketType[]; onSave: (t: TicketType) => void; onClose: () => void }) {
   const [t, setT] = useState<TicketType | null>(value);
   const [err, setErr] = useState('');
-  useEffect(() => { setT(value); setErr(''); }, [value]);
+  const [specialErr, setSpecialErr] = useState<Record<string, string>>({});
+  const [special, setSpecial] = useState(false);
+  useEffect(() => { setT(value); setErr(''); setSpecialErr({}); setSpecial(!!value && value.specialPrice != null); }, [value]);
   const set = (p: Partial<TicketType>) => t && setT({ ...t, ...p });
   const includes = t ? t.includes.join('\n') : '';
+  const local = toLocal(t?.specialEndsAt ?? null);
+  const [endDate, endTime] = [local.slice(0, 10), local.slice(11, 16)];
   return (
     <Dialog
       open={!!value}
@@ -73,7 +78,19 @@ function TicketTypeDialog({ value, all, onSave, onClose }: { value: TicketType |
           onSubmit={(e) => {
             e.preventDefault();
             if (!t.name.trim()) { setErr('Name this ticket type, for example “1st release”.'); document.getElementById('tt-name')?.focus(); return; }
-            onSave({ ...t, name: t.name.trim(), group: t.group.trim() || 'General', includes: lines(includes) });
+            const se: Record<string, string> = {};
+            if (special) {
+              if (t.specialPrice == null) se.price = 'Enter the special price.';
+              else if (t.specialPrice >= t.price) se.price = `The special must be lower than the normal price (${rands(t.price)}).`;
+              if (!t.specialEndsAt) se.end = 'Choose when the special ends.';
+              else if (Date.parse(t.specialEndsAt) <= Date.now()) se.end = 'That time has already passed. Choose a later end.';
+            }
+            setSpecialErr(se);
+            if (Object.keys(se).length) { document.getElementById(se.price ? 'tt-special' : 'tt-special-end')?.focus(); return; }
+            onSave({
+              ...t, name: t.name.trim(), group: t.group.trim() || 'General', includes: lines(includes),
+              ...(special ? {} : { specialPrice: null, specialEndsAt: null }),
+            });
           }}
         >
           <Field id="tt-group" label="Group" help="Tickets are grouped under this heading, for example General, VIP tables or Children.">
@@ -112,6 +129,35 @@ function TicketTypeDialog({ value, all, onSave, onClose }: { value: TicketType |
             <input type="checkbox" className="check" checked={t.comingSoon} onChange={(e) => set({ comingSoon: e.target.checked })} />
             <span>Show as “Coming soon” (not on sale yet)</span>
           </label>
+          <div className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-x-4 items-start">
+            <Field id="tt-max" label="Most per order">
+              <NumberField id="tt-max" min={1} max={10} allowEmpty value={t.maxPerOrder > 0 ? t.maxPerOrder : null} onChange={(n) => set({ maxPerOrder: n ?? 0 })} aria-describedby="tt-max-help" />
+            </Field>
+            <p id="tt-max-help" className="field-help sm:mt-9">How many one buyer can get in a single order, 1 to 10. Leave empty for the usual 10.</p>
+          </div>
+          <fieldset className="space-y-4">
+            <legend className="sr-only">Timed special</legend>
+            <label className="check-row">
+              <input type="checkbox" className="check" checked={special} onChange={(e) => { setSpecial(e.target.checked); setSpecialErr({}); }} />
+              <span>Run a timed special</span>
+            </label>
+            {special && (
+              <>
+                <p className="field-help -mt-2">Buyers see the special price, the normal price crossed out, and how long is left. When the time runs out the normal price comes back by itself.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-[9rem_1fr_11rem] gap-3 items-start">
+                  <Field id="tt-special" label="Special price (R)" error={specialErr.price}>
+                    <NumberField id="tt-special" min={0} max={100000} allowEmpty value={t.specialPrice} onChange={(n) => { set({ specialPrice: n }); setSpecialErr((x) => ({ ...x, price: '' })); }} aria-invalid={!!specialErr.price} aria-describedby={specialErr.price ? 'tt-special-err' : undefined} />
+                  </Field>
+                  <Field id="tt-special-end" label="Ends on" error={specialErr.end}>
+                    <input id="tt-special-end" type="date" className="field" value={endDate} onChange={(e) => { set({ specialEndsAt: fromLocal(e.target.value, endTime) }); setSpecialErr((x) => ({ ...x, end: '' })); }} aria-invalid={!!specialErr.end} aria-describedby={specialErr.end ? 'tt-special-end-err' : undefined} />
+                  </Field>
+                  <Field id="tt-special-time" label="At">
+                    <input id="tt-special-time" type="time" className="field" value={endTime} disabled={!endDate} onChange={(e) => set({ specialEndsAt: fromLocal(endDate, e.target.value) })} />
+                  </Field>
+                </div>
+              </>
+            )}
+          </fieldset>
         </form>
       )}
     </Dialog>
@@ -339,7 +385,12 @@ export default function EventEditor() {
                 <li key={t.id} className="rounded-2xl border border-line p-3 pl-4 flex items-center gap-2">
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold break-any">{t.group}: {t.name || 'unnamed'}</p>
-                    <p className="text-sm text-ink-soft num">{rands(t.price)}{t.seats > 1 ? ` · admits ${t.seats}` : ''} · {t.sold}/{t.capacity} sold{t.comingSoon ? ' · coming soon' : ''}</p>
+                    <p className="text-sm text-ink-soft num">{rands(t.price)}{t.seats > 1 ? ` · admits ${t.seats}` : ''} · {t.sold}/{t.capacity} sold{t.comingSoon ? ' · coming soon' : ''}{t.maxPerOrder > 0 ? ` · up to ${t.maxPerOrder} per order` : ''}</p>
+                    {t.specialPrice != null && t.specialEndsAt && (
+                      <p className="text-sm font-semibold text-leaf-deep num">
+                        {Date.parse(t.specialEndsAt) > Date.now() ? `Special ${rands(t.specialPrice)} until ${endText(t.specialEndsAt)}` : `Special ${rands(t.specialPrice)} ended ${endText(t.specialEndsAt)}`}
+                      </p>
+                    )}
                   </div>
                   <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Edit ${t.name || 'ticket type'}`} onClick={() => setEditingType(t)}><Pencil aria-hidden /></button>
                   <button type="button" className="icon-btn icon-btn-danger" aria-label={`Remove ${t.name || 'ticket type'}`} disabled={t.sold > 0} title={t.sold > 0 ? 'Tickets of this type were sold' : undefined} onClick={() => setTypes(types.filter((x) => x.id !== t.id))}><Trash2 aria-hidden /></button>

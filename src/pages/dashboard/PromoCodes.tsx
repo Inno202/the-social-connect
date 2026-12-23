@@ -9,9 +9,9 @@ export const blankPromo = (): Promo => ({ code: '', kind: 'percent', value: 10, 
 
 // Dates are typed in South African time (UTC+2, no daylight saving).
 const SAST = 2 * 3600e3;
-const toLocal = (iso: string | null) => (iso ? new Date(Date.parse(iso) + SAST).toISOString().slice(0, 16) : '');
-const fromLocal = (date: string, time: string) => (date ? new Date(`${date}T${time || '23:59'}:00+02:00`).toISOString() : null);
-const endText = (iso: string) => new Date(iso).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const toLocal = (iso: string | null) => (iso ? new Date(Date.parse(iso) + SAST).toISOString().slice(0, 16) : '');
+export const fromLocal = (date: string, time: string) => (date ? new Date(`${date}T${time || '23:59'}:00+02:00`).toISOString() : null);
+export const endText = (iso: string) => new Date(iso).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** Short state for the staff list: what a buyer would meet today. */
 function promoStatus(p: Promo): string {

@@ -23,6 +23,17 @@ export default function Reports() {
   const [eventId, setEventId] = useState('');
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [codes, setCodes] = useState<Promo[]>([]);
+  // What the orders came to (null until read, or if they cannot be read): the real figure once specials and codes apply.
+  const [ordersTotal, setOrdersTotal] = useState<number | null>(null);
+  useEffect(() => {
+    if (!db || !eventId) return;
+    setOrdersTotal(null);
+    return onSnapshot(
+      query(collection(db, 'orders'), where('eventId', '==', eventId)),
+      (s) => setOrdersTotal(s.docs.reduce((n, d) => n + (Number(d.data().total) || 0), 0)),
+      () => setOrdersTotal(null),
+    );
+  }, [eventId]);
   useEffect(() => { if (!eventId && sold[0]) setEventId(sold[0].id); }, [sold, eventId]);
   useEffect(() => {
     if (!db || !eventId) return;
@@ -47,7 +58,8 @@ export default function Reports() {
   const issued = tickets?.filter((t) => !(t.status === 'cancelled' && t.transferredTo)).length ?? 0;
   // Full price of everything sold, less what promo codes took off.
   const given = codes.reduce((n, c) => n + c.given, 0);
-  const value = types.reduce((n, t) => n + t.price * t.sold, 0) - given;
+  const fullValue = types.reduce((n, t) => n + t.price * t.sold, 0);
+  const value = ordersTotal ?? fullValue - given;
 
   function exportCsv() {
     if (!tickets || !ev) return;
@@ -85,7 +97,7 @@ export default function Reports() {
               ['Tickets issued', tickets ? String(issued) : '…'],
               ['People scanned in', tickets ? String(peopleIn) : '…'],
               ['People still to arrive', tickets ? String(toCome) : '…'],
-              [given ? 'Ticket value after promo codes (not charged)' : 'Ticket value (not charged)', randsPlain(value)],
+              [value < fullValue ? 'Ticket value after specials and promo codes (not charged)' : 'Ticket value (not charged)', randsPlain(value)],
             ].map(([k, v]) => (
               <div key={k} className="panel p-5 flex flex-col min-w-0"><p className="text-sm text-ink-soft">{k}</p><p className="t-section mt-auto pt-1 num break-any">{v}</p></div>
             ))}

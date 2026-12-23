@@ -10,6 +10,7 @@ import { db } from '../lib/firebase';
 import { cart, useCart } from '../lib/cart';
 import { promos } from '../lib/promo';
 import { issueLine, newOrderId, CheckoutError } from '../lib/checkout';
+import { perOrderLimit } from '../lib/eventState';
 import { reportError } from '../lib/errorLog';
 import { withQueue, QueueLeft, QueueTimeout, type WaitInfo } from '../lib/queue';
 import { WaitingRoom } from '../components/WaitingRoom';
@@ -28,7 +29,7 @@ function Summary({ priced, total, saved, tickets }: { priced: PricedLine[]; tota
             <span className="min-w-0">
               <span className="block font-semibold break-any">{p.event.shortTitle}: {p.type.name}</span>
               <span className="text-sm text-ink-soft num">
-                {p.qty} × {rands(p.price)}{p.promo && <> <s aria-label={`was ${rands(p.type.price)}`}>{rands(p.type.price)}</s> with {p.promo}</>}
+                {p.qty} × {rands(p.price)}{p.price < p.type.price && <> <s aria-label={`was ${rands(p.type.price)}`}>{rands(p.type.price)}</s>{p.promo ? <> with {p.promo}</> : ' special'}</>}
                 {p.type.seats > 1 ? `, admits ${p.type.seats}${p.qty > 1 ? ' each' : ''}` : ''}
               </span>
             </span>
@@ -40,7 +41,7 @@ function Summary({ priced, total, saved, tickets }: { priced: PricedLine[]; tota
         <span className="font-semibold">Total <span className="font-normal text-ink-soft num">({tickets} {tickets === 1 ? 'ticket' : 'tickets'})</span></span>
         <span className="t-section num">{total === 0 ? 'Free' : randsPlain(total)}</span>
       </div>
-      {saved > 0 && <p className="mt-1 text-sm font-semibold text-leaf-deep text-right num">Promo code saving: {randsPlain(saved)}</p>}
+      {saved > 0 && <p className="mt-1 text-sm font-semibold text-leaf-deep text-right num">You save {randsPlain(saved)}</p>}
       {total > 0 && <p className="mt-1 text-sm text-ink-soft text-right">Charged today: R0</p>}
     </aside>
   );
@@ -94,6 +95,9 @@ export default function Checkout() {
 
   async function confirm() {
     if (!db || !user) return;
+    // A line over its ticket's per-order limit would fail on its own after other lines went through: stop first.
+    const over = priced.find((p) => p.qty > perOrderLimit(p.type));
+    if (over) { toast(`${over.type.name}: up to ${perOrderLimit(over.type)} per order. Lower the number in your cart.`, 'error'); return; }
     const fs = db;
     setBusy(true);
     leave.current = new AbortController();

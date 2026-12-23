@@ -1,4 +1,5 @@
 import type { MsbEvent, TicketType } from './types';
+import { MAX_PER_LINE } from './cart';
 
 export const CLOSE_AFTER_MS = 12 * 60 * 60 * 1000;
 
@@ -59,8 +60,8 @@ export function priceFrom(e: Pick<MsbEvent, 'ticketTypes'>, fmt: (n: number) => 
   const open = all.filter((t) => t.capacity > 0 && releaseState(t, all) === 'on_sale');
   const types = open.length ? open : all;
   const allTables = types.every((t) => t.seats > 1);
-  const min = Math.min(...types.map((t) => t.price));
-  if (types.every((t) => t.price === 0)) return 'Free';
+  const min = Math.min(...types.map((t) => currentPrice(t)));
+  if (types.every((t) => currentPrice(t) === 0)) return 'Free';
   if (allTables) return `Tables from ${fmt(min)}`;
   if (min === 0) return 'Free';
   return `From ${fmt(min)}`;
@@ -82,4 +83,19 @@ export function groupTypes(types: TicketType[]): { group: string; types: TicketT
 
 export function canBuyOnSite(e: MsbEvent, now: number = Date.now()): boolean {
   return e.sellMode === 'site' && e.status === 'published' && !isPast(e, now) && (e.ticketTypes ?? []).some((t) => t.capacity > 0);
+}
+
+/** True while a ticket type's timed special is running. */
+export function specialOn(t: TicketType, now = Date.now()): boolean {
+  return t.specialPrice != null && t.specialEndsAt != null && t.specialPrice < t.price && now < Date.parse(t.specialEndsAt);
+}
+
+/** What one ticket sells for right now: the special price until it ends, then the normal price (same as the database rules). */
+export function currentPrice(t: TicketType, now = Date.now()): number {
+  return specialOn(t, now) ? (t.specialPrice as number) : t.price;
+}
+
+/** Most of this ticket type in one order: the creator's limit, or the usual 10. */
+export function perOrderLimit(t: TicketType): number {
+  return t.maxPerOrder > 0 ? Math.min(t.maxPerOrder, MAX_PER_LINE) : MAX_PER_LINE;
 }

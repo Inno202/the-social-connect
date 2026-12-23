@@ -290,7 +290,7 @@ test('promo codes: staff add one to an event, a buyer redeems it and checks out 
 
   await page.goto('/cart');
   await settle(page, 800);
-  await expect(page.getByText('You save R50 with your promo code')).toBeVisible();
+  await expect(page.getByText('You save R50', { exact: true })).toBeVisible();
   await checkLayout(page, 'cart with promo @360');
   await shot(page, 'promo-cart-phone');
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -298,7 +298,7 @@ test('promo codes: staff add one to an event, a buyer redeems it and checks out 
   await page.getByLabel('Everyone on these tickets is 18 or older.').check();
   await page.getByLabel(/I accept the/).check();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText('Promo code saving: R50')).toBeVisible();
+  await expect(page.getByText('You save R50', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm and get tickets' }).click();
   await expect(page.getByText('Your tickets are')).toBeVisible();
 
@@ -403,4 +403,91 @@ test('cart quantity wheel and slide-to-remove, and leaving Site content with uns
   await leave.getByRole('button', { name: 'Stay' }).click();
   await expect(s).toHaveURL(/\/dashboard\/events\/demo-test-night-2026/);
   await staff.close();
+});
+
+test('most per order and a timed special: staff set them, buyers see the special with its end, the limit holds, checkout charges the special', async ({ browser }) => {
+  // Staff: VIP table for 4 (R3,000): at most 2 per order, R2,500 until tomorrow.
+  const sctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const staff = await sctx.newPage();
+  const staffErrors = watchErrors(staff);
+  await signIn(staff, 'manager@msb.test', undefined, '/dashboard/events/demo-test-night-2026');
+  await settle(staff, 1500);
+  await staff.getByRole('button', { name: 'Edit VIP table for 4' }).click();
+  const dlg = staff.locator('dialog[open]');
+  await dlg.getByLabel('Most per order').fill('2');
+  await dlg.getByLabel('Run a timed special').check();
+  // The special must be lower than the normal price, and have an end.
+  await dlg.getByLabel('Special price (R)').fill('3500');
+  await dlg.getByRole('button', { name: 'Save ticket type' }).click();
+  await expect(dlg.getByText('The special must be lower than the normal price (R3,000).')).toBeVisible();
+  await expect(dlg.getByText('Choose when the special ends.')).toBeVisible();
+  await dlg.getByLabel('Special price (R)').fill('2500');
+  const tomorrow = new Date(Date.now() + 2 * 3600e3 + 864e5).toISOString().slice(0, 10);
+  await dlg.getByLabel('Ends on').fill(tomorrow);
+  await dlg.getByLabel('At', { exact: true }).fill('20:00');
+  await staff.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  await checkLayout(staff, 'ticket type with special @1280');
+  await shot(staff, 'special-editor');
+  await dlg.getByRole('button', { name: 'Save ticket type' }).click();
+  await expect(staff.getByText(/up to 2 per order/)).toBeVisible();
+  await expect(staff.getByText(/Special R2,500 until/)).toBeVisible();
+  await staff.getByRole('button', { name: 'Save event' }).click();
+  await staff.waitForURL(/\/dashboard\/events$/);
+
+  // Buyer: the special price with the normal one crossed out, how long is left, and the limit.
+  const { ctx, page } = await signUp(browser, { ...giver, email: `special${stamp}@msb.test` }, '/events/demo-test-night-2026/tickets');
+  const errors = watchErrors(page);
+  await settle(page, 1000);
+  const card = page.locator('li').filter({ hasText: 'VIP table for 4' }).first();
+  await expect(card.getByText('R2,500')).toBeVisible();
+  await expect(card.locator('s')).toHaveText('R3,000');
+  await expect(card.getByText(/Special price · ends in 1 day/)).toBeVisible();
+  await expect(card.getByText('Up to 2 per order')).toBeVisible();
+  await page.getByRole('button', { name: 'Add one VIP table for 4 table' }).click();
+  await page.getByRole('button', { name: 'Add one more VIP table for 4 table' }).click();
+  await expect(page.getByRole('button', { name: 'Add one more VIP table for 4 table' })).toBeDisabled();
+  await checkLayout(page, 'tickets with special @1280');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await settle(page, 400);
+  await checkLayout(page, 'tickets with special @360');
+  await card.scrollIntoViewIfNeeded();
+  await shot(page, 'special-tickets-phone', false);
+
+  // Cart: R2,500 each, R5,000 for two, R1,000 saved; the wheel stops at 2.
+  await page.goto('/cart');
+  await settle(page, 1000);
+  await expect(page.getByText('R5,000').first()).toBeVisible();
+  await expect(page.getByText('You save R1,000', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Special price · ends in/)).toBeVisible();
+  await page.getByRole('button', { name: /^Quantity: 2\. Change VIP table for 4/ }).click();
+  await expect(page.locator('dialog[open]').getByRole('option', { name: '3' })).toHaveCount(0);
+  await page.locator('dialog[open]').getByRole('option', { name: '1' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
+  await checkLayout(page, 'cart with special @360');
+  await shot(page, 'special-cart-phone');
+
+  // Checkout charges the special price (the database rules check it).
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'Checkout' }).click();
+  await page.getByLabel('Everyone on these tickets is 18 or older.').check();
+  await page.getByLabel(/I accept the/).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText(/1 × R2,500 R3,000 special/)).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm and get tickets' }).click();
+  await expect(page.getByText('Your tickets are')).toBeVisible();
+
+  // Staff: switch both off again, so the demo event is as it was for other tests.
+  await staff.goto('/dashboard/events/demo-test-night-2026');
+  await settle(staff, 1500);
+  await staff.getByRole('button', { name: 'Edit VIP table for 4' }).click();
+  await dlg.getByLabel('Most per order').fill('');
+  await dlg.getByLabel('Run a timed special').uncheck();
+  await dlg.getByRole('button', { name: 'Save ticket type' }).click();
+  await expect(staff.getByText(/Special R2,500/)).toHaveCount(0);
+  await staff.getByRole('button', { name: 'Save event' }).click();
+  await staff.waitForURL(/\/dashboard\/events$/);
+  expect(errors).toEqual([]);
+  expect(staffErrors).toEqual([]);
+  await ctx.close();
+  await sctx.close();
 });

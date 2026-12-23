@@ -784,3 +784,60 @@ describe('waiting lists', () => {
     await assertFails(setDoc(doc(as('bob'), 'notify', 'ev_bob'), { ...base, uid: 'bob', email: 'bob@test.msb', kind: 'vip' }));
   });
 });
+
+describe('most per order and timed specials (23 December 2026)', () => {
+  const setType = async (over: Record<string, unknown>) =>
+    env.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore() as unknown as Firestore, 'events', 'ev', 'ticketTypes', 'r2'), over); });
+  const readOrder = async (id: string) => {
+    let data: Record<string, unknown> | undefined;
+    await env.withSecurityRulesDisabled(async (ctx) => { data = (await getDoc(doc(ctx.firestore() as unknown as Firestore, 'orders', id))).data(); });
+    return data!;
+  };
+
+  it('a ticket type limited to 4 per order refuses 5, in checkout and in a hand-built order', async () => {
+    await setType({ maxPerOrder: 4 });
+    await expect(issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 5 }, [], 'limitorder0000000001')).rejects.toThrow(/up to 4 per order/);
+    await assertFails(forgedOrder(as('alice'), 'alice', { order: { qty: 5 } }).batch.commit());
+    await assertSucceeds(forgedOrder(as('alice'), 'alice', { order: { qty: 4 } }).batch.commit());
+  });
+  it('without a limit the usual 10 applies', async () => {
+    await assertFails(forgedOrder(as('alice'), 'alice', { order: { qty: 11 } }).batch.commit());
+    await assertSucceeds(forgedOrder(as('bob'), 'bob', { order: { qty: 10 } }).batch.commit());
+  });
+  it('while a special runs, orders are charged the special price and the normal price is refused', async () => {
+    await setType({ specialPrice: 150, specialEndsAt: Timestamp.fromDate(future(1)) });
+    const res = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 2 }, [], 'specialorder00000001');
+    expect(res.tickets).toBe(2);
+    const o = await readOrder('specialorder00000001');
+    expect([o.price, o.total]).toEqual([150, 300]);
+    await assertFails(forgedOrder(as('bob'), 'bob', { order: { price: 200, total: 200 } }).batch.commit());
+    await assertFails(forgedOrder(as('bob'), 'bob', { order: { price: 100, total: 100 }, ticket: { price: 100 } }).batch.commit());
+  });
+  it('once the special has ended the normal price is back, and the special price is refused', async () => {
+    await setType({ specialPrice: 150, specialEndsAt: Timestamp.fromDate(new Date(now - 60_000)) });
+    await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 1 }, [], 'specialorder00000002');
+    expect((await readOrder('specialorder00000002')).price).toBe(200);
+    await assertFails(forgedOrder(as('bob'), 'bob', { order: { price: 150, total: 150 }, ticket: { price: 150 } }).batch.commit());
+  });
+  it('a promo code comes off the special price', async () => {
+    await setType({ specialPrice: 150, specialEndsAt: Timestamp.fromDate(future(1)) });
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, 'events', 'ev', 'promoCodes', 'TEN'), { kind: 'percent', value: 10, maxUses: 0, used: 0, given: 0, active: true, typeIds: [], endsAt: null });
+    });
+    await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'r2', qty: 1 }, [], 'specialorder00000003', 'TEN');
+    const o = await readOrder('specialorder00000003');
+    expect([o.fullPrice, o.price]).toEqual([150, 135]);
+  });
+  it('staff set a limit and a special; a special must be lower than the price and have an end; limits stay 1 to 10', async () => {
+    const ref = doc(as('manager'), 'events', 'ev', 'ticketTypes', 'r3');
+    const base = type({ name: '3rd release', price: 250, order: 3, prevId: 'r2' });
+    await assertSucceeds(setDoc(ref, { ...base, maxPerOrder: 4, specialPrice: 199, specialEndsAt: Timestamp.fromDate(future(2)) }));
+    await assertSucceeds(setDoc(ref, { ...base, specialPrice: null, specialEndsAt: null }));
+    await assertFails(setDoc(ref, { ...base, specialPrice: 300, specialEndsAt: Timestamp.fromDate(future(2)) }));
+    await assertFails(setDoc(ref, { ...base, specialPrice: 199 }));
+    await assertFails(setDoc(ref, { ...base, specialPrice: 199, specialEndsAt: 'tomorrow' }));
+    await assertFails(setDoc(ref, { ...base, maxPerOrder: 11 }));
+    await assertFails(setDoc(ref, { ...base, maxPerOrder: -1 }));
+    await assertFails(setDoc(doc(as('alice'), 'events', 'ev', 'ticketTypes', 'r3'), { ...base, specialPrice: 1, specialEndsAt: Timestamp.fromDate(future(2)) }));
+  });
+});

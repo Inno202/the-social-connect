@@ -1,4 +1,4 @@
-import { Timestamp, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { Timestamp, collection, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { STATIC_EVENTS, STATIC_GALLERY } from '../../lib/data';
 import { db } from '../../lib/firebase';
 import { closesAt } from '../../lib/eventState';
@@ -37,7 +37,12 @@ export function eventPayload(e: MsbEvent) {
   };
 }
 
-function typePayload(t: TicketType) {
+/** `update`: unset options are deleted rather than written as empty, so a ticket without a limit or special saves
+ *  under the database rules from before 23 December 2026 too (rules and site can go live in either order). */
+function typePayload(t: TicketType, update = false) {
+  const limit = Math.max(0, Math.min(10, Math.round(t.maxPerOrder || 0)));
+  const special = t.specialPrice != null && Boolean(t.specialEndsAt) && t.specialPrice < t.price;
+  const unset = update ? { maxPerOrder: deleteField(), specialPrice: deleteField(), specialEndsAt: deleteField() } : {};
   return {
     group: t.group.trim(),
     name: t.name.trim(),
@@ -48,6 +53,10 @@ function typePayload(t: TicketType) {
     order: Math.round(t.order),
     prevId: t.prevId || null,
     comingSoon: t.comingSoon,
+    ...unset,
+    ...(limit > 0 ? { maxPerOrder: limit } : {}),
+    // A special needs both a lower price and an end time; otherwise it is cleared.
+    ...(special ? { specialPrice: Math.round(t.specialPrice as number), specialEndsAt: Timestamp.fromDate(new Date(t.specialEndsAt as string)) } : {}),
   };
 }
 
@@ -57,7 +66,7 @@ export async function saveEvent(e: MsbEvent, types: TicketType[], existingTypeId
   await setDoc(doc(db, 'events', e.id), eventPayload(e));
   for (const t of types) {
     const ref = doc(db, 'events', e.id, 'ticketTypes', t.id);
-    if (existingTypeIds.includes(t.id)) await updateDoc(ref, typePayload(t));
+    if (existingTypeIds.includes(t.id)) await updateDoc(ref, typePayload(t, true));
     else await setDoc(ref, { ...typePayload(t), sold: 0 });
   }
   for (const id of existingTypeIds.filter((id) => !types.some((t) => t.id === id))) {
@@ -120,6 +129,8 @@ export async function duplicateEvent(e: MsbEvent): Promise<string> {
     b.set(doc(db!, 'events', id, 'ticketTypes', d.id), {
       group: x.group, name: x.name, price: x.price, seats: x.seats, includes: x.includes ?? [], capacity: x.capacity,
       order: x.order, prevId: x.prevId ?? null, comingSoon: Boolean(x.comingSoon), sold: 0,
+      ...(x.maxPerOrder ? { maxPerOrder: x.maxPerOrder } : {}),
+      ...(x.specialPrice != null && x.specialEndsAt ? { specialPrice: x.specialPrice, specialEndsAt: x.specialEndsAt } : {}),
     });
   });
   await b.commit();
