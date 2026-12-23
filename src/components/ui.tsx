@@ -85,11 +85,13 @@ export function Toasts() {
 
 /* ---------------- Native dialog with a fixed header and footer ---------------- */
 export function Dialog({
-  open, onClose, title, children, footer, wide = false, alert = false, labelledBy, initialFocus,
+  open, onClose, title, children, footer, wide = false, alert = false, sheet = false, labelledBy, initialFocus,
 }: {
   open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean;
   /** A short yes/no question styled like the phone's own pop-ups: no close button, no header, no divider. */
   alert?: boolean;
+  /** Like `alert`, but rises from the bottom of a phone screen (a picker such as the cart's quantity wheel). */
+  sheet?: boolean;
   labelledBy?: string; initialFocus?: React.RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -110,12 +112,12 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={`dialog ${wide ? 'dialog-wide' : ''} ${alert ? 'dialog-alert' : ''}`}
+      className={`dialog ${wide ? 'dialog-wide' : ''} ${alert || sheet ? 'dialog-alert' : ''} ${sheet ? 'dialog-sheet' : ''}`}
       aria-labelledby={labelledBy ?? (title ? titleId : undefined)}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
     >
-      {!alert && (
+      {!alert && !sheet && (
         <div className="dialog-head flex items-start justify-between gap-3">
           {title ? <h2 id={titleId} className="t-card min-w-0">{title}</h2> : <span />}
           <button type="button" className="icon-btn icon-btn-ghost -mt-1 -mr-2" onClick={onClose} aria-label="Close"><X aria-hidden /></button>

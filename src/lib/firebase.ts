@@ -4,7 +4,7 @@ import {
   initializeFirestore,
   connectFirestoreEmulator,
   persistentLocalCache,
-  persistentMultipleTabManager,
+  persistentSingleTabManager,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -51,9 +51,11 @@ if (firebaseReady) {
         },
   );
   auth = getAuth(app);
-  // Tickets and the scanner's ticket list are kept on the device so they open without signal.
+  // Tickets and the scanner's ticket list are kept on the device so they open without signal. One tab holds that copy;
+  // others use memory. (Sharing it between tabs broke when a phone paused the tab for a few minutes: on return the
+  // database stopped with "INTERNAL ASSERTION FAILED" and the page showed "Something went wrong".)
   db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    localCache: persistentLocalCache({ tabManager: persistentSingleTabManager({}) }),
   });
   if (useEmulators) {
     const host = window.location.hostname || '127.0.0.1';

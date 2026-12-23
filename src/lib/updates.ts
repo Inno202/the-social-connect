@@ -14,6 +14,17 @@ export function isStaleFileError(err: unknown): boolean {
   return /dynamically imported module|Importing a module script failed|error loading dynamically imported|Failed to fetch dynamically|ChunkLoadError|Unable to preload CSS/i.test(text);
 }
 
+/** The database client stopped itself (a known fault after a phone pauses the tab); only a reload brings it back. */
+export function isDbStoppedError(err: unknown): boolean {
+  const text = String((err as { message?: unknown })?.message ?? err ?? '');
+  return /INTERNAL ASSERTION FAILED|AsyncQueue is already failed|Unexpected state/i.test(text);
+}
+
+/** Errors the page gets past by quietly loading itself again. */
+export function isReloadFixable(err: unknown): boolean {
+  return isStaleFileError(err) || isDbStoppedError(err);
+}
+
 /** Reload once; if the page already reloaded in the last 30 seconds, do nothing (no loops). */
 export function reloadOnce(): boolean {
   try {
@@ -30,4 +41,13 @@ export function watchForStaleFiles() {
   window.addEventListener('vite:preloadError', (e) => {
     if (reloadOnce()) e.preventDefault();
   });
+  // If the database client stops in the background, reload as soon as the page is looked at again (straight away if
+  // it is on screen), instead of leaving a page whose live data has quietly frozen.
+  const stopped = (err: unknown) => {
+    if (!isDbStoppedError(err)) return;
+    if (document.visibilityState === 'visible') reloadOnce();
+    else document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadOnce(); }, { once: true });
+  };
+  window.addEventListener('error', (e) => stopped(e.error ?? e.message));
+  window.addEventListener('unhandledrejection', (e) => stopped(e.reason));
 }

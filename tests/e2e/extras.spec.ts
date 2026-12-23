@@ -315,21 +315,57 @@ test('promo codes: staff add one to an event, a buyer redeems it and checks out 
   await sctx.close();
 });
 
-test('confirmation questions: removing a ticket from the cart, and leaving Site content with unsaved changes', async ({ browser }) => {
-  // Cart: the bin asks first; Cancel keeps the ticket, Remove takes it out.
+test('cart quantity wheel and slide-to-remove, and leaving Site content with unsaved changes', async ({ browser }) => {
   const buyer = await browser.newContext({ viewport: { width: 390, height: 800 } });
   const b = await buyer.newPage();
   await b.addInitScript(() => localStorage.setItem('msb-cart-v1', JSON.stringify([{ eventId: 'demo-test-night-2026', typeId: 'r2', qty: 2 }])));
   await b.goto('/cart');
-  const bin = b.getByRole('button', { name: /^Remove 2nd release from cart/ });
-  await bin.click();
-  const ask = b.locator('dialog[open]');
-  await expect(ask.getByRole('heading', { name: 'Remove 2 × 2nd release?' })).toBeVisible();
-  await ask.getByRole('button', { name: 'Cancel' }).click();
+  // "Qty 2 ▾" opens a wheel: Remove, 1, 2 … Done only once the choice differs; Cancel changes nothing.
+  const qty = b.getByRole('button', { name: /^Quantity: 2\. Change 2nd release/ });
+  await qty.click();
+  const sheet = b.locator('dialog[open]');
+  const done = sheet.getByRole('button', { name: 'Done' });
+  await expect(sheet.getByRole('option', { name: '2' })).toHaveAttribute('aria-selected', 'true');
+  await expect(done).toBeDisabled();
+  await sheet.getByRole('option', { name: '4' }).click();
+  await expect(sheet.getByRole('option', { name: '4' })).toHaveAttribute('aria-selected', 'true');
+  await done.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(b.getByRole('button', { name: /^Quantity: 4\./ })).toBeVisible();
+  await expect(b.getByText('R800').first()).toBeVisible();
+  // Keyboard: arrow up twice, Enter.
+  await b.getByRole('button', { name: /^Quantity: 4\./ }).click();
+  await b.keyboard.press('ArrowUp');
+  await b.keyboard.press('ArrowUp');
+  await b.keyboard.press('Enter');
+  await expect(b.getByRole('button', { name: /^Quantity: 2\./ })).toBeVisible();
+  await b.getByRole('button', { name: /^Quantity: 2\./ }).click();
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(b.getByRole('button', { name: /^Quantity: 2\./ })).toBeVisible();
+  // The bin is hidden until the line is slid left; sliding it back hides it again.
+  const bin = b.getByRole('button', { name: 'Remove 2nd release from cart' });
+  const row = b.locator('.swipe-slide').first();
+  const slide = async (dx: number) => {
+    const r = (await row.boundingBox())!;
+    const y = r.y + r.height / 2, x = r.x + r.width - 40;
+    await b.mouse.move(x, y); await b.mouse.down();
+    for (let i = 1; i <= 8; i++) await b.mouse.move(x + (dx * i) / 8, y);
+    await b.mouse.up();
+  };
+  await expect(bin).toHaveCount(0); // hidden from the accessibility tree while closed
+  await slide(-140);
   await expect(bin).toBeVisible();
-  await bin.click();
-  await ask.getByRole('button', { name: 'Remove' }).click();
+  await slide(140);
   await expect(bin).toHaveCount(0);
+  await slide(-140);
+  await bin.click();
+  await expect(b.getByText('Your cart is empty')).toBeVisible();
+  // Remove on the wheel takes a line out too.
+  await b.reload(); // the start-up script puts the two tickets back
+  await b.getByRole('button', { name: /^Quantity: 2\./ }).click();
+  await sheet.getByRole('option', { name: 'Remove' }).click();
+  await done.click();
+  await expect(b.getByText('Your cart is empty')).toBeVisible();
   await buyer.close();
 
   // Site content: following a link with unsaved changes asks; Stay keeps the page and the change, Leave goes.

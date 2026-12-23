@@ -419,3 +419,14 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   with unsaved writing asks "Discard your changes?" when it is closed. The phone's back button cannot be stopped by a
   page, so it is not covered. Edits inside the event editor only count once the event, ticket types and promo codes
   have loaded (well under a second).
+- Cart lines work like a phone shop's bag (23 December 2026). "Qty 3 ▾" opens a scrolling wheel in a bottom sheet
+  (Remove, 1, 2 …; Done only once the choice changes), and sliding a line left shows a bin behind it. Both are already
+  two deliberate steps, so neither asks again. The wheel stops at the tickets step's limit (10 a line, never more than
+  are left, only while that release is on sale). The bin is hidden from screen readers and the keyboard until the
+  line is open; the wheel's Remove is the way in for them and for desktop users. "Change tickets" stays for adding other
+  ticket types. Empty cart still asks first.
+- "Something went wrong" after coming back to the site (23 December 2026): the offline database copy was shared
+  between tabs, and that sharing can break when a phone pauses the tab for a few minutes (the database client stops
+  with "INTERNAL ASSERTION FAILED", and because it has stopped, the error log could not record it either). Now one tab
+  keeps the offline copy and any other tab uses memory. As a safety net, if the database client still stops, the page
+  quietly reloads once when it is next on screen, and the error screen does the same instead of showing the error.

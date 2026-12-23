@@ -1,14 +1,18 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Poster } from '../components/Poster';
 import { Skeleton, confirmAction, toast } from '../components/ui';
-import { useCart, cart } from '../lib/cart';
+import { useCart, cart, MAX_PER_LINE } from '../lib/cart';
+import { releaseState, remaining } from '../lib/eventState';
 import { useEvents } from '../lib/data';
 import { longDate, rands, randsPlain } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { useTitle } from '../lib/useTitle';
 import { PromoBox, useFreshPromos } from '../components/PromoBox';
+import { QtySheet } from '../components/QtySheet';
+import { SwipeRow } from '../components/SwipeRow';
 import { appliesTo, unitPrice, usePromos } from '../lib/promo';
 import type { MsbEvent, TicketType } from '../lib/types';
 
@@ -43,6 +47,44 @@ export function usePricedCart() {
   return { priced, byEvent, total, saved, tickets, loading: loading && lines.length > 0, missing };
 }
 
+/**
+ * One cart line, phone-shop style: slide it left to show a remove button, or tap "Qty" for a wheel (Remove, 1, 2 …).
+ * Both are deliberate two-step actions, so they remove without a further question. The wheel stops at the tickets
+ * step's limit: 10 a line, never more than are left, and only while that release is on sale (otherwise it can only
+ * go down).
+ */
+function CartLine({ line: { event, type, qty, price, promo } }: { line: PricedLine }) {
+  const [picking, setPicking] = useState(false);
+  const max = releaseState(type, event.ticketTypes ?? []) === 'on_sale' ? Math.min(MAX_PER_LINE, remaining(type)) : qty;
+  const remove = () => { cart.set(event.id, type.id, 0); toast(`${type.name} removed from your cart`, 'info'); };
+  return (
+    <li>
+      <SwipeRow removeLabel={`Remove ${type.name} from cart`} onRemove={remove}>
+        <div className="px-5 sm:px-6 py-4">
+          <p className="font-semibold break-any">{type.group}: {type.name}</p>
+          <p className="text-sm text-ink-soft num">
+            {rands(price)} each{promo && <> <s aria-label={`was ${rands(type.price)}`}>{rands(type.price)}</s> with {promo}</>}{type.seats > 1 ? ` · ${qty === 1 ? 'one ticket' : `${qty} tickets`}, admits ${type.seats}${qty > 1 ? ' each' : ''}` : ''}
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <button type="button" className="-ml-2 inline-flex min-h-[44px] items-center gap-1 rounded-full px-2 font-semibold hover:bg-mist" aria-haspopup="dialog" aria-label={`Quantity: ${qty}. Change ${type.name}`} onClick={() => setPicking(true)}>
+              Qty <span className="num">{qty}</span> <ChevronDown className="size-4" aria-hidden />
+            </button>
+            <p className="font-bold num">{price === 0 ? 'Free' : randsPlain(price * qty)}</p>
+          </div>
+        </div>
+      </SwipeRow>
+      <QtySheet
+        open={picking}
+        name={type.name}
+        qty={qty}
+        max={max}
+        onClose={() => setPicking(false)}
+        onDone={(n) => { setPicking(false); if (n === 0) remove(); else cart.set(event.id, type.id, n); }}
+      />
+    </li>
+  );
+}
+
 export default function Cart() {
   useTitle('Cart');
   const { byEvent, total, saved, tickets, loading } = usePricedCart();
@@ -71,33 +113,8 @@ export default function Cart() {
                   <p className="text-sm text-ink-soft num">{longDate(event.startsAt)}</p>
                 </div>
               </div>
-              <ul className="mt-5 divide-y divide-line">
-                {lines.map(({ type, qty, price, promo }) => (
-                  <li key={type.id} className="py-4 flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold break-any">{type.group}: {type.name}</p>
-                      <p className="text-sm text-ink-soft num">
-                        {qty} × {rands(price)}{promo && <> <s aria-label={`was ${rands(type.price)}`}>{rands(type.price)}</s> with {promo}</>}{type.seats > 1 ? ` · ${qty === 1 ? 'one ticket' : `${qty} tickets`}, admits ${type.seats}${qty > 1 ? ' each' : ''}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <p className="font-bold num mr-1">{price === 0 ? 'Free' : randsPlain(price * qty)}</p>
-                      <button
-                        type="button"
-                        className="icon-btn icon-btn-danger"
-                        aria-label={`Remove ${type.name} from cart`}
-                        onClick={async () => {
-                          const what = qty === 1 ? type.name : `${qty} × ${type.name}`;
-                          if (!(await confirmAction({ title: `Remove ${what}?`, message: 'It is taken out of your cart. You can add it again from the event page.', confirmLabel: 'Remove', tone: 'danger' }))) return;
-                          cart.set(event.id, type.id, 0);
-                          toast(`${type.name} removed from your cart`, 'info');
-                        }}
-                      >
-                        <Trash2 aria-hidden />
-                      </button>
-                    </div>
-                  </li>
-                ))}
+              <ul className="mt-5 -mx-5 sm:-mx-6 divide-y divide-line border-y border-line">
+                {lines.map((l) => <CartLine key={l.type.id} line={l} />)}
               </ul>
               <div className="mt-2"><PromoBox eventId={event.id} types={event.ticketTypes ?? []} compact /></div>
               <Link to={`/events/${event.id}/tickets`} className="link text-sm inline-flex min-h-[44px] items-center mt-1">Change tickets</Link>
