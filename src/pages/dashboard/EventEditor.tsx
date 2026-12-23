@@ -131,9 +131,9 @@ function TicketTypeDialog({ value, all, onSave, onClose }: { value: TicketType |
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-x-4 items-start">
             <Field id="tt-max" label="Most per order">
-              <NumberField id="tt-max" min={1} max={10} allowEmpty value={t.maxPerOrder > 0 ? t.maxPerOrder : null} onChange={(n) => set({ maxPerOrder: n ?? 0 })} aria-describedby="tt-max-help" />
+              <NumberField id="tt-max" min={1} max={20} allowEmpty value={t.maxPerOrder > 0 ? t.maxPerOrder : null} onChange={(n) => set({ maxPerOrder: n ?? 0 })} aria-describedby="tt-max-help" />
             </Field>
-            <p id="tt-max-help" className="field-help sm:mt-9">How many one buyer can get in a single order, 1 to 10. Leave empty for the usual 10.</p>
+            <p id="tt-max-help" className="field-help sm:mt-9">How many one buyer can get in a single order, 1 to 20. Leave empty for the usual 10. One account can hold tickets for up to 20 people per event, and a VIP table counts the people it admits.</p>
           </div>
           <fieldset className="space-y-4">
             <legend className="sr-only">Timed special</legend>

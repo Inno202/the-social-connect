@@ -40,7 +40,7 @@ export function eventPayload(e: MsbEvent) {
 /** `update`: unset options are deleted rather than written as empty, so a ticket without a limit or special saves
  *  under the database rules from before 23 December 2026 too (rules and site can go live in either order). */
 function typePayload(t: TicketType, update = false) {
-  const limit = Math.max(0, Math.min(10, Math.round(t.maxPerOrder || 0)));
+  const limit = Math.max(0, Math.min(20, Math.round(t.maxPerOrder || 0)));
   const special = t.specialPrice != null && Boolean(t.specialEndsAt) && t.specialPrice < t.price;
   const unset = update ? { maxPerOrder: deleteField(), specialPrice: deleteField(), specialEndsAt: deleteField() } : {};
   return {

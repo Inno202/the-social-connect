@@ -2,6 +2,12 @@ import { useSyncExternalStore } from 'react';
 import type { CartLine } from './types';
 
 const KEY = 'msb-cart-v1';
+// Defined before load() runs below, which uses it.
+/** The most of one ticket type in one order when staff set a limit (a limit can be 1 to 20). */
+export const MAX_PER_LINE = 20;
+/** The most of one ticket type in one order when staff set no limit. */
+export const DEFAULT_PER_ORDER = 10;
+
 let lines: CartLine[] = load();
 const listeners = new Set<() => void>();
 
@@ -11,7 +17,7 @@ function load(): CartLine[] {
     const raw = localStorage.getItem(KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed)
-      ? parsed.filter((l) => typeof l?.eventId === 'string' && typeof l?.typeId === 'string' && Number.isInteger(l?.qty) && l.qty > 0 && l.qty <= 10)
+      ? parsed.filter((l) => typeof l?.eventId === 'string' && typeof l?.typeId === 'string' && Number.isInteger(l?.qty) && l.qty > 0 && l.qty <= MAX_PER_LINE)
       : [];
   } catch {
     return [];
@@ -26,8 +32,6 @@ function save() {
   }
   listeners.forEach((l) => l());
 }
-
-export const MAX_PER_LINE = 10;
 
 export const cart = {
   get: () => lines,

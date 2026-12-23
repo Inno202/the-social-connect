@@ -1,5 +1,5 @@
 import type { MsbEvent, TicketType } from './types';
-import { MAX_PER_LINE } from './cart';
+import { DEFAULT_PER_ORDER, MAX_PER_LINE } from './cart';
 
 export const CLOSE_AFTER_MS = 12 * 60 * 60 * 1000;
 
@@ -97,5 +97,5 @@ export function currentPrice(t: TicketType, now = Date.now()): number {
 
 /** Most of this ticket type in one order: the creator's limit, or the usual 10. */
 export function perOrderLimit(t: TicketType): number {
-  return t.maxPerOrder > 0 ? Math.min(t.maxPerOrder, MAX_PER_LINE) : MAX_PER_LINE;
+  return t.maxPerOrder > 0 ? Math.min(t.maxPerOrder, MAX_PER_LINE) : DEFAULT_PER_ORDER;
 }

@@ -800,6 +800,11 @@ describe('most per order and timed specials (23 December 2026)', () => {
     await assertFails(forgedOrder(as('alice'), 'alice', { order: { qty: 5 } }).batch.commit());
     await assertSucceeds(forgedOrder(as('alice'), 'alice', { order: { qty: 4 } }).batch.commit());
   });
+  it('a limit of 20 allows 20 in one order but not 21', async () => {
+    await setType({ maxPerOrder: 20 });
+    await assertSucceeds(forgedOrder(as('alice'), 'alice', { order: { qty: 20 } }).batch.commit());
+    await assertFails(forgedOrder(as('bob'), 'bob', { order: { qty: 21 } }).batch.commit());
+  });
   it('without a limit the usual 10 applies', async () => {
     await assertFails(forgedOrder(as('alice'), 'alice', { order: { qty: 11 } }).batch.commit());
     await assertSucceeds(forgedOrder(as('bob'), 'bob', { order: { qty: 10 } }).batch.commit());
@@ -828,7 +833,7 @@ describe('most per order and timed specials (23 December 2026)', () => {
     const o = await readOrder('specialorder00000003');
     expect([o.fullPrice, o.price]).toEqual([150, 135]);
   });
-  it('staff set a limit and a special; a special must be lower than the price and have an end; limits stay 1 to 10', async () => {
+  it('staff set a limit and a special; a special must be lower than the price and have an end; limits stay 1 to 20', async () => {
     const ref = doc(as('manager'), 'events', 'ev', 'ticketTypes', 'r3');
     const base = type({ name: '3rd release', price: 250, order: 3, prevId: 'r2' });
     await assertSucceeds(setDoc(ref, { ...base, maxPerOrder: 4, specialPrice: 199, specialEndsAt: Timestamp.fromDate(future(2)) }));
@@ -836,7 +841,8 @@ describe('most per order and timed specials (23 December 2026)', () => {
     await assertFails(setDoc(ref, { ...base, specialPrice: 300, specialEndsAt: Timestamp.fromDate(future(2)) }));
     await assertFails(setDoc(ref, { ...base, specialPrice: 199 }));
     await assertFails(setDoc(ref, { ...base, specialPrice: 199, specialEndsAt: 'tomorrow' }));
-    await assertFails(setDoc(ref, { ...base, maxPerOrder: 11 }));
+    await assertSucceeds(setDoc(ref, { ...base, maxPerOrder: 20 }));
+    await assertFails(setDoc(ref, { ...base, maxPerOrder: 21 }));
     await assertFails(setDoc(ref, { ...base, maxPerOrder: -1 }));
     await assertFails(setDoc(doc(as('alice'), 'events', 'ev', 'ticketTypes', 'r3'), { ...base, specialPrice: 1, specialEndsAt: Timestamp.fromDate(future(2)) }));
   });

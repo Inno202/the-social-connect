@@ -92,8 +92,8 @@ service cloud.firestore {
         && d.capacity is int && d.capacity >= 0 && d.capacity <= 100000
         && d.order is int && (d.prevId == null || d.prevId is string)
         && d.comingSoon is bool
-        // Most per order: 1 to 10, or 0 for the usual 10.
-        && (d.get('maxPerOrder', 0) is int && d.get('maxPerOrder', 0) >= 0 && d.get('maxPerOrder', 0) <= 10)
+        // Most per order: 1 to 20, or 0 for the usual 10.
+        && (d.get('maxPerOrder', 0) is int && d.get('maxPerOrder', 0) >= 0 && d.get('maxPerOrder', 0) <= 20)
         // Timed special: a lower price with an end time, or neither.
         && ((d.get('specialPrice', null) == null && d.get('specialEndsAt', null) == null)
           || (d.specialPrice is int && d.specialPrice >= 0 && d.specialPrice < d.price && d.specialEndsAt is timestamp));
