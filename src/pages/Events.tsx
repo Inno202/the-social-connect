@@ -41,12 +41,12 @@ export default function Events() {
         </div>
         <h2 className="sr-only">{label} events</h2>
         {/* Same card and grid as the home page (and the gallery photos there). */}
-        <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-3" data-card-grid>
+        <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-3" data-card-grid {...(chip !== 'past' ? { 'data-upcoming': 'no-events' } : {})}>
           {loading && [0, 1, 2, 3].map((n) => <EventCardSkeleton key={n} compact />)}
-          {list.map((e, n) => <EventCard key={e.id} event={e} eager={n < 4} compact />)}
+          {list.map((e, n) => <EventCard key={e.id} event={e} eager={n < 4} compact upcoming={chip !== 'past'} />)}
         </div>
-        {!loading && list.length === 0 && (
-          <div className="mt-8 panel p-8">
+        {!loading && (
+          <div id="no-events" hidden={list.length > 0} className="mt-8 panel p-8">
             <h3 className="t-card">{EMPTY[chip]}</h3>
             <p className="mt-2 text-ink-soft">New dates are added here as soon as they are announced.</p>
           </div>

@@ -3,7 +3,8 @@ import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { auth, db } from '../../lib/firebase';
 import { useEvents, useGallery, posterImg } from '../../lib/data';
-import { DEFAULT_CONTENT, LIMITS, safeLink, saYear, useSiteContent, type SiteContent, type YearCalendar } from '../../lib/content';
+import { DEFAULT_CONTENT, LIMITS, safeLink, saYear, useSiteContent, type HomeFeature, type SiteContent, type YearCalendar } from '../../lib/content';
+import { filterEvents } from '../../lib/eventState';
 import { checkImage, uploadImage, uploadsReady } from '../../lib/cloudinary';
 import { longDate } from '../../lib/format';
 import { CharCount, Spinner, confirmAction, toast } from '../../components/ui';
@@ -141,6 +142,73 @@ function CalendarEditor({ calendars, onChange }: { calendars: YearCalendar[]; on
   );
 }
 
+/**
+ * The feature band on the home page, under the MSB calendar: the next upcoming event (or one chosen here), or, when
+ * nothing is coming up, a heading, text and picture (the green Summer Blow logo unless another is uploaded).
+ */
+function FeatureEditor({ feature, onChange }: { feature: HomeFeature; onChange: (next: HomeFeature) => void }) {
+  const { events } = useEvents();
+  const [uploading, setUploading] = useState(false);
+  const update = (patch: Partial<HomeFeature>) => onChange({ ...feature, ...patch });
+  const upcoming = (events ? filterEvents(events, 'upcoming') : []).filter((e) => e.status !== 'cancelled');
+  const shown = upcoming.find((e) => e.id === feature.eventId) ?? upcoming[0];
+  const img = posterImg(feature.image);
+  async function upload(file: File) {
+    const bad = checkImage(file);
+    if (bad) return toast(bad, 'error');
+    setUploading(true);
+    try { update({ image: await uploadImage(file, 'posters') }); toast('Picture added. Save changes to show it on the site.'); }
+    catch (err) { toast((err as Error).message || 'The picture could not be uploaded.', 'error'); }
+    finally { setUploading(false); }
+  }
+  return (
+    <section className="panel p-6 space-y-5" aria-labelledby="sc-feature">
+      <h3 id="sc-feature" className="t-card">Featured event</h3>
+      <p className="text-sm text-ink-soft prose-w">
+        The large band on the home page, under the MSB calendar. It shows an upcoming event with its poster and a "See event" button. When no event
+        is coming up, it shows the heading, text and picture below with a "See events" button.
+      </p>
+      <div className="min-w-0">
+        <label htmlFor="f-event" className="field-label">Event to feature</label>
+        <select id="f-event" className="field" value={feature.eventId} onChange={(e) => update({ eventId: e.target.value })} aria-describedby="f-event-help">
+          <option value="">The next upcoming event (changes by itself)</option>
+          {upcoming.map((e) => <option key={e.id} value={e.id}>{e.title} · {longDate(e.startsAt)}</option>)}
+          {feature.eventId && !upcoming.some((e) => e.id === feature.eventId) && <option value={feature.eventId}>An event that is over (the next one shows instead)</option>}
+        </select>
+        <p id="f-event-help" className="field-help">A chosen event shows until it is over; then the next upcoming event shows.</p>
+      </div>
+      <Field id="f-etext" label="Text beside the event (optional)" value={feature.eventText} max={LIMITS.featureText} area help="Leave empty to use the start of the event's description." onChange={(v) => update({ eventText: v })} />
+
+      <fieldset className="space-y-5 min-w-0">
+        <legend className="font-semibold">When no event is coming up</legend>
+        <Field id="f-heading" label="Heading" value={feature.heading} max={LIMITS.featureHeading} help="Its last word shows in lime." onChange={(v) => update({ heading: v })} />
+        <Field id="f-text" label="Text (optional)" value={feature.text} max={LIMITS.featureText} area onChange={(v) => update({ text: v })} />
+        <div className="space-y-3">
+          <p className="font-semibold">Picture</p>
+          <div className="flex items-center gap-4">
+            <div className="w-24 aspect-[4/5] shrink-0 rounded-xl overflow-hidden bg-mist grid place-items-center">
+              {img?.src ? <img src={img.src} srcSet={img.srcSet} sizes="96px" alt="" className="w-full h-full object-contain" /> : <span className="text-sm text-ink-soft">Loading</span>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <label className="btn btn-outline" aria-disabled={!uploadsReady || uploading}>
+                {uploading && <Spinner label="Uploading" />} Replace picture
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!uploadsReady || uploading} onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void upload(f); }} />
+              </label>
+              {feature.image !== DEFAULT_CONTENT.feature.image && <button type="button" className="btn btn-ghost" onClick={() => update({ image: DEFAULT_CONTENT.feature.image })}>Use the Summer Blow logo</button>}
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <p className="rounded-2xl bg-mist p-4 text-sm" role="status">
+        {!events ? 'Checking the events…' : shown
+          ? <>The home page now features <span className="font-semibold">{shown.title}</span> ({longDate(shown.startsAt)}).</>
+          : <>No event is coming up, so the home page shows "{feature.heading || DEFAULT_CONTENT.feature.heading}" and the picture.</>}
+      </p>
+    </section>
+  );
+}
+
 /** Dashboard → Site content: the wording, contact details, partners and home photos the public pages use. */
 export default function SiteContentAdmin() {
   useMediaVersion(); // re-render when a photo stored in the database arrives
@@ -202,23 +270,34 @@ export default function SiteContentAdmin() {
           .sort((a, b) => b.year - a.year)
           .slice(0, LIMITS.calendars)
           .map((x) => ({ year: x.year, events: x.events.slice(0, LIMITS.calendarEvents), poster: x.poster })),
+        feature: {
+          eventId: c.feature.eventId, eventText: trim(c.feature.eventText),
+          heading: trim(c.feature.heading) || DEFAULT_CONTENT.feature.heading, text: trim(c.feature.text), image: c.feature.image || DEFAULT_CONTENT.feature.image,
+        },
         updatedAt: serverTimestamp(),
         updatedBy: auth.currentUser.uid,
       };
-      let calendarLeftOut = false;
+      let leftOut = '';
       try {
         await setDoc(ref, data);
       } catch (err) {
-        // Database rules from before the yearly calendar refuse the new field: save everything else (keeping any
-        // calendar already stored), and say what is missing, so the rest of the page can still be saved.
+        // Database rules from before a newer section refuse its field: save everything else (keeping what is already
+        // stored for it), and say what is missing, so the rest of the page can still be saved.
         if ((err as { code?: string }).code !== 'permission-denied') throw err;
-        const { calendars: _left, ...rest } = data;
-        await setDoc(ref, rest, { merge: true });
-        calendarLeftOut = true;
+        const { feature: _f, ...noFeature } = data;
+        try {
+          await setDoc(ref, noFeature, { merge: true });
+          leftOut = 'the featured event';
+        } catch (err2) {
+          if ((err2 as { code?: string }).code !== 'permission-denied') throw err2;
+          const { calendars: _c, ...rest } = noFeature;
+          await setDoc(ref, rest, { merge: true });
+          leftOut = 'the MSB calendar and the featured event';
+        }
       }
-      await logActivity('Saved site content', 'Site content', calendarLeftOut ? 'without the MSB calendar' : '');
-      if (calendarLeftOut) {
-        toast('Saved, except the MSB calendar: the database rules need updating first (publish the latest firestore.rules).', 'error');
+      await logActivity('Saved site content', 'Site content', leftOut ? `without ${leftOut}` : '');
+      if (leftOut) {
+        toast(`Saved, except ${leftOut}: the database rules need updating first (publish the latest firestore.rules).`, 'error');
       } else {
         setDirty(false);
         toast('Saved. The site shows it straight away.');
@@ -258,6 +337,8 @@ export default function SiteContentAdmin() {
       </section>
 
       <CalendarEditor calendars={c.calendars} onChange={(calendars) => set({ ...c, calendars })} />
+
+      <FeatureEditor feature={c.feature} onChange={(feature) => set({ ...c, feature })} />
 
       <section className="panel p-6 space-y-5" aria-labelledby="sc-contact">
         <h3 id="sc-contact" className="t-card">Contact details</h3>
@@ -307,7 +388,7 @@ export default function SiteContentAdmin() {
                 <div className="flex gap-1">
                   <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move section ${i + 1} up`} disabled={i === 0} onClick={() => set({ ...c, about: move(c.about, i, -1) })}><ArrowUp aria-hidden /></button>
                   <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move section ${i + 1} down`} disabled={i === c.about.length - 1} onClick={() => set({ ...c, about: move(c.about, i, 1) })}><ArrowDown aria-hidden /></button>
-                  <button type="button" className="icon-btn icon-btn-ghost text-danger" aria-label={`Remove section ${i + 1}`} onClick={() => set({ ...c, about: c.about.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
+                  <button type="button" className="icon-btn icon-btn-danger" aria-label={`Remove section ${i + 1}`} onClick={() => set({ ...c, about: c.about.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
                 </div>
               </div>
               <Field id={`a-${i}`} label="Heading" value={a.heading} max={LIMITS.aboutHeading} help="The last word shows in green." onChange={(v) => set({ ...c, about: c.about.map((x, k) => (k === i ? { ...x, heading: v } : x)) })} error={errors[`a-${i}`]} />
@@ -332,7 +413,7 @@ export default function SiteContentAdmin() {
               <div className="flex gap-1 sm:pt-7">
                 <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move partner ${i + 1} up`} disabled={i === 0} onClick={() => set({ ...c, partners: move(c.partners, i, -1) })}><ArrowUp aria-hidden /></button>
                 <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move partner ${i + 1} down`} disabled={i === c.partners.length - 1} onClick={() => set({ ...c, partners: move(c.partners, i, 1) })}><ArrowDown aria-hidden /></button>
-                <button type="button" className="icon-btn icon-btn-ghost text-danger" aria-label={`Remove partner ${i + 1}`} onClick={() => set({ ...c, partners: c.partners.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
+                <button type="button" className="icon-btn icon-btn-danger" aria-label={`Remove partner ${i + 1}`} onClick={() => set({ ...c, partners: c.partners.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
               </div>
             </li>
           ))}
@@ -360,7 +441,7 @@ export default function SiteContentAdmin() {
                     <div className="flex -ml-2">
                       <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move slide ${i + 1} earlier`} disabled={i === 0} onClick={() => set({ ...c, heroSlides: move(c.heroSlides, i, -1) })}><ArrowUp aria-hidden /></button>
                       <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move slide ${i + 1} later`} disabled={i === c.heroSlides.length - 1} onClick={() => set({ ...c, heroSlides: move(c.heroSlides, i, 1) })}><ArrowDown aria-hidden /></button>
-                      <button type="button" className="icon-btn icon-btn-ghost text-danger" aria-label={`Remove slide ${i + 1}`} disabled={c.heroSlides.length === 1} onClick={() => set({ ...c, heroSlides: c.heroSlides.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
+                      <button type="button" className="icon-btn icon-btn-danger" aria-label={`Remove slide ${i + 1}`} disabled={c.heroSlides.length === 1} onClick={() => set({ ...c, heroSlides: c.heroSlides.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
                     </div>
                   </div>
                 </li>

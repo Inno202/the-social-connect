@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { Poster } from './Poster';
-import { isPast, priceFrom } from '../lib/eventState';
+import { closesAt, isPast, priceFrom } from '../lib/eventState';
 import { longDate, dateRange, rands, shortDate } from '../lib/format';
 import type { MsbEvent } from '../lib/types';
 
@@ -9,14 +9,16 @@ import type { MsbEvent } from '../lib/types';
  * Cards side by side share one height: fixed-ratio poster, then a flex column with the price pushed down.
  * `compact` (home page): a square poster the same size as the gallery photos, with the details underneath.
  */
-export function EventCard({ event, eager = false, compact = false }: { event: MsbEvent; eager?: boolean; compact?: boolean }) {
+/** `upcoming`: the card is on an upcoming list, so the pre-built page hides it once the event is over (data-closes). */
+export function EventCard({ event, eager = false, compact = false, upcoming = false }: { event: MsbEvent; eager?: boolean; compact?: boolean; upcoming?: boolean }) {
+  const closes = upcoming ? { 'data-closes': closesAt(event) } : {};
   const past = isPast(event);
   const price = priceFrom(event, rands);
   const place = [event.venue || 'Venue to be announced', event.town].filter(Boolean).join(', ');
   if (compact) {
     return (
       // The outline is a ring (it takes no space), so the poster is exactly the size of a gallery photo.
-      <Link to={`/events/${event.id}`} className="group lift flex flex-col h-full bg-white rounded-[var(--radius-xl)] ring-1 ring-line overflow-hidden" data-card>
+      <Link to={`/events/${event.id}`} className="group lift flex flex-col h-full bg-white rounded-[var(--radius-xl)] ring-1 ring-line overflow-hidden" data-card {...closes}>
         <div className="relative aspect-square overflow-hidden bg-mist shrink-0">
           <div className="photo-zoom w-full h-full">
             <Poster event={event} eager={eager} sizes="(min-width: 768px) 25vw, 50vw" />
@@ -34,7 +36,7 @@ export function EventCard({ event, eager = false, compact = false }: { event: Ms
     );
   }
   return (
-    <Link to={`/events/${event.id}`} className="group lift flex flex-col h-full panel overflow-hidden" data-card>
+    <Link to={`/events/${event.id}`} className="group lift flex flex-col h-full panel overflow-hidden" data-card {...closes}>
       <div className="relative aspect-[4/5] overflow-hidden bg-mist shrink-0">
         <div className="photo-zoom w-full h-full">
           <Poster event={event} eager={eager} />

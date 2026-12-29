@@ -51,7 +51,7 @@ function PhotoCard({ g, index, total, where, onMove }: { g: GalleryItem; index: 
           {img && <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 1280px) 22vw, (min-width: 640px) 40vw, 90vw" width={img.width} height={img.height} alt={g.alt} className="w-full h-full object-cover" loading="lazy" decoding="async" />}
         </div>
         <div className="grid gap-2 p-1 pt-3">
-          <textarea key={`alt-${g.alt}`} rows={2} className="field resize-none" aria-label="Description" placeholder="What is in the photo (read aloud to blind visitors)" defaultValue={g.alt} maxLength={200}
+          <textarea key={`alt-${g.alt}`} rows={2} className="field resize-none" aria-label="What is in the photo (optional)" placeholder="What is in the photo (optional)" defaultValue={g.alt} maxLength={200}
             onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim() || defaultAlt(g.group || GENERAL_ALBUM, g.year); if (v !== g.alt) void save({ alt: v }); else e.target.value = g.alt; }} />
           <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
             <input key={`group-${g.group}`} className="field" aria-label="Event" list="gallery-events" defaultValue={g.group} maxLength={60}
@@ -63,7 +63,7 @@ function PhotoCard({ g, index, total, where, onMove }: { g: GalleryItem; index: 
               <button type="button" className="icon-btn icon-btn-ghost" disabled={index === 0} onClick={() => onMove(-1)} aria-label="Move earlier"><ArrowLeft aria-hidden /></button>
               <button type="button" className="icon-btn icon-btn-ghost" disabled={index === total - 1} onClick={() => onMove(1)} aria-label="Move later"><ArrowRight aria-hidden /></button>
             </span>
-            <button type="button" className="icon-btn icon-btn-ghost icon-btn-danger" onClick={remove} aria-label="Delete photo"><Trash2 aria-hidden /></button>
+            <button type="button" className="icon-btn icon-btn-danger" onClick={remove} aria-label="Delete photo"><Trash2 aria-hidden /></button>
           </div>
         </div>
       </fieldset>
@@ -102,7 +102,7 @@ export default function GalleryAdmin() {
     if (input.current) input.current.value = '';
     if (!added) return;
     const where = `${name}${season ? ` ${season}` : ''}`;
-    toast(`Added ${added} photo${added === 1 ? '' : 's'} to ${where}. Describe them below.`);
+    toast(`Added ${added} photo${added === 1 ? '' : 's'} to ${where}. You can add what is in each photo below (optional).`);
     await logActivity('Added gallery photos', where, `${added} photo${added === 1 ? '' : 's'}`);
   }
 

@@ -125,6 +125,19 @@ describe('accounts and roles', () => {
     await assertSucceeds(updateDoc(doc(as('super'), 'users', 'alice'), { role: 'TICKET_SCANNER' }));
     await assertFails(updateDoc(doc(as('super'), 'users', 'super'), { role: 'USER' }));
   });
+  it('super admins are seen only by super admins (29 December 2026)', async () => {
+    await assertSucceeds(getDoc(doc(as('admin'), 'users', 'alice')));
+    await assertSucceeds(getDoc(doc(as('admin'), 'users', 'manager')));
+    await assertFails(getDoc(doc(as('admin'), 'users', 'super')));
+    await assertFails(getDoc(doc(as('manager'), 'users', 'super')));
+    await assertFails(getDoc(doc(as('finance'), 'users', 'super')));
+    await assertSucceeds(getDoc(doc(as('super'), 'users', 'super')));
+    await assertSucceeds(getDoc(doc(as('super'), 'users', 'admin')));
+    // An admin listing every user is refused (the list holds a super admin); listing without super admins works.
+    await assertFails(getDocs(collection(as('admin'), 'users')));
+    await assertSucceeds(getDocs(query(collection(as('admin'), 'users'), where('role', '!=', 'SUPER_ADMIN'))));
+    await assertSucceeds(getDocs(collection(as('super'), 'users')));
+  });
   it('a deactivated admin loses access at once', async () => {
     await assertFails(getDoc(doc(as('oldadmin'), 'events', 'draft')));
   });
@@ -690,6 +703,40 @@ describe('site content', () => {
     await assertFails(save([cal(), cal(), cal(), cal()]));
     await assertFails(save({ year: 2027 }));
     await assertFails(setDoc(doc(as('manager'), 'content', 'site'), content('manager', { calendars: [cal()] })));
+  });
+  it('saves the featured event band; refuses bad pictures, long text and extra fields (29 December 2026)', async () => {
+    const f = (over: Record<string, unknown> = {}) => ({ eventId: '', eventText: '', heading: 'Matjhabeng Summer Blow', text: 'New dates are announced here first.', image: '/posters/summer-blow-2026', ...over });
+    const save = (feature: unknown) => setDoc(doc(as('admin'), 'content', 'site'), content('admin', { feature }));
+    await assertSucceeds(save(f()));
+    await assertSucceeds(save(f({ eventId: 'summer-blow-2027', eventText: 'Tickets on sale now.', image: 'media/abcdefghijklmnopqrst' })));
+    await assertFails(save(f({ image: 'https://evil.example/x.jpg' })));
+    await assertFails(save(f({ heading: 'x'.repeat(61) })));
+    await assertFails(save(f({ text: 'x'.repeat(301) })));
+    await assertFails(save(f({ link: '/x' })));
+    await assertFails(save('Summer Blow'));
+    await assertFails(setDoc(doc(as('manager'), 'content', 'site'), content('manager', { feature: f() })));
+  });
+});
+
+describe('deleting events (29 December 2026)', () => {
+  it('event staff delete an event with no sales together with its ticket types; others cannot', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(db, 'events', 'oops'), eventDoc());
+      await setDoc(doc(db, 'events', 'oops', 'ticketTypes', 'g'), type({ name: 'General', sold: 0 }));
+    });
+    const del = (db: Firestore) => { const b = writeBatch(db); b.delete(doc(db, 'events', 'oops', 'ticketTypes', 'g')); b.delete(doc(db, 'events', 'oops')); return b.commit(); };
+    await assertFails(del(as('finance')));
+    await assertFails(del(as('scanner')));
+    await assertFails(del(as('alice')));
+    await assertSucceeds(del(as('manager')));
+  });
+  it('a ticket type that has sold cannot be deleted, so an event with sales stays', async () => {
+    const db = as('admin');
+    const b = writeBatch(db);
+    b.delete(doc(db, 'events', 'ev', 'ticketTypes', 'r1'));
+    b.delete(doc(db, 'events', 'ev'));
+    await assertFails(b.commit());
   });
 });
 

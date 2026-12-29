@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { StatusPill, type StatusTone } from './StatusPill';
 import { collection, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useEvents } from '../lib/data';
@@ -13,10 +14,10 @@ export interface VendorApp {
 /** Short reference a vendor quotes when paying a stall fee, e.g. "V-3F9K2A". */
 export const vendorRef = (id: string) => `V-${id.slice(0, 6).toUpperCase()}`;
 
-const STATUS: Record<VendorApp['status'], { label: string; cls: string; help: string }> = {
-  new: { label: 'Received', cls: 'bg-ink text-lime', help: 'MSB Events has your application and will reply here.' },
-  approved: { label: 'Approved', cls: 'bg-ok text-white', help: 'Good news: you have a spot.' },
-  declined: { label: 'Not this time', cls: 'bg-mist text-ink', help: 'Not taken up for these events. You are welcome to apply for others.' },
+const STATUS: Record<VendorApp['status'], { label: string; tone: StatusTone; help: string }> = {
+  new: { label: 'Received', tone: 'new', help: 'MSB Events has your application and will reply here.' },
+  approved: { label: 'Approved', tone: 'done', help: 'Good news: you have a spot.' },
+  declined: { label: 'Not this time', tone: 'muted', help: 'Not taken up for these events. You are welcome to apply for others.' },
 };
 const day = (t?: Timestamp | null) => (t ? t.toDate().toLocaleDateString('en-ZA', { timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
@@ -52,7 +53,7 @@ export function VendorApplications({ apps, catLabel }: { apps: VendorApp[]; catL
                   <h3 className="t-card break-any">{a.businessName}</h3>
                   <p className="text-sm text-ink-soft">{catLabel(a.category)} · sent {day(a.createdAt)}</p>
                 </div>
-                <span className={`pill shrink-0 ${s.cls}`}>{s.label}</span>
+                <StatusPill tone={s.tone} className="shrink-0">{s.label}</StatusPill>
               </div>
               <p className="text-sm"><span className="text-ink-soft">Events: </span><span className="font-semibold break-any">{a.anyEvent ? 'Any upcoming event' : a.events.map(title).join(', ')}</span></p>
               <p className="text-sm text-ink-soft">{s.help}</p>

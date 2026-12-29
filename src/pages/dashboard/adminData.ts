@@ -1,5 +1,5 @@
-import { Timestamp, collection, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
-import { STATIC_EVENTS, STATIC_GALLERY } from '../../lib/data';
+import { Timestamp, collection, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, deleteDoc, where, writeBatch } from 'firebase/firestore';
+import { BUILT_IN_EVENTS, STATIC_GALLERY } from '../../lib/data';
 import { db } from '../../lib/firebase';
 import { closesAt } from '../../lib/eventState';
 import type { MsbEvent, TicketType } from '../../lib/types';
@@ -145,6 +145,29 @@ export async function setEventStatus(e: MsbEvent, status: MsbEvent['status']) {
   await logActivity(status === 'cancelled' ? 'Cancelled event' : 'Changed event status', e.title, `${e.id}: ${status}`);
 }
 
+/**
+ * Deletes an event with its ticket types and promo codes, for an event made by mistake or no longer needed. Refused
+ * (returns 'has-tickets') once any ticket was sold or given out or a promo code was used: those tickets still need
+ * the event to be scanned in, so such an event is cancelled instead. The database rules refuse to delete a ticket
+ * type that has sold, or a used code, as well.
+ */
+export async function deleteEvent(e: MsbEvent): Promise<'deleted' | 'has-tickets'> {
+  if (!db) throw new Error('No database');
+  const [types, promos, tickets] = await Promise.all([
+    getDocs(collection(db, 'events', e.id, 'ticketTypes')),
+    getDocs(collection(db, 'events', e.id, 'promoCodes')),
+    getDocs(query(collection(db, 'tickets'), where('eventId', '==', e.id), limit(1))),
+  ]);
+  if (!tickets.empty || types.docs.some((d) => (d.data().sold ?? 0) > 0) || promos.docs.some((d) => (d.data().used ?? 0) > 0)) return 'has-tickets';
+  const batch = writeBatch(db);
+  types.docs.forEach((d) => batch.delete(d.ref));
+  promos.docs.forEach((d) => batch.delete(d.ref));
+  batch.delete(doc(db, 'events', e.id));
+  await batch.commit();
+  await logActivity('Deleted event', e.title, e.id);
+  return 'deleted';
+}
+
 export function slugify(s: string) {
   return s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'event';
 }
@@ -157,7 +180,7 @@ export async function importBuiltIn(): Promise<{ events: number; photos: number 
   if (!db) throw new Error('Not connected');
   let events = 0;
   let photos = 0;
-  for (const e of STATIC_EVENTS) {
+  for (const e of BUILT_IN_EVENTS) {
     if ((await getDoc(doc(db, 'events', e.id))).exists()) continue;
     await setDoc(doc(db, 'events', e.id), eventPayload({ ...e, endsAt: e.endsAt ?? null }));
     for (const t of e.ticketTypes ?? []) {

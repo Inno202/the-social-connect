@@ -128,6 +128,8 @@
   .btn-chip-light:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) { background: var(--color-lime); color: var(--color-ink); border-color: var(--color-lime); }
 
   /* Icon-only buttons: exactly 44 x 44 px, always with an aria-label */
+  /* Keeps the place of an icon button a row does not have, so the icons of a list line up in columns. */
+  .icon-gap { width: 44px; height: 44px; flex-shrink: 0; }
   .icon-btn {
     width: 44px; height: 44px; border-radius: 9999px; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center;

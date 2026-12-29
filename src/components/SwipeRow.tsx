@@ -60,7 +60,7 @@ export function SwipeRow({ children, removeLabel, onRemove }: { children: ReactN
   return (
     <div ref={box} className="relative overflow-hidden">
       <div className="absolute inset-y-0 right-0 flex items-center justify-center bg-mist" style={{ width: W }} aria-hidden={!open}>
-        <button type="button" className="icon-btn icon-btn-ghost text-danger" tabIndex={open ? 0 : -1} aria-label={removeLabel} onClick={() => { setOpen(false); onRemove(); }}>
+        <button type="button" className="icon-btn icon-btn-danger" tabIndex={open ? 0 : -1} aria-label={removeLabel} onClick={() => { setOpen(false); onRemove(); }}>
           <Trash2 aria-hidden />
         </button>
       </div>

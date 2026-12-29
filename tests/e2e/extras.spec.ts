@@ -491,3 +491,46 @@ test('most per order and a timed special: staff set them, buyers see the special
   await ctx.close();
   await sctx.close();
 });
+
+test('home (29 December 2026): gallery photos open in the viewer; the band under the calendar shows the next event, or the Summer Blow fallback when nothing is coming up', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await settle(page, 1500);
+  // A photo opens on the spot; only "Open the gallery" goes to the gallery page.
+  await page.locator('#gallery-teaser').locator('xpath=ancestor::section[1]').getByRole('button', { name: /^Open photo/ }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Photo viewer' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Photo viewer' })).toBeHidden();
+  // The demo events are coming up, so the band shows the next one with "See event".
+  const band = page.locator('section[aria-labelledby="feature-event"]');
+  await expect(band).toBeVisible();
+  await expect(band.getByRole('link', { name: 'See event' })).toHaveAttribute('href', /\/events\/demo-/);
+  await expect(page.locator('#feature-none')).toBeHidden();
+  await expect(page.getByRole('link', { name: 'See Summer Blow' })).toHaveCount(0);
+
+  // With no event coming up (the clock moved past every event), the fallback shows with "See events".
+  const later = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await later.addInitScript(() => {
+    const shift = 3 * 365 * 864e5;
+    const RealDate = Date;
+    class Later extends RealDate {
+      constructor(...a: unknown[]) { super(...((a.length ? a : [RealDate.now() + shift]) as [number])); }
+      static now() { return RealDate.now() + shift; }
+    }
+    (globalThis as unknown as { Date: DateConstructor }).Date = Later as unknown as DateConstructor;
+  });
+  const p2 = await later.newPage();
+  await p2.goto('/');
+  await settle(p2, 1500);
+  const none = p2.locator('#feature-none');
+  await expect(none).toBeVisible();
+  await expect(none.getByRole('heading', { name: /Matjhabeng Summer Blow/i })).toBeVisible();
+  await expect(none.getByRole('link', { name: 'See events' })).toHaveAttribute('href', /\/events$/);
+  await expect(p2.locator('section[aria-labelledby="feature-event"]')).toHaveCount(0);
+  await later.close();
+  expect(errors).toEqual([]);
+  await ctx.close();
+});

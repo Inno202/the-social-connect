@@ -28,7 +28,7 @@ export default function NewsPost() {
       {post.summary && <p className="t-lead max-w-none mt-4">{post.summary}</p>}
       {img && (
         <figure className="frame mt-8">
-          <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 768px) 768px, 100vw" width={img.width} height={img.height} alt={post.coverAlt} className="w-full h-auto block" />
+          <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 768px) 768px, 100vw" width={img.width} height={img.height} alt={post.coverAlt || post.title} className="w-full h-auto block" />
         </figure>
       )}
       <div className="mt-8 space-y-5 text-lg prose-w">

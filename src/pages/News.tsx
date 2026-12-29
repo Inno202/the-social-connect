@@ -13,7 +13,7 @@ export function NewsCard({ post }: { post: NewsPost }) {
   return (
     <Link to={`/news/${post.id}`} className="tap-card lift panel overflow-hidden flex flex-col h-full">
       <div className="aspect-[16/10] bg-ink">
-        {img ? <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" width={img.width} height={img.height} alt={post.coverAlt} className="w-full h-full object-cover" loading="lazy" decoding="async" />
+        {img ? <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" width={img.width} height={img.height} alt={post.coverAlt || post.title} className="w-full h-full object-cover" loading="lazy" decoding="async" />
           : <div className="w-full h-full grid place-items-center display text-3xl text-lime" aria-hidden>MSB</div>}
       </div>
       <div className="p-5 flex flex-col gap-2 flex-1">

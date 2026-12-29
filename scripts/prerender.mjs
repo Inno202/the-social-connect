@@ -67,6 +67,9 @@ if (!offline) {
 // Live event posters: photos uploaded in the dashboard live in the database (media/<id>), which a visitor's browser
 // has to fetch after the page opens. Copy them into files now, so the pages show the real poster straight away.
 const liveMedia = { files: {}, posters: {} };
+// The live published events with their ticket types: the pages start from these (src/lib/data.ts, bakedEvents), so
+// an event edited, added or deleted in the dashboard shows the same on the pre-built page as on the live one.
+let liveEvents = null;
 if (!offline) {
   try {
     const rows = await rest(`${REST}:runQuery`, {
@@ -75,6 +78,16 @@ if (!offline) {
       body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'events' }], where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'IN', value: { arrayValue: { values: [{ stringValue: 'published' }, { stringValue: 'cancelled' }] } } } }, limit: 300 } }),
     });
     const events = (rows ?? []).filter((r) => r.document).map((r) => ({ id: r.document.name.split('/').pop(), poster: plain(r.document.fields?.poster) }));
+    const full = [];
+    for (const r of (rows ?? []).filter((x) => x.document)) {
+      const id = r.document.name.split('/').pop();
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) continue;
+      const t = await rest(`${REST}/events/${id}/ticketTypes?pageSize=100`);
+      const ticketTypes = (t?.documents ?? []).map((d) => ({ id: d.name.split('/').pop(), ...plain({ mapValue: { fields: d.fields ?? {} } }) }));
+      full.push({ id, ...plain({ mapValue: { fields: r.document.fields ?? {} } }), ticketTypes });
+    }
+    liveEvents = full;
+    console.log(`Baked ${full.length} live events (with their ticket types) into the pages.`);
     mkdirSync(join(dist, 'media'), { recursive: true });
     for (const ev of events) {
       if (typeof ev.poster !== 'string' || !ev.poster) continue;
@@ -100,17 +113,18 @@ if (!offline) {
 globalThis.__MSB_MEDIA__ = liveMedia;
 globalThis.__MSB_CONTENT__ = liveContent;
 globalThis.__MSB_NEWS__ = liveNews;
+globalThis.__MSB_EVENTS__ = liveEvents;
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 const { render, head, SITE, PUBLIC_ROUTES } = await import(pathToFileURL(join(process.cwd(), 'dist-ssr', 'entry-server.js')).href);
 const template = readFileSync(join(dist, 'index.html'), 'utf8');
 // GitHub Pages serves 404.html for unknown paths: the app then opens the right page (cart, tickets, dashboard).
 // Pages that are not pre-rendered (cart, tickets, dashboard, new news posts) are served from 404.html: keep them out of search.
 const mediaBlock = `<script type="application/json" id="msb-media">${json(liveMedia)}</script>`;
-writeFileSync(join(dist, '404.html'), template.replace('<!--head-->', '<meta name="robots" content="noindex" />').replace('</body>', `${mediaBlock}</body>`));
+writeFileSync(join(dist, '404.html'), template.replace('<!--head-->', '<meta name="robots" content="noindex" />').replace('</body>', `<script type="application/json" id="msb-events">${json(liveEvents)}</script>${mediaBlock}</body>`));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 let n = 0;
 const routes = [...PUBLIC_ROUTES, ...liveNews.filter((n) => /^[A-Za-z0-9_-]{1,60}$/.test(n.id)).map((n) => `/news/${n.id}`)];
-const dataBlocks = `<script type="application/json" id="msb-content">${json(liveContent)}</script><script type="application/json" id="msb-news">${json(liveNews)}</script>${mediaBlock}`;
+const dataBlocks = `<script type="application/json" id="msb-content">${json(liveContent)}</script><script type="application/json" id="msb-news">${json(liveNews)}</script><script type="application/json" id="msb-events">${json(liveEvents)}</script>${mediaBlock}`;
 for (const route of routes) {
   const h = head(route);
   const html = template

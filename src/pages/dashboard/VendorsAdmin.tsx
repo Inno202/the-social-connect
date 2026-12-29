@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { StatusPill, type StatusTone } from '../../components/StatusPill';
 import { collection, doc, onSnapshot, serverTimestamp, updateDoc, type Timestamp } from 'firebase/firestore';
 import { db, auth } from '../../lib/firebase';
 import { useEvents } from '../../lib/data';
@@ -16,7 +17,7 @@ interface Application {
 }
 type Filter = 'all' | 'new' | 'approved' | 'declined';
 const LABEL: Record<Application['status'], string> = { new: 'New', approved: 'Approved', declined: 'Declined' };
-const PILL: Record<Application['status'], string> = { new: 'bg-ink text-lime', approved: 'bg-ok text-white', declined: 'bg-mist text-ink' };
+const TONE: Record<Application['status'], StatusTone> = { new: 'new', approved: 'done', declined: 'muted' };
 const cat = (k: string) => VENDOR_CATEGORIES.find(([c]) => c === k)?.[1] ?? k;
 
 export default function VendorsAdmin() {
@@ -105,7 +106,7 @@ export default function VendorsAdmin() {
                 <h3 className="t-card break-any">{a.businessName}</h3>
                 <p className="text-sm text-ink-soft">{cat(a.category)} · {a.createdAt ? a.createdAt.toDate().toLocaleDateString('en-ZA', { timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'short', year: 'numeric' }) : ''}</p>
               </div>
-              <span className={`pill shrink-0 ${PILL[a.status]}`}>{LABEL[a.status]}</span>
+              <StatusPill tone={TONE[a.status]} className="shrink-0">{LABEL[a.status]}</StatusPill>
             </div>
             <p className="text-ink-soft whitespace-pre-line break-any">{a.description}</p>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
@@ -132,7 +133,7 @@ export default function VendorsAdmin() {
                 </div>
                 {a.status === 'approved' && a.fee ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className={`pill ${a.feePaid ? 'bg-ok text-white' : 'bg-ink text-lime'}`}>{randsPlain(a.fee)} · {a.feePaid ? 'Paid' : 'Not paid'}</span>
+                    <StatusPill tone={a.feePaid ? 'done' : 'new'}>{randsPlain(a.fee)} · {a.feePaid ? 'Paid' : 'Not paid'}</StatusPill>
                     <button type="button" className="btn btn-outline" disabled={!!busy} onClick={() => setPaid(a, !a.feePaid)}>{busy === a.id + 'paid' && <Spinner label="Saving" />} {a.feePaid ? 'Mark as not paid' : 'Mark as paid'}</button>
                   </div>
                 ) : null}

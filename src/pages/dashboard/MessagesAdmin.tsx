@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { auth, db } from '../../lib/firebase';
 import { useAuth } from '../../lib/auth';
 import { Skeleton, Spinner, confirmAction, toast } from '../../components/ui';
+import { StatusPill } from '../../components/StatusPill';
 import { logActivity } from '../../lib/activity';
 import { phoneDigits } from '../../lib/content';
 import { SUBJECTS } from '../Contact';
@@ -56,25 +57,27 @@ export default function MessagesAdmin() {
           <li key={m.id} className="panel p-5 space-y-3 min-w-0">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="font-bold break-any">{m.name}</h3>
+                <h3 className="t-card break-any">{m.name}</h3>
                 <p className="text-sm text-ink-soft">{subjectLabel(m.subject)} · {when(m.createdAt)}</p>
               </div>
-              <span className={`pill shrink-0 ${m.handled ? 'bg-mist text-ink' : 'bg-ink text-lime'}`}>{m.handled ? 'Handled' : 'New'}</span>
+              <div className="flex items-center gap-1 shrink-0">
+                <StatusPill tone={m.handled ? 'done' : 'new'}>{m.handled ? 'Handled' : 'New'}</StatusPill>
+                {canDelete && (
+                  <button type="button" className="icon-btn icon-btn-danger -my-2 -mr-2" aria-label={`Delete message from ${m.name}`} title="Delete" onClick={async () => {
+                    if (!db || !(await confirmAction({ title: 'Delete this message?', message: 'It is removed for good.', confirmLabel: 'Delete message', cancelLabel: 'Keep message', tone: 'danger' }))) return;
+                    try { await deleteDoc(doc(db, 'messages', m.id)); await logActivity('Deleted message', subjectLabel(m.subject), m.id); toast('Message deleted.'); } catch { toast('The message could not be deleted.', 'error'); }
+                  }}><Trash2 aria-hidden /></button>
+                )}
+              </div>
             </div>
             <p className="whitespace-pre-line break-any">{m.message}</p>
             <dl className="grid sm:grid-cols-2 gap-2 text-sm">
               <div className="min-w-0"><dt className="text-ink-soft">Email</dt><dd><a className="link break-any" href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: ${subjectLabel(m.subject)} (MSB Events)`)}`}>{m.email}</a></dd></div>
               {m.phone && <div className="min-w-0"><dt className="text-ink-soft">Phone</dt><dd><a className="link" href={`tel:+${phoneDigits(m.phone)}`}>{m.phone}</a> · <a className="link" href={`https://wa.me/${phoneDigits(m.phone)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></dd></div>}
             </dl>
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="even-cols pt-1">
               <a className="btn btn-primary" href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: ${subjectLabel(m.subject)} (MSB Events)`)}`}>Reply by email</a>
               <button type="button" className="btn btn-outline" disabled={busy === m.id} onClick={() => mark(m, !m.handled)}>{busy === m.id && <Spinner label="Saving" />} {m.handled ? 'Mark as new' : 'Mark as handled'}</button>
-              {canDelete && (
-                <button type="button" className="icon-btn icon-btn-ghost text-danger ml-auto" aria-label={`Delete message from ${m.name}`} onClick={async () => {
-                  if (!db || !(await confirmAction({ title: 'Delete this message?', message: 'It is removed for good.', confirmLabel: 'Delete', tone: 'danger' }))) return;
-                  try { await deleteDoc(doc(db, 'messages', m.id)); await logActivity('Deleted message', subjectLabel(m.subject), m.id); toast('Message deleted.'); } catch { toast('The message could not be deleted.', 'error'); }
-                }}><Trash2 aria-hidden /></button>
-              )}
             </div>
           </li>
         ))}

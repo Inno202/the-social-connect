@@ -449,3 +449,32 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   An event without a poster shows the same soft grey block as the poster loading state, held still, with the faded
   Summer Blow logo. At the owner's request every event now uses that faded logo, while its poster loads too. Saved events still carry a posterColor of #0B0B0C so they stay valid under the
   database rules, which therefore did not change.
+- Past events flashing on refresh (29 December 2026). Root cause: the service worker answered "/" with the copy of
+  the home page saved on the phone when the site was last updated (days earlier, while Summer Blow was still coming
+  up), and that copy showed until the live data replaced it. Three fixes: the service worker no longer answers page
+  addresses from its saved copy (pages always come from the network first, and the saved copy is only for offline);
+  every page now carries the live events baked in at publish time (the daily rebuild keeps them current); and a tiny
+  script hides any card, "Next up" link or featured band whose event has ended before the page is first painted, so
+  even an old saved page never shows a past event as upcoming.
+- Featured band under the MSB calendar (29 December 2026). It shows the next upcoming event (or the one chosen in Site
+  content) with "See event", which goes to that event. With nothing coming up it shows the fallback: by default
+  "Matjhabeng Summer Blow" with the green Summer Blow logo and "See events", which goes to all events. The event
+  choice, the text beside it and the fallback heading, text and picture are edited in Site content ("Featured band").
+  If the database rules are not yet published, saving Site content still saves everything else and says so.
+- Home gallery photos open in the photo viewer (29 December 2026); only "Open the gallery" goes to the gallery page.
+- Deleting events (29 December 2026). Event staff can delete an event from the Events list (bin icon, confirmation
+  "Delete …?", Keep event / Delete event). Its ticket types and promo codes go with it. An event with any ticket sold
+  or given out, or a promo code used, is refused with "cancel it instead", because those tickets still need the event
+  to be scanned in. The dashboard checks this first; the database rules also refuse to delete a ticket type that has
+  sold, so the delete fails as a whole. (Before, only a super admin could delete, and there was no button.)
+- Consistent dashboard lists (29 December 2026). Events and News rows use icon-only buttons in the same order (View on
+  the site, Edit, then Duplicate and Cancel for events, then Delete in red), and the icons line up in columns even when
+  a row lacks one. The status label sits under the title and date in both. One set of status colours is used
+  everywhere: needs attention (new message, new vendor application, fee not paid) black with lime text; live or dealt
+  with (published, approved, handled, paid) green with white text; set aside (draft, past, declined) grey; cancelled
+  red. So a handled message is now green and white, like an approved vendor. Every delete or remove icon is the same
+  red bin. Messages have the bin next to the label, with Reply and Mark as handled as equal buttons below.
+- Super admins are seen only by super admins (29 December 2026). The Users page was already super admin only; now
+  the database rules also stop an admin from reading a super admin's account.
+- Photo descriptions are optional everywhere (29 December 2026). News no longer asks for one (the post's title is used
+  instead), and the gallery says "(optional)" (an empty one falls back to "Photo from <event> <year>").

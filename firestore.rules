@@ -36,7 +36,9 @@ service cloud.firestore {
 
     // ---------- Users ----------
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || hasRole(['SUPER_ADMIN', 'ADMIN']));
+      // Super admins are seen only by super admins: an admin reads the other staff and users, never a super admin.
+      allow read: if signedIn() && (request.auth.uid == uid || hasRole(['SUPER_ADMIN'])
+        || (hasRole(['ADMIN']) && resource.data.role != 'SUPER_ADMIN'));
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'active', 'createdAt'])
         && str(request.resource.data.name, 1, 80)
@@ -102,7 +104,9 @@ service cloud.firestore {
     match /events/{eventId} {
       allow read: if resource.data.status in ['published', 'cancelled'] || hasRole(['SUPER_ADMIN', 'ADMIN', 'EVENT_MANAGER', 'FINANCE', 'TICKET_SCANNER']);
       allow create, update: if eventStaff() && validEvent(request.resource.data);
-      allow delete: if hasRole(['SUPER_ADMIN']);
+      // Event staff delete an event made by mistake (the dashboard first checks that no ticket was sold or given
+      // out, and deletes its ticket types, which the rule below refuses once any sold, in the same batch).
+      allow delete: if eventStaff();
 
       match /ticketTypes/{typeId} {
         // A buyer's checkout moves the sold counter by exactly the quantity of the new order it creates.
@@ -549,9 +553,15 @@ service cloud.firestore {
         && (l.size() < 2 || validCalendar(l[1]))
         && (l.size() < 3 || validCalendar(l[2]));
     }
+    // The home page's feature band (src/lib/content.tsx, HomeFeature).
+    function validFeature(f) {
+      return f is map && f.keys().hasOnly(['eventId', 'eventText', 'heading', 'text', 'image'])
+        && str(f.eventId, 0, 80) && str(f.eventText, 0, 300) && str(f.heading, 0, 60) && str(f.text, 0, 300) && imageRef(f.image);
+    }
     function validContent(d) {
-      return d.keys().hasOnly(['notice', 'contact', 'socials', 'company', 'about', 'partners', 'heroSlides', 'calendars', 'updatedAt', 'updatedBy'])
+      return d.keys().hasOnly(['notice', 'contact', 'socials', 'company', 'about', 'partners', 'heroSlides', 'calendars', 'feature', 'updatedAt', 'updatedBy'])
         && (!('calendars' in d) || validCalendars(d.calendars))
+        && (!('feature' in d) || validFeature(d.feature))
         && d.updatedAt == request.time && d.updatedBy == request.auth.uid
         && d.notice is map && d.notice.keys().hasOnly(['on', 'text', 'link', 'linkLabel'])
         && d.notice.on is bool && str(d.notice.text, 0, 160) && siteLink(d.notice.link) && str(d.notice.linkLabel, 0, 40)

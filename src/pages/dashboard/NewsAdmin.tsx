@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 import { Link } from 'react-router-dom';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { StatusPill } from '../../components/StatusPill';
+import { Poster } from '../../components/Poster';
 import { auth, db } from '../../lib/firebase';
 import { useEvents, posterImg } from '../../lib/data';
 import { newsDate, newsSlug, newestFirst, toNews, type NewsPost } from '../../lib/news';
@@ -37,7 +39,6 @@ function NewsDialog({ post, onClose }: { post: NewsPost | null; onClose: () => v
     const x: Record<string, string> = {};
     if (p.title.trim().length < 3) x['n-title'] = 'Give the post a title.';
     if (p.cover && !isSafeImageUrl(p.cover)) x['n-cover'] = 'Upload a photo, or use a Cloudinary https link.';
-    if (p.cover && !p.coverAlt.trim()) x['n-alt'] = 'Describe the photo for people who cannot see it.';
     if (publish && p.body.trim().length < 20 && p.summary.trim().length < 20) x['n-body'] = 'Write the post before publishing it.';
     setErrors(x);
     const first = Object.keys(x)[0];
@@ -121,9 +122,9 @@ function NewsDialog({ post, onClose }: { post: NewsPost | null; onClose: () => v
           {errors['n-cover'] && <p id="n-cover-err" className="field-error">{errors['n-cover']}</p>}
           {p.cover && (
             <div className="min-w-0">
-              <label htmlFor="n-alt" className="field-label">What is in the photo</label>
-              <input id="n-alt" className="field" maxLength={150} value={p.coverAlt} onChange={(e) => set({ coverAlt: e.target.value })} {...err('n-alt')} />
-              {errors['n-alt'] && <p id="n-alt-err" className="field-error">{errors['n-alt']}</p>}
+              <label htmlFor="n-alt" className="field-label">What is in the photo (optional)</label>
+              <input id="n-alt" className="field" maxLength={150} value={p.coverAlt} onChange={(e) => set({ coverAlt: e.target.value })} aria-describedby="n-alt-help" />
+              <p id="n-alt-help" className="field-help">Read aloud to blind visitors. Leave empty to use the post's title.</p>
             </div>
           )}
         </div>
@@ -159,19 +160,21 @@ export default function NewsAdmin() {
       {posts && posts.length === 0 && <p className="text-ink-soft">No posts yet.</p>}
       <ul className="space-y-3">
         {(posts ?? []).map((p) => {
-          const img = p.cover ? posterImg(p.cover) : null;
           return (
             <li key={p.id} className="panel p-3 sm:p-4 grid grid-cols-[4rem_minmax(0,1fr)] sm:grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 sm:gap-4">
-              <div className="size-16 rounded-xl overflow-hidden bg-ink">{img && <img src={img.src} alt="" className="w-full h-full object-cover" loading="lazy" />}</div>
+              <div className="size-16 rounded-2xl overflow-hidden bg-mist shrink-0"><Poster event={{ poster: p.cover, title: p.title, shortTitle: '' }} sizes="64px" /></div>
               <div className="min-w-0">
-                <span className={`pill ${p.status === 'published' ? 'bg-ok text-white' : 'bg-mist text-ink'}`}>{p.status === 'published' ? 'Published' : 'Draft'}</span>
-                <p className="font-bold mt-1 break-any line-clamp-2">{p.title}</p>
-                <p className="text-sm text-ink-soft num">{p.publishedAt ? newsDate(p.publishedAt) : 'Not published'}</p>
+                <p className="font-bold line-clamp-2 break-any">{p.title}</p>
+                <p className="text-sm text-ink-soft num">{p.publishedAt ? newsDate(p.publishedAt) : 'Not published yet'}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {p.status === 'published' ? <StatusPill tone="done">Published</StatusPill> : <StatusPill tone="muted">Draft</StatusPill>}
+                </div>
               </div>
-              <div className="col-span-2 sm:col-span-1 flex gap-2 justify-end">
-                {p.status === 'published' && <Link to={`/news/${p.id}`} className="btn btn-ghost">View</Link>}
-                <button type="button" className="btn btn-outline" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}><Pencil className="size-4" aria-hidden /> Edit</button>
-                <button type="button" className="icon-btn icon-btn-ghost text-danger" aria-label={`Delete ${p.title}`} onClick={async () => {
+              <div className="col-span-2 sm:col-span-1 flex items-center justify-end gap-1 -mb-1 sm:mb-0">
+                {p.status !== 'published' && <span className="icon-gap" aria-hidden />}
+                {p.status === 'published' && <Link to={`/news/${p.id}`} className="icon-btn icon-btn-ghost" aria-label={`View ${p.title} on the site`} title="View on the site"><Eye aria-hidden /></Link>}
+                <button type="button" className="icon-btn icon-btn-ghost" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`} title="Edit"><Pencil aria-hidden /></button>
+                <button type="button" className="icon-btn icon-btn-danger" aria-label={`Delete ${p.title}`} title="Delete" onClick={async () => {
                   if (!db || !(await confirmAction({ title: 'Delete this post?', message: 'It is removed from the site for good.', confirmLabel: 'Delete post', tone: 'danger' }))) return;
                   try { await deleteDoc(doc(db, 'news', p.id)); await logActivity('Deleted news', p.title, p.id); toast('Post deleted.'); } catch { toast('The post could not be deleted.', 'error'); }
                 }}><Trash2 aria-hidden /></button>

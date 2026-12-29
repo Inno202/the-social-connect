@@ -8,9 +8,34 @@ import { BAKED, MEDIA_RE, mediaImg } from './media';
 import imageSizes from '../data/imageSizes.json';
 import type { GalleryItem, MsbEvent, TicketType } from './types';
 
-// The built-in events, with each poster swapped for the live one the publish step found (see BAKED in media.ts), so
-// the pre-built page and the live page show the same poster.
-export const STATIC_EVENTS = (staticEvents as unknown as MsbEvent[]).map((e) => (BAKED.posters[e.id] ? { ...e, poster: BAKED.posters[e.id] } : e));
+// The built-in MSB events (src/data/events.json): what "Load MSB events" copies into an empty database.
+export const BUILT_IN_EVENTS = (staticEvents as unknown as MsbEvent[]).map((e) => (BAKED.posters[e.id] ? { ...e, poster: BAKED.posters[e.id] } : e));
+
+/**
+ * The live published events (with their ticket types) as the publish step read them, baked into the page
+ * (scripts/prerender.mjs), so the pre-built page and the first frame show exactly what the live site shows: an event
+ * edited, added or deleted in the dashboard never flashes in its old state. Null when the build could not read them.
+ */
+function bakedEvents(): MsbEvent[] | null {
+  try {
+    const raw = typeof document === 'undefined'
+      ? (globalThis as { __MSB_EVENTS__?: unknown }).__MSB_EVENTS__
+      : JSON.parse(document.getElementById('msb-events')?.textContent || 'null');
+    if (!Array.isArray(raw)) return null;
+    return raw
+      .filter((r): r is Record<string, unknown> & { id: string } => !!r && typeof r === 'object' && typeof (r as { id?: unknown }).id === 'string')
+      .map((r) => ({
+        ...toEvent(r.id, r),
+        ticketTypes: (Array.isArray(r.ticketTypes) ? r.ticketTypes : [])
+          .filter((t: { id?: unknown }) => typeof t?.id === 'string')
+          .map((t: DocumentData & { id: string }) => toType(t.id, t))
+          .sort((a: TicketType, b: TicketType) => a.order - b.order),
+      }));
+  } catch { return null; }
+}
+
+/** What public pages show until the live list has loaded: the baked live events, else the built-in ones. */
+export const STATIC_EVENTS: MsbEvent[] = bakedEvents() ?? BUILT_IN_EVENTS;
 export const STATIC_GALLERY = staticGallery as GalleryItem[];
 
 export function toEvent(id: string, d: DocumentData): MsbEvent {

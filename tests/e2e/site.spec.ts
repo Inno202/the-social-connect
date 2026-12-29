@@ -22,7 +22,9 @@ test('event line-up and gallery viewer', async ({ browser }) => {
     await shot(page, `event-lineup-${tag}`, false);
     await page.goto('/events/soulful-blow-december-2026');
     await settle(page, 800);
-    await expect(page.getByRole('link', { name: 'Buy on Computicket' })).toHaveAttribute('href', /^https:\/\/www\.computicket\.com/);
+    // Sold by Computicket: the button goes to their site until the event day, and is gone once it is over.
+    if (Date.now() < Date.parse('2026-12-27T08:00:00+02:00')) await expect(page.getByRole('link', { name: 'Buy on Computicket' })).toHaveAttribute('href', /^https:\/\/www\.computicket\.com/);
+    else await expect(page.getByRole('link', { name: 'Buy on Computicket' })).toHaveCount(0);
     await page.goto('/gallery');
     await settle(page, 800);
     await page.getByRole('button', { name: /Open photo/ }).first().click();
@@ -394,6 +396,24 @@ test('event staff can duplicate an event and add a ticket type in the staff dial
   await page.getByRole('button', { name: 'Save event' }).click();
   await expect(page.getByText('Event saved.')).toBeVisible();
   await expect(page.getByText('Test Activation (demo event) (copy)')).toBeVisible();
+
+  // Delete (29 December 2026): an event with tickets is refused; the unsold copy goes, after a confirmation.
+  await page.goto('/dashboard/events');
+  await page.getByRole('button', { name: 'Delete MSB Test Night (demo event)', exact: true }).click();
+  let ask = page.locator('dialog[open]');
+  await expect(ask.getByRole('heading', { name: 'Delete Test Night?' })).toBeVisible();
+  await ask.getByRole('button', { name: 'Delete event' }).click();
+  await expect(page.getByText(/has tickets sold or given out, so it cannot be deleted/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete MSB Test Night (demo event)', exact: true })).toBeVisible();
+  const copy = 'Test Activation (demo event) (copy)';
+  await page.getByRole('button', { name: `Delete ${copy}`, exact: true }).click();
+  ask = page.locator('dialog[open]');
+  await ask.getByRole('button', { name: 'Keep event' }).click();
+  await expect(page.getByRole('button', { name: `Delete ${copy}`, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: `Delete ${copy}`, exact: true }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Delete event' }).click();
+  await expect(page.getByText('Event deleted.')).toBeVisible();
+  await expect(page.getByRole('button', { name: `Delete ${copy}`, exact: true })).toHaveCount(0);
   await ctx.close();
 });
 

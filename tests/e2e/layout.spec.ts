@@ -179,7 +179,7 @@ test('home and events page: event posters are exactly the size of the gallery ph
       const box = (el: Element) => { const b = el.getBoundingClientRect(); return [Math.round(b.width * 10) / 10, Math.round(b.height * 10) / 10]; };
       return {
         events: [...document.querySelectorAll('section[aria-labelledby=upcoming] [data-card] > div:first-child')].map(box),
-        gallery: [...document.querySelectorAll('section[aria-labelledby=gallery-teaser] .grid > a')].map(box),
+        gallery: [...document.querySelectorAll('section[aria-labelledby=gallery-teaser] .grid > button')].map(box),
       };
     });
     expect(r.events.length, `@${w}`).toBeGreaterThan(0);

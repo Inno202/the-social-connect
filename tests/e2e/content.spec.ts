@@ -102,13 +102,13 @@ test('gallery: staff add several photos at once under a season and event, descri
   await page.locator('#up-event').fill(event);
   // Without Cloudinary the photos are shrunk and kept in the site's database.
   await page.getByLabel('Photos to add').setInputFiles([PHOTO, PHOTO]);
-  await expect(page.getByText(`Added 2 photos to ${event} 2026. Describe them below.`)).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText(`Added 2 photos to ${event} 2026. You can add what is in each photo below (optional).`)).toBeVisible({ timeout: 20000 });
   const album = page.locator('div.space-y-3', { has: page.locator('p.eyebrow', { hasText: event }) });
   await expect(album.locator('li')).toHaveCount(2);
   const first = album.locator('li').first();
-  await expect(first.getByLabel('Description')).toHaveValue(`Photo from ${event} 2026`);
-  await first.getByLabel('Description').fill('Lime and green stripes with a white circle');
-  await first.getByLabel('Description').blur();
+  await expect(first.getByLabel('What is in the photo (optional)')).toHaveValue(`Photo from ${event} 2026`);
+  await first.getByLabel('What is in the photo (optional)').fill('Lime and green stripes with a white circle');
+  await first.getByLabel('What is in the photo (optional)').blur();
   await expect(page.getByText('Saved.').first()).toBeVisible();
   await expect(album.locator('li').first().locator('img')).toHaveAttribute('alt', 'Lime and green stripes with a white circle');
   // Move it after the other photo of the same event.

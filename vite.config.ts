@@ -9,11 +9,16 @@ import { createHash } from 'node:crypto';
  * only when you move between pages, so the app taking over from the pre-built page never cuts a rise short), and it
  * copies this device's signed-in hint (authHint in src/lib/auth.tsx) to <html data-auth>, so a pre-built page shows
  * the cart and profile buttons (not "Sign in") to a signed-in visitor straight away.
+ * It also hides, as the page is read, anything marked data-closes="<time in ms>" whose time has passed (an event card
+ * on an upcoming list, the "Next up" countdown): the pre-built page is made once a day, so without this an event that
+ * has just ended would show until the app takes over and then vanish. A list marked data-upcoming="<id>" that ends up
+ * with no cards shows the element with that id (its "no events" note) instead.
  * Allowed by the Content-Security-Policy through its hash, so no other inline script can run. If you change it, copy
  * the new hash into firebase.json too (it is in the CSP that the build writes into dist/index.html).
  */
 const AUTH_HINT_SCRIPT =
-  "document.documentElement.setAttribute('data-booting','');try{var v=localStorage.getItem('msb-signed-in')||sessionStorage.getItem('msb-signed-in');if(v==='user'||v==='staff')document.documentElement.setAttribute('data-auth',v)}catch(e){}";
+  "document.documentElement.setAttribute('data-booting','');try{var v=localStorage.getItem('msb-signed-in')||sessionStorage.getItem('msb-signed-in');if(v==='user'||v==='staff')document.documentElement.setAttribute('data-auth',v)}catch(e){}" +
+  "try{var n=Date.now(),h=function(e){if(e.nodeType!==1)return;var l=e.matches('[data-closes]')?[e]:[];l.push.apply(l,e.querySelectorAll('[data-closes]'));for(var i=0;i<l.length;i++)if(+l[i].getAttribute('data-closes')<=n)l[i].hidden=true},o=new MutationObserver(function(m){for(var i=0;i<m.length;i++)for(var j=0;j<m[i].addedNodes.length;j++)h(m[i].addedNodes[j])});o.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',function(){var u=document.querySelectorAll('[data-upcoming]');for(var i=0;i<u.length;i++){var x=document.getElementById(u[i].getAttribute('data-upcoming'));if(x&&!u[i].querySelector('[data-closes]:not([hidden])'))x.hidden=false}});addEventListener('load',function(){o.disconnect()})}catch(e){}";
 const AUTH_HINT_HASH = `'sha256-${createHash('sha256').update(AUTH_HINT_SCRIPT).digest('base64')}'`;
 function authHintScript(): Plugin {
   return { name: 'auth-hint', transformIndexHtml: (html) => html.replace('<!--auth-hint-->', `<script>${AUTH_HINT_SCRIPT}</script>`) };
@@ -112,6 +117,9 @@ export default defineConfig(({ mode }) => {
           // Pages: newest from the network first, so a new release shows on the next visit;
           // the saved copy (or the app shell) is used only when there is no signal.
           navigateFallback: null,
+          // Never answer a page address from the saved copies (the app shell index.html is one of them, and "/" would
+          // otherwise match it): pages go to the network first (below); the saved shell is only the offline fallback.
+          directoryIndex: null,
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {

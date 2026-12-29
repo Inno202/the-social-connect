@@ -24,6 +24,13 @@ export interface Partner { name: string; url: string }
 export interface HeroSlide { src: string; alt: string; position?: string }
 /** One year's "MSB calendar" on the home page: events (shown in date order) and an optional "save the dates" poster. */
 export interface YearCalendar { year: number; events: string[]; poster: string }
+/**
+ * The feature band on the home page, under the MSB calendar. It shows the next upcoming event (or the one chosen in
+ * `eventId`, while it is still upcoming) with its poster and a "See event" button. With no upcoming event it shows
+ * `heading`, `text` and `image` (the green Summer Blow logo unless another is chosen) and a "See events" button.
+ * `eventText` replaces the event's own description in the band, when set.
+ */
+export interface HomeFeature { eventId: string; eventText: string; heading: string; text: string; image: string }
 
 export interface SiteContent {
   notice: SiteNotice;
@@ -34,6 +41,7 @@ export interface SiteContent {
   partners: Partner[];
   heroSlides: HeroSlide[];
   calendars: YearCalendar[];
+  feature: HomeFeature;
 }
 
 export const LIMITS = {
@@ -44,6 +52,7 @@ export const LIMITS = {
   partnerName: 60, partners: 24,
   slideAlt: 150, slides: 8,
   calendars: 3, calendarEvents: 24,
+  featureHeading: 60, featureText: 300,
 } as const;
 
 export const DEFAULT_CONTENT: SiteContent = {
@@ -72,6 +81,12 @@ export const DEFAULT_CONTENT: SiteContent = {
   partners: PARTNERS.map((name) => ({ name, url: '' })),
   heroSlides: HERO_SLIDES,
   calendars: [{ year: 2026, events: CALENDAR_2026, poster: '/posters/calendar-2026' }],
+  feature: {
+    eventId: '', eventText: '',
+    heading: 'Matjhabeng Summer Blow',
+    text: 'New dates, venues, line-ups and tickets are announced here first.',
+    image: '/posters/summer-blow-2026',
+  },
 };
 
 /** The year in South Africa (UTC+2, no daylight saving): the home page's calendar changes over at midnight on 1 January. */
@@ -116,6 +131,16 @@ export function mergeContent(raw: unknown): SiteContent {
         poster: safeImage(s(cal.poster, 300)),
       })).filter((cal) => cal.year && (cal.events.length || cal.poster)).slice(0, LIMITS.calendars)
     : null;
+  const f = isObj(raw.feature) ? raw.feature : null;
+  const feature: HomeFeature = f
+    ? {
+        eventId: typeof f.eventId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(f.eventId) ? f.eventId : '',
+        eventText: s(f.eventText, LIMITS.featureText),
+        heading: s(f.heading, LIMITS.featureHeading).trim() || d.feature.heading,
+        text: s(f.text, LIMITS.featureText),
+        image: safeImage(s(f.image, 300)) || d.feature.image,
+      }
+    : d.feature;
   const social = (k: keyof SiteSocials) => (k in so ? safeLink(s(so[k], LIMITS.link)) : d.socials[k]);
   return {
     notice: { on: n.on === true, text: s(n.text, LIMITS.notice), link: safeLink(s(n.link, LIMITS.link)), linkLabel: s(n.linkLabel, LIMITS.noticeLabel) },
@@ -136,6 +161,7 @@ export function mergeContent(raw: unknown): SiteContent {
     partners: partners ?? d.partners,
     heroSlides: slides && slides.length ? slides : d.heroSlides,
     calendars: calendars ?? d.calendars,
+    feature,
   };
 }
 
