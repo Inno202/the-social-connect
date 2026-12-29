@@ -91,7 +91,7 @@ test('site content: an admin sets the notice, contact details and company detail
   await ctx.close();
 });
 
-test('gallery: staff add several photos at once under a season and event, describe and reorder them; visitors see them by season', async ({ browser }) => {
+test('gallery: staff add several photos at once under a season and event, describe, drag to reorder and refile them; visitors see them by season', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   const errors = watchErrors(page);
@@ -99,7 +99,12 @@ test('gallery: staff add several photos at once under a season and event, descri
   await signIn(page, 'manager@msb.test', undefined, '/dashboard/gallery');
   await page.goto('/dashboard/gallery');
   await page.locator('#up-season').selectOption('2026');
-  await page.locator('#up-event').fill(event);
+  // The event is a real drop-down: MSB's events are offered, and "New name…" lets staff type another.
+  await expect(page.locator('#up-event option', { hasText: /demo event/ }).first()).toBeAttached();
+  await page.locator('#up-event').selectOption('__new__');
+  await page.getByLabel('New event name').fill(event);
+  await page.getByLabel('New event name').press('Enter');
+  await expect(page.locator('#up-event')).toHaveValue(event);
   // Without Cloudinary the photos are shrunk and kept in the site's database.
   await page.getByLabel('Photos to add').setInputFiles([PHOTO, PHOTO]);
   await expect(page.getByText(`Added 2 photos to ${event} 2026. You can add what is in each photo below (optional).`)).toBeVisible({ timeout: 20000 });
@@ -111,10 +116,32 @@ test('gallery: staff add several photos at once under a season and event, descri
   await first.getByLabel('What is in the photo (optional)').blur();
   await expect(page.getByText('Saved.').first()).toBeVisible();
   await expect(album.locator('li').first().locator('img')).toHaveAttribute('alt', 'Lime and green stripes with a white circle');
-  // Move it after the other photo of the same event.
-  await album.locator('li').first().getByRole('button', { name: 'Move later' }).click();
+  // Drag it after the other photo of the same event with the mouse.
+  const from = await album.locator('li').first().locator('.frame').boundingBox();
+  const to = await album.locator('li').nth(1).locator('.frame').boundingBox();
+  await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from!.x + from!.width / 2 + 20, from!.y + from!.height / 2, { steps: 4 });
+  await page.mouse.move(to!.x + to!.width / 2 + 10, to!.y + to!.height / 2, { steps: 12 });
+  await page.mouse.up();
   await expect(album.locator('li').nth(1).locator('img')).toHaveAttribute('alt', 'Lime and green stripes with a white circle');
-  await expect(album.locator('li').first().getByRole('button', { name: 'Move earlier' })).toBeDisabled();
+  // And back again with the keyboard on the handle: Space, arrow, Space.
+  await album.locator('li').nth(1).getByRole('button', { name: /Drag to move photo 2 of 2/ }).focus();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(250);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Space');
+  await expect(album.locator('li').first().locator('img')).toHaveAttribute('alt', 'Lime and green stripes with a white circle');
+  await page.mouse.move(from!.x + from!.width / 2 + 10, from!.y + from!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from!.x + from!.width / 2 + 30, from!.y + from!.height / 2, { steps: 4 });
+  await page.mouse.move(to!.x + to!.width / 2 + 10, to!.y + to!.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(album.locator('li').nth(1).locator('img')).toHaveAttribute('alt', 'Lime and green stripes with a white circle');
+  // Refile the other photo under the general set from its own drop-down; the event keeps one photo.
+  await album.locator('li').first().getByLabel('Event').selectOption('MSB events');
+  await expect(album.locator('li')).toHaveCount(1);
   // Visitors: the 2026 season holds the event, and the photo comes from the database.
   await page.goto('/gallery');
   await settle(page, 1500);
@@ -129,6 +156,65 @@ test('gallery: staff add several photos at once under a season and event, descri
   await expect(page.locator('section[aria-labelledby="season-2025"]')).toBeVisible();
   await page.getByRole('group', { name: 'Season' }).getByRole('button', { name: 'All seasons' }).click();
   await expect(season).toBeVisible();
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('gallery dashboard: real event drop-down, touch drag on a phone, no sideways scroll at 1280/390/360', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, hasTouch: true });
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+  await signIn(page, 'manager@msb.test', undefined, '/dashboard/gallery');
+  await page.goto('/dashboard/gallery');
+  await page.locator('#up-season').selectOption('2026');
+  // Pick one of MSB's own events from the drop-down (no typing).
+  const option = page.locator('#up-event optgroup[label="2026 events"] option').first();
+  const name = (await option.getAttribute('value'))!;
+  await page.locator('#up-event').selectOption(name);
+  await page.getByLabel('Photos to add').setInputFiles([PHOTO, PHOTO, PHOTO]);
+  await expect(page.getByText(new RegExp(`Added 3 photos to ${name.replace(/[()]/g, '\\$&')} 2026`))).toBeVisible({ timeout: 20000 });
+  const album = page.locator('div.space-y-3', { has: page.locator('p.eyebrow', { hasText: name }) });
+  const count = await album.locator('li').count();
+  // Latest uploads first: this event is now the first in the 2026 season.
+  await expect(page.locator('section[aria-labelledby="season-2026"] p.eyebrow').first()).toContainText(name);
+  await album.locator('li').first().getByLabel('What is in the photo (optional)').fill(`Touch drag ${stamp}`);
+  await album.locator('li').first().getByLabel('What is in the photo (optional)').blur();
+  await expect(album.locator('li').first().locator('img')).toHaveAttribute('alt', `Touch drag ${stamp}`);
+  await album.scrollIntoViewIfNeeded();
+  await shot(page, 'dashboard-gallery-desktop', false);
+  await checkLayout(page, 'dashboard gallery 1280');
+  await checkA11y(page, 'dashboard gallery');
+
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await settle(page, 300);
+    await checkLayout(page, `dashboard gallery ${width}`);
+  }
+  await page.locator('#up-event').scrollIntoViewIfNeeded();
+  await shot(page, 'dashboard-gallery-phone', false);
+
+  // On a phone: press and hold the first photo, then drag it down onto the second.
+  const first = album.locator('li').first().locator('.frame');
+  await album.locator('li').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.waitForTimeout(200);
+  const a = (await first.boundingBox())!;
+  const card = (await album.locator('li').first().boundingBox())!;
+  const cdp = await ctx.newCDPSession(page);
+  const point = (x: number, y: number) => [{ x: Math.round(x), y: Math.round(y), id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(a.x + a.width / 2, a.y + a.height / 2) });
+  await page.waitForTimeout(400);
+  const steps = 14;
+  for (let i = 1; i <= steps; i++) {
+    const y = Math.min(a.y + a.height / 2 + card.height * 0.8 * (i / steps), 830);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(a.x + a.width / 2, y) });
+    await page.waitForTimeout(30);
+  }
+  await page.waitForTimeout(250);
+  await shot(page, 'dashboard-gallery-drag-phone', false);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(album.locator('li').nth(1).locator('img')).toHaveAttribute('alt', `Touch drag ${stamp}`);
+  await expect(album.locator('li')).toHaveCount(count);
+  await shot(page, 'dashboard-gallery-360', false);
   expect(errors).toEqual([]);
   await ctx.close();
 });

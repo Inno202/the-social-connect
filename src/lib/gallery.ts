@@ -10,8 +10,9 @@ export interface Album { name: string; photos: GalleryItem[] }
 export interface Season { year: number; count: number; albums: Album[] }
 
 /**
- * The gallery as staff file it: by season (newest first, "not known" last), then by event in the order its first photo
- * was added, with the general set last. Photos keep their saved order inside an event.
+ * The gallery as staff file it: by season (newest first, "not known" last), then by event, the one with the latest
+ * upload first (new uploads get the lowest order number), with the general set last. Photos keep their saved order
+ * inside an event, latest uploads first unless staff drag them elsewhere.
  */
 export function bySeason(items: readonly GalleryItem[]): Season[] {
   const seasons = new Map<number, Map<string, GalleryItem[]>>();
@@ -50,16 +51,43 @@ export function photoCaption(g: Pick<GalleryItem, 'alt' | 'group' | 'year'>): st
 }
 
 /**
- * New order values for an event's photos after moving one of them by `step` places. The event keeps the same set of
- * order numbers (so it stays where it is in its season); returns only the photos whose number changes.
+ * New order values for an event's photos after dragging the photo at `from` to place `to`. The event keeps the same set
+ * of order numbers (so it stays where it is in its season); returns only the photos whose number changes.
  */
-export function reorder(list: readonly GalleryItem[], index: number, step: -1 | 1): { id: string; order: number }[] {
-  const to = index + step;
-  if (to < 0 || to >= list.length) return [];
+export function moveTo(list: readonly GalleryItem[], from: number, to: number): { id: string; order: number }[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return [];
   const sorted = list.map((g) => g.order).sort((a, b) => a - b);
   // Photos added at the same time can share a number; spread them out first so the move sticks.
   const slots = new Set(sorted).size === sorted.length ? sorted : sorted.map((_, i) => sorted[0] + i);
   const moved = [...list];
-  [moved[index], moved[to]] = [moved[to], moved[index]];
-  return moved.flatMap((g, i) => (g.order === slots[i] ? [] : [{ id: g.id, order: slots[i] }]));
+  const [g] = moved.splice(from, 1);
+  moved.splice(to, 0, g);
+  return moved.flatMap((x, i) => (x.order === slots[i] ? [] : [{ id: x.id, order: slots[i] }]));
+}
+
+/** Moving a photo one place earlier (-1) or later (1). */
+export function reorder(list: readonly GalleryItem[], index: number, step: -1 | 1): { id: string; order: number }[] {
+  return moveTo(list, index, index + step);
+}
+
+/** An event's album name: its title without the year at the end ("Spring Blow 2026" files under "Spring Blow"). */
+export function albumName(title: string): string {
+  return title.replace(/\s*\(?\b(19|20)\d{2}\)?\s*$/, '').trim().slice(0, 60) || title.trim().slice(0, 60);
+}
+
+export interface AlbumChoices { season: string[]; other: string[] }
+
+/**
+ * The event choices for a photo in a season: that season's events first, then every other event and album already in
+ * the gallery. The general set is offered separately, so it is left out of both lists.
+ */
+export function albumChoices(events: readonly { title: string; startsAt: string }[], albums: readonly string[], season: number): AlbumChoices {
+  const yearOf = (iso: string) => saYear(Date.parse(iso));
+  const inSeason = [...new Set(events.filter((e) => e.startsAt && yearOf(e.startsAt) === season).map((e) => albumName(e.title)))];
+  const rest = new Set([...events.map((e) => albumName(e.title)), ...albums.map((a) => a.trim())]);
+  const keep = (n: string) => n && n !== GENERAL_ALBUM;
+  return {
+    season: inSeason.filter(keep).sort((a, b) => a.localeCompare(b)),
+    other: [...rest].filter((n) => keep(n) && !inSeason.includes(n)).sort((a, b) => a.localeCompare(b)),
+  };
 }

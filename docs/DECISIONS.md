@@ -150,6 +150,14 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   free allowance (1 GB) holds about a thousand such photos. Removing a gallery item does not delete the stored photo
   (it may also be in the slideshow or a post); remove unused ones in the Firebase console if space ever matters.
   When Cloudinary is set up, uploads go there instead. Stored photos cannot be share pictures for link previews.
+- **Gallery sorting and events (dashboard):** photos are sorted by dragging (dnd-kit): mouse after 6 px, touch after a
+  short press (so the page still scrolls), keyboard on the handle (Space, arrows, Space). A drag only moves a photo
+  within its event; the event keeps its set of order numbers (`moveTo` in `src/lib/gallery.ts`). The event is a real
+  `<select>`, not a type-ahead list (Android Chrome often hides those): the chosen season's events first (title without
+  the year), then other events and existing albums, the general set, and "New name…" to type one.
+- **Latest uploads first:** new gallery photos are numbered below every existing one, so they show at the top of their
+  event, and their event moves to the top of its season (the general set stays last). Photos already in the gallery
+  keep the order they had.
 - **Cloudinary folders:** uploads go to `msbmedia/` (VITE_CLOUDINARY_FOLDER) in subfolders the site picks per photo:
   `events/<event>`, `gallery/<season>/<album>`, `news`, `site/calendar`, `site/featured` (`src/lib/cloudinary.ts`,
   `mediaFolder`). The site sends `asset_folder` (dynamic folder mode). For unsigned uploads a folder set in the preset

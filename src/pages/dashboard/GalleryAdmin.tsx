@@ -1,11 +1,17 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { addDoc, collection, deleteDoc, doc, updateDoc, writeBatch } from 'firebase/firestore';
-import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
+import { GripVertical, Trash2 } from 'lucide-react';
+import {
+  DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors,
+  type Announcements, type DragEndEvent, type UniqueIdentifier,
+} from '@dnd-kit/core';
+import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { db } from '../../lib/firebase';
-import { useGallery, posterImg } from '../../lib/data';
+import { useEvents, useGallery, posterImg } from '../../lib/data';
 import { uploadsReady, uploadImage, checkImage, place } from '../../lib/cloudinary';
 import { saYear } from '../../lib/content';
-import { bySeason, defaultAlt, reorder, seasonOptions, GENERAL_ALBUM } from '../../lib/gallery';
+import { albumChoices, bySeason, defaultAlt, moveTo, seasonOptions, GENERAL_ALBUM } from '../../lib/gallery';
 import type { GalleryItem } from '../../lib/types';
 import { Spinner, confirmAction, toast } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
@@ -26,9 +32,56 @@ function SeasonSelect({ value, onChange, id, label }: { value: number; onChange:
   );
 }
 
-/** One photo: its description, event and season are saved as soon as you leave the field. */
-function PhotoCard({ g, index, total, where, onMove }: { g: GalleryItem; index: number; total: number; where: string; onMove: (step: -1 | 1) => void }) {
+const NEW_ALBUM = '__new__';
+interface AlbumSource { events: readonly { title: string; startsAt: string }[]; albums: readonly string[] }
+
+/** The event a photo is filed under: a real drop-down of MSB's events (the chosen season's first), the albums already
+ *  in the gallery and the general set, or "New name…" to type one. */
+function AlbumSelect({ id, label, value, season, source, onChange }: {
+  id?: string; label?: string; value: string; season: number; source: AlbumSource; onChange: (name: string) => void;
+}) {
+  const [typing, setTyping] = useState(false);
+  const choices = albumChoices(source.events, source.albums, season);
+  const current = value.trim() || GENERAL_ALBUM;
+  const listed = current === GENERAL_ALBUM || choices.season.includes(current) || choices.other.includes(current);
+  const commit = (raw: string) => {
+    const v = raw.replace(/\s+/g, ' ').trim().slice(0, 60);
+    setTyping(false);
+    if (v && v !== current) onChange(v);
+  };
+  return (
+    <div className="grid gap-2 min-w-0">
+      <select id={id} aria-label={label} className="field" value={typing ? NEW_ALBUM : current}
+        onChange={(e) => { const v = e.target.value; if (v === NEW_ALBUM) { setTyping(true); return; } setTyping(false); if (v !== current) onChange(v); }}>
+        {!listed && <option value={current}>{current}</option>}
+        {choices.season.length > 0 && (
+          <optgroup label={season ? `${season} events` : 'Events'}>
+            {choices.season.map((n) => <option key={n} value={n}>{n}</option>)}
+          </optgroup>
+        )}
+        {choices.other.length > 0 && (
+          <optgroup label="Other events">
+            {choices.other.map((n) => <option key={n} value={n}>{n}</option>)}
+          </optgroup>
+        )}
+        <option value={GENERAL_ALBUM}>{GENERAL_ALBUM} (general)</option>
+        <option value={NEW_ALBUM}>New name…</option>
+      </select>
+      {typing && (
+        <input className="field" autoFocus aria-label={`New ${label ? label.toLowerCase() : 'event'} name`} maxLength={60} placeholder="For example: Spring Blow"
+          onBlur={(e) => commit(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget.value); } if (e.key === 'Escape') setTyping(false); }} />
+      )}
+    </div>
+  );
+}
+
+/** One photo: drag it by the photo or the handle to change its place; its description, event and season are saved as
+ *  soon as they change. */
+function PhotoCard({ g, index, total, where, source }: { g: GalleryItem; index: number; total: number; where: string; source: AlbumSource }) {
   const img = posterImg(g.src);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: g.id });
+  const style: CSSProperties = { transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 10 : undefined };
   const save = async (patch: Partial<Pick<GalleryItem, 'alt' | 'group' | 'year'>>) => {
     if (!db) return;
     const group = patch.group ?? g.group;
@@ -44,30 +97,60 @@ function PhotoCard({ g, index, total, where, onMove }: { g: GalleryItem; index: 
     catch (err) { toast(`The photo could not be deleted. ${problem(err)}`, 'error'); }
   };
   return (
-    <li className="panel p-3 min-w-0">
+    <li ref={setNodeRef} style={style} className={`panel p-3 min-w-0 ${isDragging ? 'shadow-xl ring-2 ring-leaf' : ''}`} data-photo={g.id}>
       <fieldset className="min-w-0">
         <legend className="sr-only">Photo {index + 1} of {total} in {where}</legend>
-        <div className="frame aspect-[4/3] !rounded-2xl">
-          {img && <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 1280px) 22vw, (min-width: 640px) 40vw, 90vw" width={img.width} height={img.height} alt={g.alt} className="w-full h-full object-cover" loading="lazy" decoding="async" />}
+        <div className="frame aspect-[4/3] !rounded-2xl cursor-grab active:cursor-grabbing select-none [-webkit-touch-callout:none]"
+          {...listeners} onContextMenu={(e) => e.preventDefault()}>
+          {img && <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 1280px) 22vw, (min-width: 640px) 40vw, 90vw" width={img.width} height={img.height} alt={g.alt} className="w-full h-full object-cover pointer-events-none" loading="lazy" decoding="async" draggable={false} />}
         </div>
         <div className="grid gap-2 p-1 pt-3">
           <textarea key={`alt-${g.alt}`} rows={2} className="field resize-none" aria-label="What is in the photo (optional)" placeholder="What is in the photo (optional)" defaultValue={g.alt} maxLength={200}
             onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim() || defaultAlt(g.group || GENERAL_ALBUM, g.year); if (v !== g.alt) void save({ alt: v }); else e.target.value = g.alt; }} />
-          <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
-            <input key={`group-${g.group}`} className="field" aria-label="Event" list="gallery-events" defaultValue={g.group} maxLength={60}
-              onBlur={(e) => { const v = e.target.value.trim() || GENERAL_ALBUM; if (v !== g.group) void save({ group: v }); else e.target.value = g.group; }} />
-            <SeasonSelect label="Season" value={g.year} onChange={(year) => void save({ year })} />
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="flex">
-              <button type="button" className="icon-btn icon-btn-ghost" disabled={index === 0} onClick={() => onMove(-1)} aria-label="Move earlier"><ArrowLeft aria-hidden /></button>
-              <button type="button" className="icon-btn icon-btn-ghost" disabled={index === total - 1} onClick={() => onMove(1)} aria-label="Move later"><ArrowRight aria-hidden /></button>
-            </span>
-            <button type="button" className="icon-btn icon-btn-danger" onClick={remove} aria-label="Delete photo"><Trash2 aria-hidden /></button>
+          <AlbumSelect label="Event" value={g.group} season={g.year} source={source} onChange={(group) => void save({ group })} />
+          <div className="flex items-center gap-2">
+            <button type="button" ref={setActivatorNodeRef} className="icon-btn icon-btn-ghost cursor-grab active:cursor-grabbing touch-none shrink-0"
+              aria-label={`Drag to move photo ${index + 1} of ${total}`} {...attributes} {...listeners}>
+              <GripVertical aria-hidden />
+            </button>
+            <div className="w-28 min-w-0"><SeasonSelect label="Season" value={g.year} onChange={(year) => void save({ year })} /></div>
+            <button type="button" className="icon-btn icon-btn-danger ml-auto shrink-0" onClick={remove} aria-label="Delete photo"><Trash2 aria-hidden /></button>
           </div>
         </div>
       </fieldset>
     </li>
+  );
+}
+
+/** One event's photos in a season, sorted by dragging (mouse, touch after a short press, or keyboard on the handle:
+ *  Space to pick up, arrows to move, Space to drop). */
+function AlbumGrid({ photos, where, source, onMove }: { photos: GalleryItem[]; where: string; source: AlbumSource; onMove: (from: number, to: number) => void }) {
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const ids = photos.map((g) => g.id);
+  const place = (id: UniqueIdentifier) => ids.indexOf(String(id)) + 1;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up photo ${place(active.id)} of ${ids.length} in ${where}.`,
+    onDragOver: ({ over }) => (over ? `Photo is now at place ${place(over.id)} of ${ids.length}.` : 'Photo is outside the list.'),
+    onDragEnd: ({ over }) => (over ? `Photo dropped at place ${place(over.id)} of ${ids.length}.` : 'Photo dropped. Its place did not change.'),
+    onDragCancel: () => 'Moving cancelled. The photo kept its place.',
+  };
+  const end = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    onMove(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+  };
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={end}
+      accessibility={{ announcements, screenReaderInstructions: { draggable: 'To move a photo, press Space, use the arrow keys, then press Space again to drop it, or Escape to cancel.' } }}>
+      <SortableContext items={ids} strategy={rectSortingStrategy}>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {photos.map((g, i) => <PhotoCard key={g.id} g={g} index={i} total={photos.length} where={where} source={source} />)}
+        </ul>
+      </SortableContext>
+    </DndContext>
   );
 }
 
@@ -76,6 +159,8 @@ export default function GalleryAdmin() {
   const items = useGallery();
   const seasons = useMemo(() => bySeason(items ?? []), [items]);
   const albums = useMemo(() => [...new Set((items ?? []).map((g) => g.group.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [items]);
+  const { events } = useEvents({ includeDrafts: true });
+  const source = useMemo<AlbumSource>(() => ({ events: events ?? [], albums }), [events, albums]);
   const [season, setSeason] = useState(saYear);
   const [album, setAlbum] = useState('');
   const [progress, setProgress] = useState<string | null>(null);
@@ -86,7 +171,8 @@ export default function GalleryAdmin() {
     if (files.length > MAX_AT_ONCE) toast(`Adding the first ${MAX_AT_ONCE}. Add the rest in a second go.`);
     const list = files.slice(0, MAX_AT_ONCE);
     const name = album.trim().slice(0, 60) || GENERAL_ALBUM;
-    let order = Math.max(0, ...(items ?? []).map((g) => g.order)) + 1;
+    // Newest uploads go to the top: numbered below every photo already there, in the order they were chosen.
+    let order = Math.min(1, ...(items ?? []).map((g) => g.order)) - list.length;
     let added = 0;
     for (let i = 0; i < list.length; i++) {
       setProgress(list.length > 1 ? `${i + 1} of ${list.length}` : '');
@@ -106,9 +192,9 @@ export default function GalleryAdmin() {
     await logActivity('Added gallery photos', where, `${added} photo${added === 1 ? '' : 's'}`);
   }
 
-  async function move(list: GalleryItem[], index: number, step: -1 | 1) {
+  async function move(list: GalleryItem[], from: number, to: number) {
     if (!db) return;
-    const changes = reorder(list, index, step);
+    const changes = moveTo(list, from, to);
     if (!changes.length) return;
     const batch = writeBatch(db);
     for (const c of changes) batch.update(doc(db, 'gallery', c.id), { order: c.order });
@@ -125,8 +211,7 @@ export default function GalleryAdmin() {
         </div>
         <div className="min-w-0">
           <label htmlFor="up-event" className="field-label">Event</label>
-          <input id="up-event" className="field" list="gallery-events" value={album} maxLength={60} placeholder="For example: Spring Blow" onChange={(e) => setAlbum(e.target.value)} />
-          <datalist id="gallery-events">{albums.map((a) => <option key={a} value={a} />)}</datalist>
+          <AlbumSelect id="up-event" value={album} season={season} source={source} onChange={setAlbum} />
         </div>
         <div className="sm:col-span-2 lg:col-span-1">
           <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-label="Photos to add"
@@ -138,8 +223,8 @@ export default function GalleryAdmin() {
       </div>
       <p className="text-sm text-ink-soft prose-w">
         New photos are filed under the season and event above (with no event, they go under “{GENERAL_ALBUM}”). The gallery page shows them by
-        season, newest first, then by event. You can choose several photos at once, up to <span className="num">{MAX_AT_ONCE}</span>; they are made
-        smaller before upload. Give each one a short description below.
+        season, newest first, then by event, with the latest uploads at the top. You can choose several photos at once, up to <span className="num">{MAX_AT_ONCE}</span>; they are made
+        smaller before upload. To change the order, drag a photo to its new place (on a phone, press and hold it first).
       </p>
 
       {!items && <div className="h-48 rounded-[var(--radius-xl)] bg-mist animate-pulse" />}
@@ -155,9 +240,7 @@ export default function GalleryAdmin() {
               return (
                 <div key={a.name} className="space-y-3">
                   <p className="eyebrow text-ink-soft">{a.name} <span className="num">({a.photos.length})</span></p>
-                  <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {a.photos.map((g, i) => <PhotoCard key={g.id} g={g} index={i} total={a.photos.length} where={where} onMove={(step) => void move(a.photos, i, step)} />)}
-                  </ul>
+                  <AlbumGrid photos={a.photos} where={where} source={source} onMove={(from, to) => void move(a.photos, from, to)} />
                 </div>
               );
             })}

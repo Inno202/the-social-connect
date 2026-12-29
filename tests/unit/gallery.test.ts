@@ -57,3 +57,39 @@ describe('captions and seasons', () => {
     expect(seasonOptions(Date.parse('2026-06-01T12:00:00Z'))[0]).toBe(2027);
   });
 });
+
+describe('drag to sort and event choices', () => {
+  it('moves a photo to any place, keeping the event\'s numbers', async () => {
+    const { moveTo } = await import('../../src/lib/gallery');
+    const list = [photo('a', 'E', 2026, 10), photo('b', 'E', 2026, 11), photo('c', 'E', 2026, 12), photo('d', 'E', 2026, 13)];
+    const changes = moveTo(list, 3, 0);
+    const after = list.map((g) => ({ ...g, order: changes.find((c) => c.id === g.id)?.order ?? g.order }));
+    expect(bySeason(after)[0].albums[0].photos.map((p) => p.id)).toEqual(['d', 'a', 'b', 'c']);
+    expect(after.map((g) => g.order).sort()).toEqual([10, 11, 12, 13]);
+    expect(moveTo(list, 1, 1)).toEqual([]);
+  });
+  it('offers the season\'s events first, without the year in the name', async () => {
+    const { albumChoices, albumName } = await import('../../src/lib/gallery');
+    expect(albumName('Spring Blow 2026')).toBe('Spring Blow');
+    expect(albumName('Soulful Blow (2025)')).toBe('Soulful Blow');
+    expect(albumName('MSB Fun Walk & Family Day')).toBe('MSB Fun Walk & Family Day');
+    const events = [
+      { title: 'Spring Blow 2026', startsAt: '2026-09-20T10:00:00+02:00' },
+      { title: 'Soulful Blow 2025', startsAt: '2025-12-14T12:00:00+02:00' },
+      { title: 'Summer Blow 2026', startsAt: '2026-12-26T12:00:00+02:00' },
+    ];
+    expect(albumChoices(events, ['Spin Blow', GENERAL_ALBUM, 'Spring Blow'], 2026)).toEqual({
+      season: ['Spring Blow', 'Summer Blow'],
+      other: ['Soulful Blow', 'Spin Blow'],
+    });
+  });
+});
+
+describe('latest uploads first', () => {
+  it('a photo with a lower order number leads its event, and its event leads the season', () => {
+    const items = [photo('old1', 'Spring Blow', 2026, 1), photo('old2', 'Summer Blow', 2026, 2), photo('new', 'Summer Blow', 2026, -1)];
+    const season = bySeason(items)[0];
+    expect(season.albums.map((a) => a.name)).toEqual(['Summer Blow', 'Spring Blow']);
+    expect(season.albums[0].photos.map((p) => p.id)).toEqual(['new', 'old2']);
+  });
+});
