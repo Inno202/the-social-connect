@@ -215,6 +215,30 @@ test('gallery dashboard: real event drop-down, touch drag on a phone, no sideway
   await expect(album.locator('li').nth(1).locator('img')).toHaveAttribute('alt', `Touch drag ${stamp}`);
   await expect(album.locator('li')).toHaveCount(count);
   await shot(page, 'dashboard-gallery-360', false);
+
+  // Select several photos and delete them together.
+  await page.getByRole('button', { name: 'Select photos' }).click();
+  await expect(page.getByRole('region', { name: 'Selected photos' })).toContainText('Tap photos to select them');
+  await album.locator('li').nth(0).locator('.frame').click();
+  await expect(album.getByLabel(/Select photo 1 of/)).toBeChecked();
+  await album.locator('li').nth(1).locator('label:has(input[type=checkbox])').click();
+  await expect(album.getByLabel(/Select photo 2 of/)).toBeChecked();
+  await expect(page.getByRole('region', { name: 'Selected photos' })).toContainText('2 selected');
+  await album.locator('li').nth(0).scrollIntoViewIfNeeded();
+  await checkLayout(page, 'dashboard gallery selecting 360');
+  await shot(page, 'dashboard-gallery-select-phone', false);
+  await page.getByRole('region', { name: 'Selected photos' }).getByRole('button', { name: 'Delete 2' }).click();
+  await page.getByRole('button', { name: 'Delete 2 photos' }).click();
+  await expect(page.getByText('Deleted 2 photos.')).toBeVisible();
+  await expect(album.locator('li')).toHaveCount(count - 2);
+  await expect(page.getByRole('button', { name: 'Select photos' })).toBeVisible();
+  // "Select all" ticks every photo in an event; "Unselect all" clears them again.
+  await page.getByRole('button', { name: 'Select photos' }).click();
+  await page.getByRole('button', { name: new RegExp(`^Select all photos in ${name.replace(/[()]/g, '\\$&')}`) }).click();
+  await expect(page.getByRole('region', { name: 'Selected photos' })).toContainText(`${count - 2} selected`);
+  await page.getByRole('button', { name: new RegExp(`^Unselect all photos in`) }).first().click();
+  await expect(page.getByRole('region', { name: 'Selected photos' })).toContainText('Tap photos to select them');
+  await page.getByRole('button', { name: 'Done' }).click();
   expect(errors).toEqual([]);
   await ctx.close();
 });

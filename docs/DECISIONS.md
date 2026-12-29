@@ -155,6 +155,10 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   within its event; the event keeps its set of order numbers (`moveTo` in `src/lib/gallery.ts`). The event is a real
   `<select>`, not a type-ahead list (Android Chrome often hides those): the chosen season's events first (title without
   the year), then other events and existing albums, the general set, and "New name…" to type one.
+- **Deleting several photos:** "Select photos" puts a tick box on every photo (tapping a photo ticks it, and dragging
+  is off meanwhile), with "Select all" per event and a bar at the bottom: "N selected", Clear, Delete N. One
+  confirmation, then one database batch (400 at a time), one activity log entry. As with single deletes, a photo
+  stored on Cloudinary stays there; only its gallery entry goes.
 - **Latest uploads first:** new gallery photos are numbered below every existing one, so they show at the top of their
   event, and their event moves to the top of its season (the general set stays last). Photos already in the gallery
   keep the order they had.

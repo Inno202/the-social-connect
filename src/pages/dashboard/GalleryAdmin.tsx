@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { addDoc, collection, deleteDoc, doc, updateDoc, writeBatch } from 'firebase/firestore';
-import { GripVertical, Trash2 } from 'lucide-react';
+import { Check, CheckSquare, GripVertical, Trash2, X } from 'lucide-react';
 import {
   DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors,
   type Announcements, type DragEndEvent, type UniqueIdentifier,
@@ -21,10 +21,10 @@ const MAX_AT_ONCE = 30;
 const problem = (err: unknown) => ((err as { code?: string }).code === 'permission-denied' ? 'The database refused it. Ask an admin to check your role.' : (err as Error).message || 'Try again.');
 
 /** Season choices: next year back to 2015, then "not known" (0). */
-function SeasonSelect({ value, onChange, id, label }: { value: number; onChange: (y: number) => void; id?: string; label?: string }) {
+function SeasonSelect({ value, onChange, id, label, compact }: { value: number; onChange: (y: number) => void; id?: string; label?: string; compact?: boolean }) {
   const years = seasonOptions();
   return (
-    <select id={id} aria-label={label} className="field num" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+    <select id={id} aria-label={label} className={`field num ${compact ? '!pl-3 !pr-1' : ''}`} value={value} onChange={(e) => onChange(Number(e.target.value))}>
       {!years.includes(value) && value > 0 && <option value={value}>{value}</option>}
       {years.map((y) => <option key={y} value={y}>{y}</option>)}
       <option value={0}>Not known</option>
@@ -51,7 +51,7 @@ function AlbumSelect({ id, label, value, season, source, onChange }: {
   };
   return (
     <div className="grid gap-2 min-w-0">
-      <select id={id} aria-label={label} className="field" value={typing ? NEW_ALBUM : current}
+      <select id={id} aria-label={label} className={`field ${id ? '' : '!pl-3 !pr-1'}`} value={typing ? NEW_ALBUM : current}
         onChange={(e) => { const v = e.target.value; if (v === NEW_ALBUM) { setTyping(true); return; } setTyping(false); if (v !== current) onChange(v); }}>
         {!listed && <option value={current}>{current}</option>}
         {choices.season.length > 0 && (
@@ -78,9 +78,13 @@ function AlbumSelect({ id, label, value, season, source, onChange }: {
 
 /** One photo: drag it by the photo or the handle to change its place; its description, event and season are saved as
  *  soon as they change. */
-function PhotoCard({ g, index, total, where, source }: { g: GalleryItem; index: number; total: number; where: string; source: AlbumSource }) {
+interface Picking { on: boolean; has: (id: string) => boolean; toggle: (id: string) => void }
+
+function PhotoCard({ g, index, total, where, source, picking }: { g: GalleryItem; index: number; total: number; where: string; source: AlbumSource; picking: Picking }) {
   const img = posterImg(g.src);
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: g.id });
+  const picked = picking.on && picking.has(g.id);
+  // While choosing photos, a tap on a photo ticks it instead of starting a drag.
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: g.id, disabled: picking.on });
   const style: CSSProperties = { transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 10 : undefined };
   const save = async (patch: Partial<Pick<GalleryItem, 'alt' | 'group' | 'year'>>) => {
     if (!db) return;
@@ -97,24 +101,34 @@ function PhotoCard({ g, index, total, where, source }: { g: GalleryItem; index: 
     catch (err) { toast(`The photo could not be deleted. ${problem(err)}`, 'error'); }
   };
   return (
-    <li ref={setNodeRef} style={style} className={`panel p-3 min-w-0 ${isDragging ? 'shadow-xl ring-2 ring-leaf' : ''}`} data-photo={g.id}>
+    <li ref={setNodeRef} style={style} className={`panel p-3 min-w-0 ${isDragging || picked ? 'shadow-xl ring-2 ring-leaf' : ''}`} data-photo={g.id}>
       <fieldset className="min-w-0">
         <legend className="sr-only">Photo {index + 1} of {total} in {where}</legend>
-        <div className="frame aspect-[4/3] !rounded-2xl cursor-grab active:cursor-grabbing select-none [-webkit-touch-callout:none]"
-          {...listeners} onContextMenu={(e) => e.preventDefault()}>
+        <div className={`frame relative aspect-[4/3] !rounded-2xl select-none [-webkit-touch-callout:none] ${picking.on ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
+          {...(picking.on ? { onClick: () => picking.toggle(g.id) } : listeners)} onContextMenu={(e) => e.preventDefault()}>
+          {picking.on && (
+            <label className="absolute top-2 left-2 z-[1] inline-flex size-11 items-center justify-center rounded-full bg-paper/90 shadow" onClick={(e) => e.stopPropagation()}>
+              <input type="checkbox" className="peer sr-only" checked={picked} onChange={() => picking.toggle(g.id)} aria-label={`Select photo ${index + 1} of ${total} in ${where}`} />
+              <span aria-hidden className={`inline-flex size-6 items-center justify-center rounded-md border-2 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink ${picked ? 'bg-leaf border-leaf text-white' : 'border-ink-soft bg-paper'}`}>
+                {picked && <Check className="size-4" strokeWidth={3} />}
+              </span>
+            </label>
+          )}
           {img && <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 1280px) 22vw, (min-width: 640px) 40vw, 90vw" width={img.width} height={img.height} alt={g.alt} className="w-full h-full object-cover pointer-events-none" loading="lazy" decoding="async" draggable={false} />}
         </div>
         <div className="grid gap-2 p-1 pt-3">
           <textarea key={`alt-${g.alt}`} rows={2} className="field resize-none" aria-label="What is in the photo (optional)" placeholder="What is in the photo (optional)" defaultValue={g.alt} maxLength={200}
             onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim() || defaultAlt(g.group || GENERAL_ALBUM, g.year); if (v !== g.alt) void save({ alt: v }); else e.target.value = g.alt; }} />
-          <AlbumSelect label="Event" value={g.group} season={g.year} source={source} onChange={(group) => void save({ group })} />
-          <div className="flex items-center gap-2">
-            <button type="button" ref={setActivatorNodeRef} className="icon-btn icon-btn-ghost cursor-grab active:cursor-grabbing touch-none shrink-0"
-              aria-label={`Drag to move photo ${index + 1} of ${total}`} {...attributes} {...listeners}>
+          <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 items-start">
+            <AlbumSelect label="Event" value={g.group} season={g.year} source={source} onChange={(group) => void save({ group })} />
+            <SeasonSelect compact label="Season" value={g.year} onChange={(year) => void save({ year })} />
+          </div>
+          <div className="flex items-center justify-between">
+            <button type="button" ref={setActivatorNodeRef} className="icon-btn icon-btn-ghost cursor-grab active:cursor-grabbing touch-none"
+              aria-label={`Drag to move photo ${index + 1} of ${total}`} disabled={picking.on} {...attributes} {...listeners}>
               <GripVertical aria-hidden />
             </button>
-            <div className="w-28 min-w-0"><SeasonSelect label="Season" value={g.year} onChange={(year) => void save({ year })} /></div>
-            <button type="button" className="icon-btn icon-btn-danger ml-auto shrink-0" onClick={remove} aria-label="Delete photo"><Trash2 aria-hidden /></button>
+            <button type="button" className="icon-btn icon-btn-danger" onClick={remove} aria-label="Delete photo"><Trash2 aria-hidden /></button>
           </div>
         </div>
       </fieldset>
@@ -124,7 +138,7 @@ function PhotoCard({ g, index, total, where, source }: { g: GalleryItem; index: 
 
 /** One event's photos in a season, sorted by dragging (mouse, touch after a short press, or keyboard on the handle:
  *  Space to pick up, arrows to move, Space to drop). */
-function AlbumGrid({ photos, where, source, onMove }: { photos: GalleryItem[]; where: string; source: AlbumSource; onMove: (from: number, to: number) => void }) {
+function AlbumGrid({ photos, where, source, picking, onMove }: { photos: GalleryItem[]; where: string; source: AlbumSource; picking: Picking; onMove: (from: number, to: number) => void }) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
@@ -147,7 +161,7 @@ function AlbumGrid({ photos, where, source, onMove }: { photos: GalleryItem[]; w
       accessibility={{ announcements, screenReaderInstructions: { draggable: 'To move a photo, press Space, use the arrow keys, then press Space again to drop it, or Escape to cancel.' } }}>
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {photos.map((g, i) => <PhotoCard key={g.id} g={g} index={i} total={photos.length} where={where} source={source} />)}
+          {photos.map((g, i) => <PhotoCard key={g.id} g={g} index={i} total={photos.length} where={where} source={source} picking={picking} />)}
         </ul>
       </SortableContext>
     </DndContext>
@@ -164,6 +178,35 @@ export default function GalleryAdmin() {
   const [season, setSeason] = useState(saYear);
   const [album, setAlbum] = useState('');
   const [progress, setProgress] = useState<string | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set());
+  const [deleting, setDeleting] = useState(false);
+  // Photos deleted elsewhere drop out of the selection.
+  const picked = useMemo(() => (items ?? []).filter((g) => chosen.has(g.id)), [items, chosen]);
+  const toggle = (id: string) => setChosen((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const picking: Picking = { on: selecting, has: (id) => chosen.has(id), toggle };
+  const stopSelecting = () => { setSelecting(false); setChosen(new Set()); };
+  const setMany = (ids: string[], on: boolean) => setChosen((prev) => { const next = new Set(prev); for (const id of ids) { if (on) next.add(id); else next.delete(id); } return next; });
+
+  async function deleteChosen() {
+    if (!db || !picked.length) return;
+    const n = picked.length;
+    const label = `${n} photo${n === 1 ? '' : 's'}`;
+    if (!(await confirmAction({ title: `Delete ${label}?`, message: 'They are removed from the gallery and the home page. This cannot be undone.', confirmLabel: `Delete ${label}`, tone: 'danger' }))) return;
+    setDeleting(true);
+    try {
+      for (let i = 0; i < picked.length; i += 400) {
+        const batch = writeBatch(db);
+        for (const g of picked.slice(i, i + 400)) batch.delete(doc(db, 'gallery', g.id));
+        await batch.commit();
+      }
+      const events = [...new Set(picked.map((g) => `${g.group || GENERAL_ALBUM}${g.year ? ` ${g.year}` : ''}`))];
+      await logActivity('Removed gallery photos', events.slice(0, 3).join(', ') + (events.length > 3 ? ` and ${events.length - 3} more` : ''), label);
+      toast(`Deleted ${label}.`);
+      stopSelecting();
+    } catch (err) { toast(`The photos could not be deleted. ${problem(err)}`, 'error'); }
+    finally { setDeleting(false); }
+  }
   const input = useRef<HTMLInputElement>(null);
 
   async function addPhotos(files: File[]) {
@@ -203,7 +246,12 @@ export default function GalleryAdmin() {
 
   return (
     <div className="space-y-6">
-      <h2 className="t-section">Gallery</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="t-section">Gallery</h2>
+        {!!items?.length && (selecting
+          ? <button type="button" className="btn btn-outline" onClick={stopSelecting}><X aria-hidden /> Done</button>
+          : <button type="button" className="btn btn-outline" onClick={() => setSelecting(true)}><CheckSquare aria-hidden /> Select photos</button>)}
+      </div>
       <div className="panel p-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[11rem_minmax(0,1fr)_auto] lg:items-end">
         <div className="min-w-0">
           <label htmlFor="up-season" className="field-label">Season</label>
@@ -239,14 +287,32 @@ export default function GalleryAdmin() {
               const where = `${a.name}${s.year ? ` ${s.year}` : ''}`;
               return (
                 <div key={a.name} className="space-y-3">
-                  <p className="eyebrow text-ink-soft">{a.name} <span className="num">({a.photos.length})</span></p>
-                  <AlbumGrid photos={a.photos} where={where} source={source} onMove={(from, to) => void move(a.photos, from, to)} />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="eyebrow text-ink-soft">{a.name} <span className="num">({a.photos.length})</span></p>
+                    {selecting && (() => {
+                      const ids = a.photos.map((g) => g.id);
+                      const all = ids.every((id) => chosen.has(id));
+                      return <button type="button" className="btn btn-ghost" onClick={() => setMany(ids, !all)} aria-label={`${all ? 'Unselect' : 'Select'} all photos in ${where}`}>{all ? 'Unselect all' : 'Select all'}</button>;
+                    })()}
+                  </div>
+                  <AlbumGrid photos={a.photos} where={where} source={source} picking={picking} onMove={(from, to) => void move(a.photos, from, to)} />
                 </div>
               );
             })}
           </section>
         ))}
       </div>
+      {selecting && (
+        <div className="sticky bottom-4 z-20 panel shadow-xl p-3 pl-5 flex flex-wrap items-center justify-between gap-3" role="region" aria-label="Selected photos">
+          <p className="num" aria-live="polite">{picked.length ? `${picked.length} selected` : 'Tap photos to select them'}</p>
+          <div className="flex flex-wrap gap-2">
+            {picked.length > 0 && <button type="button" className="btn btn-ghost" onClick={() => setChosen(new Set())}>Clear</button>}
+            <button type="button" className="btn btn-danger" disabled={!picked.length || deleting} onClick={() => void deleteChosen()}>
+              {deleting ? <Spinner label="Deleting" /> : <Trash2 aria-hidden />} Delete{picked.length ? ` ${picked.length}` : ''}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
