@@ -256,7 +256,7 @@ export default function EventEditor() {
 
   return (
     <>
-      <form onSubmit={save} noValidate className="space-y-6 max-w-3xl">
+      <form onSubmit={save} noValidate className="space-y-6">
         <Link to="/dashboard/events" className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-ink-soft hover:text-ink"><ArrowLeft className="size-4" aria-hidden /> All events</Link>
         <h2 className="t-section">{isNew ? 'New event' : 'Edit event'}</h2>
 

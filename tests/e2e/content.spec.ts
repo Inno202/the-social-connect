@@ -249,8 +249,11 @@ test('news: staff write a draft, publish it with a photo, and it shows on the Ne
   const errors = watchErrors(page);
   await signIn(page, 'manager@msb.test', undefined, '/dashboard/news');
   await page.goto('/dashboard/news');
-  await page.getByRole('button', { name: 'New post' }).click();
-  const dlg = page.locator('dialog[open]');
+  await page.getByRole('link', { name: 'New post' }).click();
+  await expect(page).toHaveURL(/\/dashboard\/news\/new$/);
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible();
+  await expect(page.locator('dialog[open]'), 'the editor is a page, like New event, not a dialog').toHaveCount(0);
+  const dlg = page.locator('main');
   await dlg.getByLabel('Title').fill(`Test Night line-up ${stamp}`);
   await dlg.getByLabel('Summary (shown on the card)').fill('The full line-up for the demo night is out.');
   await dlg.getByLabel('Post').fill('First paragraph of the post.\n\nSecond paragraph, with the set times.');
@@ -259,7 +262,16 @@ test('news: staff write a draft, publish it with a photo, and it shows on the Ne
   await dlg.getByLabel('What is in the photo').fill('Stripes and a circle');
   await dlg.getByLabel('Link to an event (optional)').selectOption('demo-test-night-2026');
   await checkA11y(page, 'news editor');
+  // The editor's panels fill the width the way Site content's do, and fit a phone.
+  const widths = await page.evaluate(() => { const f = document.querySelector('main form')!.getBoundingClientRect().width; return [...document.querySelectorAll('main form .panel')].map((x) => Math.round(f - x.getBoundingClientRect().width)); });
+  expect(widths.every((d) => d <= 1), `panels narrower than the editor by ${widths}`).toBe(true);
+  await checkLayout(page, 'news editor @1280');
+  await shot(page, 'dashboard-news-editor', false);
+  for (const w of [390, 360]) { await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(300); await checkLayout(page, `news editor @${w}`); }
+  await shot(page, 'dashboard-news-editor-phone', false);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await dlg.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/dashboard\/news$/);
   await expect(page.getByText('Saved as a draft. Only staff can see it.')).toBeVisible();
 
   // A draft is not public.
@@ -269,8 +281,10 @@ test('news: staff write a draft, publish it with a photo, and it shows on the Ne
   await settle(v, 1200);
   await expect(v.getByText(`Test Night line-up ${stamp}`)).toHaveCount(0);
 
-  await page.locator('li', { hasText: `Test Night line-up ${stamp}` }).getByRole('button', { name: /^Edit/ }).click();
-  await page.locator('dialog[open]').getByRole('button', { name: 'Publish' }).click();
+  await page.locator('li', { hasText: `Test Night line-up ${stamp}` }).getByRole('link', { name: /^Edit/ }).click();
+  await expect(page.getByRole('heading', { name: 'Edit post' })).toBeVisible();
+  await expect(page.getByLabel('Title')).toHaveValue(`Test Night line-up ${stamp}`);
+  await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText('Published on the News page.')).toBeVisible();
   await checkLayout(page, 'news admin @1280');
   await shot(page, 'dashboard-news', false);

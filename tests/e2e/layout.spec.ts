@@ -105,6 +105,23 @@ async function rolePages(browser: Browser, email: string, paths: string[], tag: 
       await page.goto(p);
       await settle(page, 1200);
       await checkLayout(page, `${tag} ${p} @${w}`);
+      if (p.startsWith('/dashboard/')) {
+        // Every panel in a dashboard area fills the width of the area (as Site content's do): none stop part-way.
+        const short = await page.evaluate(() => {
+          const area = document.querySelector('main [data-dash-area]') as HTMLElement | null;
+          if (!area) return ['no dashboard area'];
+          const cs = getComputedStyle(area); const full = area.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          return [...area.querySelectorAll('.panel')].filter((el) => {
+            const parent = el.parentElement!;
+            // Only panels stacked straight down the page (not cards in a grid or a row).
+            const d = getComputedStyle(parent).display;
+            if (d === 'grid' || d === 'flex' && getComputedStyle(parent).flexDirection === 'row') return false;
+            if (el.closest('dialog, li, [data-chips]')) return false;
+            return full - el.getBoundingClientRect().width > 2;
+          }).map((el) => `${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)} ${Math.round(el.getBoundingClientRect().width)}/${Math.round(full)}`);
+        });
+        expect(short, `${tag} ${p} @${w}: panels that stop part-way`).toEqual([]);
+      }
     }
     expect(errors).toEqual([]);
     await ctx.close();
@@ -113,7 +130,7 @@ async function rolePages(browser: Browser, email: string, paths: string[], tag: 
 
 test('signed in as each role, at every width', async ({ browser }) => {
   test.setTimeout(240_000);
-  await rolePages(browser, 'super@msb.test', ['/dashboard/events', '/dashboard/events/demo-test-night-2026', '/dashboard/events/new', '/dashboard/reports', '/dashboard/gallery', '/dashboard/overview', '/dashboard/vendors', '/dashboard/notify', '/dashboard/news', '/dashboard/messages', '/dashboard/content', '/dashboard/errors', '/dashboard/users', '/dashboard/activity', '/profile', '/tickets', '/vendors'], 'super admin');
+  await rolePages(browser, 'super@msb.test', ['/dashboard/events', '/dashboard/events/demo-test-night-2026', '/dashboard/events/new', '/dashboard/news/new', '/dashboard/reports', '/dashboard/gallery', '/dashboard/overview', '/dashboard/vendors', '/dashboard/notify', '/dashboard/news', '/dashboard/messages', '/dashboard/content', '/dashboard/errors', '/dashboard/users', '/dashboard/activity', '/profile', '/tickets', '/vendors'], 'super admin');
   await rolePages(browser, 'admin@msb.test', ['/dashboard/events', '/dashboard/reports', '/dashboard/gallery'], 'admin');
   await rolePages(browser, 'manager@msb.test', ['/dashboard/events', '/dashboard/gallery', '/dashboard/vendors', '/dashboard/notify'], 'event manager');
   await rolePages(browser, 'finance@msb.test', ['/dashboard/reports', '/scan'], 'finance');

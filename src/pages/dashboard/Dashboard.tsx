@@ -14,6 +14,7 @@ const VendorsAdmin = lazy(() => import('./VendorsAdmin'));
 const NotifyAdmin = lazy(() => import('./NotifyAdmin'));
 const SiteContentAdmin = lazy(() => import('./SiteContentAdmin'));
 const NewsAdmin = lazy(() => import('./NewsAdmin'));
+const NewsEditor = lazy(() => import('./NewsEditor'));
 const Overview = lazy(() => import('./Overview'));
 const SiteErrors = lazy(() => import('./SiteErrors'));
 const MessagesAdmin = lazy(() => import('./MessagesAdmin'));
@@ -80,7 +81,7 @@ export default function Dashboard() {
           )}
         </div>
       </div>
-      <div className="wrap pt-8">
+      <div className="wrap pt-8" data-dash-area>
         <Suspense fallback={<Skeleton className="h-60" />}>
           <Routes>
             {first ? <Route index element={<Navigate to={first} replace />} /> : <Route index element={<p className="text-ink-soft">Use the door scanner to check tickets.</p>} />}
@@ -92,6 +93,7 @@ export default function Dashboard() {
             {can.vendors(role) && <Route path="vendors" element={<VendorsAdmin />} />}
             {can.events(role) && <Route path="notify" element={<NotifyAdmin />} />}
             {can.events(role) && <Route path="news" element={<NewsAdmin />} />}
+            {can.events(role) && <Route path="news/:id" element={<NewsEditor />} />}
             {can.events(role) && <Route path="messages" element={<MessagesAdmin />} />}
             {can.content(role) && <Route path="content" element={<SiteContentAdmin />} />}
             {can.users(role) && <Route path="users" element={<UsersAdmin />} />}

@@ -52,11 +52,15 @@
        larger-text setting still makes everything bigger. */
     font-size: clamp(87.5%, calc(1.2vw + 62.5%), 100%);
     -webkit-tap-highlight-color: transparent;
+    /* Nothing can push the page sideways: clip (unlike hidden) also stops a finger swipe panning it on phones,
+       and keeps sticky bars working. Browsers without clip fall back to the body's hidden. */
+    overflow-x: clip;
     scrollbar-color: color-mix(in srgb, var(--color-ink) 35%, transparent) transparent;
   }
   body {
     @apply bg-paper text-ink font-sans antialiased;
     overflow-x: hidden;
+    overflow-x: clip;
     line-height: 1.6;
     caret-color: var(--color-leaf);
   }

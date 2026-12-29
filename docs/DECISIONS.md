@@ -155,6 +155,14 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   within its event; the event keeps its set of order numbers (`moveTo` in `src/lib/gallery.ts`). The event is a real
   `<select>`, not a type-ahead list (Android Chrome often hides those): the chosen season's events first (title without
   the year), then other events and existing albums, the general set, and "New name…" to type one.
+- **Editors are pages, not dialogs:** writing a news post opens its own page (/dashboard/news/new, or the post's id),
+  laid out like New event: back link, title, panels, Publish / Save draft / Cancel at the foot, and leaving with unsaved
+  writing asks first. Small sub-forms inside an editor (a ticket type, a promo code) stay dialogs.
+- **Dashboard panels fill the width:** every panel stacked down a dashboard page spans the page, as Site content's do
+  (the event editor's form was capped at 768 px). The layout test checks this on every dashboard page at every width.
+- **No sideways sliding:** html and body use overflow-x: clip (body keeps hidden as a fallback), which stops a finger
+  swipe panning the page and keeps sticky bars working. A phone browser set to "Desktop version" still lays the page
+  out wide and lets it be panned; that setting lives in the browser.
 - **Deleting several photos:** "Select photos" puts a tick box on every photo (tapping a photo ticks it, and dragging
   is off meanwhile), with "Select all" per event and a bar at the bottom: "N selected", Clear, Delete N. One
   confirmation, then one database batch (400 at a time), one activity log entry. As with single deletes, a photo

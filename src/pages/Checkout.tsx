@@ -133,7 +133,7 @@ export default function Checkout() {
   return (
     <div className="wrap max-w-5xl py-8 md:py-12">
       <WaitingRoom wait={wait} onLeave={() => leave.current?.abort()} />
-      <div className="max-w-3xl"><Steps current={stage} /></div>
+      <Steps current={stage} />
 
       {stage === 'Details' && (
         <div className="mt-10 grid grid-cols-1 md:grid-cols-5 gap-10 items-start">
