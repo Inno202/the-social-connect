@@ -115,7 +115,14 @@ Still to do in the console (in this order):
 4. **First super admin:** once the site is published, sign up on it, then in Firestore → `users` → your user id, change `role` from `USER` to `SUPER_ADMIN`. From then on change roles in the dashboard (Users and roles).
 5. **Load the events:** sign in as that super admin, open Dashboard → Events and press **Load MSB events**. It copies the 9 events from the posters (with their ticket types) and the poster gallery into the live database, through the same rules as everything else.
 6. **Bot protection:** the reCAPTCHA v3 key (site key in `VITE_RECAPTCHA_SITE_KEY` in `.env.production`, registered under Build → App Check) must list every address the site runs on: `msb.clientdev.co.za`, and `inno202.github.io` while the old address is still in use. Watch the App Check metrics for a few days, then **Enforce**.
-7. **Cloudinary (for poster and photo uploads):** create an account, then Settings → Upload → Add upload preset: Unsigned, folder `msb`, formats `jpg,png,webp`, max 8 MB, incoming transformation `c_limit,w_2400`. Put the cloud name and preset in `.env.production`. Until then, staff paste image links.
+7. **Cloudinary (for poster and photo uploads):** Settings → Upload → Add upload preset `msbevents`: Unsigned, **Asset folder left empty** (the site files each photo itself, see below), formats `jpg,png,webp`, max 8 MB, incoming transformation `c_limit,w_2400`. The cloud name (`dpvkfc93p`), preset and main folder `msbmedia` are set in `.env.production`. Without a cloud name, uploads are shrunk and kept in the database.
+   Photos go into subfolders of `msbmedia`, made from names on the site (lower case, hyphens):
+   - `msbmedia/events/<event>`: event posters, one folder per event (for example `events/summer-blow-2026`)
+   - `msbmedia/gallery/<season>/<album>`: gallery photos (for example `gallery/2025/soulful-blow`)
+   - `msbmedia/news`: news photos
+   - `msbmedia/site/calendar` and `msbmedia/site/featured`: the MSB calendar poster and the home page's featured picture
+
+   Cloudinary creates the folders on the first upload. An Asset folder typed into an unsigned preset wins over the one the site sends, so with `msbmedia` in the preset every photo lands in `msbmedia` itself, with no subfolders.
 8. **Budget alert** in Google Cloud Billing.
 
 ## Publishing on GitHub Pages

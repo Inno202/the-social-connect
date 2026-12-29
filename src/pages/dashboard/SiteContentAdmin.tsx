@@ -5,7 +5,7 @@ import { auth, db } from '../../lib/firebase';
 import { useEvents, useGallery, posterImg } from '../../lib/data';
 import { DEFAULT_CONTENT, LIMITS, safeLink, saYear, useSiteContent, type HomeFeature, type SiteContent, type YearCalendar } from '../../lib/content';
 import { filterEvents } from '../../lib/eventState';
-import { checkImage, uploadImage, uploadsReady } from '../../lib/cloudinary';
+import { checkImage, uploadImage, uploadsReady, place } from '../../lib/cloudinary';
 import { longDate } from '../../lib/format';
 import { CharCount, Spinner, confirmAction, toast } from '../../components/ui';
 import { useUnsavedGuard } from '../../lib/useUnsavedGuard';
@@ -65,7 +65,7 @@ function CalendarEditor({ calendars, onChange }: { calendars: YearCalendar[]; on
     const bad = checkImage(file);
     if (bad) return toast(bad, 'error');
     setUploading(true);
-    try { update({ poster: await uploadImage(file, 'posters') }); toast('Poster added. Save changes to show it on the site.'); }
+    try { update({ poster: await uploadImage(file, place.site('calendar')) }); toast('Poster added. Save changes to show it on the site.'); }
     catch (err) { toast((err as Error).message || 'The poster could not be uploaded.', 'error'); }
     finally { setUploading(false); }
   }
@@ -157,7 +157,7 @@ function FeatureEditor({ feature, onChange }: { feature: HomeFeature; onChange: 
     const bad = checkImage(file);
     if (bad) return toast(bad, 'error');
     setUploading(true);
-    try { update({ image: await uploadImage(file, 'posters') }); toast('Picture added. Save changes to show it on the site.'); }
+    try { update({ image: await uploadImage(file, place.site('featured')) }); toast('Picture added. Save changes to show it on the site.'); }
     catch (err) { toast((err as Error).message || 'The picture could not be uploaded.', 'error'); }
     finally { setUploading(false); }
   }

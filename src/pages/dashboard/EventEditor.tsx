@@ -7,7 +7,7 @@ import { toEvent, toType } from '../../lib/data';
 import { Poster } from '../../components/Poster';
 import { CharCount, Dialog, NumberField, Skeleton, Spinner, toast } from '../../components/ui';
 import { useUnsavedGuard } from '../../lib/useUnsavedGuard';
-import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
+import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage, place } from '../../lib/cloudinary';
 import { rands } from '../../lib/format';
 import { CATEGORY_LABEL, type Category, type MsbEvent, type TicketType } from '../../lib/types';
 import { loadPromos, saveEvent, savePromos, slugify } from './adminData';
@@ -320,7 +320,7 @@ export default function EventEditor() {
                   const bad = checkImage(f);
                   if (bad) { toast(bad, 'error'); return; }
                   setUploading(true);
-                  try { set({ poster: await uploadImage(f, 'posters') }); toast('Poster uploaded.'); } catch (er) { toast((er as Error).message, 'error'); } finally { setUploading(false); }
+                  try { set({ poster: await uploadImage(f, place.eventPoster(ev.id || `${slugify(ev.title)}-${(ev.startsAt || '').slice(0, 4)}`)) }); toast('Poster uploaded.'); } catch (er) { toast((er as Error).message, 'error'); } finally { setUploading(false); }
                 }}
               />
             </label>

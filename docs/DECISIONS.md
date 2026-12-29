@@ -150,6 +150,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   free allowance (1 GB) holds about a thousand such photos. Removing a gallery item does not delete the stored photo
   (it may also be in the slideshow or a post); remove unused ones in the Firebase console if space ever matters.
   When Cloudinary is set up, uploads go there instead. Stored photos cannot be share pictures for link previews.
+- **Cloudinary folders:** uploads go to `msbmedia/` (VITE_CLOUDINARY_FOLDER) in subfolders the site picks per photo:
+  `events/<event>`, `gallery/<season>/<album>`, `news`, `site/calendar`, `site/featured` (`src/lib/cloudinary.ts`,
+  `mediaFolder`). The site sends `asset_folder` (dynamic folder mode). For unsigned uploads a folder set in the preset
+  wins over the request, so the preset's Asset folder is left empty; the preset still limits formats and size. Moving
+  an event or album later does not move its old photos in Cloudinary; their links keep working.
 - **Waiting list** (from Bokamoso): a sold-out event offers "Join the waiting list"; entries share the notify list with
   `kind: "waitlist"`, and staff can copy all emails for a BCC message.
 - **Site error log** (from Bokamoso): unexpected failures (a crashed page, checkout, upload, form) are reported in a

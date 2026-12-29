@@ -4,7 +4,7 @@ import { PageHero } from '../components/Layout';
 import { useTitle } from '../lib/useTitle';
 import { useSiteContent } from '../lib/content';
 
-export const LEGAL_UPDATED = '23 December 2026';
+export const LEGAL_UPDATED = '29 December 2026';
 
 /** Visible marker for details MSB Events still has to supply before launch. */
 function ToAdd({ children }: { children: ReactNode }) {
@@ -149,7 +149,7 @@ export function Privacy() {
         <li><strong>Google Firebase</strong> (Authentication and Cloud Firestore) stores accounts, tickets and orders. Data may be stored outside South Africa.</li>
         <li><strong>Google sign-in</strong>, if you choose it, handles signing you in with your Google account.</li>
         <li><strong>GitHub Pages</strong> hosts the website files; like any web host, it receives your browser's IP address when pages load.</li>
-        <li><strong>Cloudinary</strong> stores event posters and gallery photos uploaded by staff.</li>
+        <li><strong>Cloudinary</strong> stores the photos staff upload: event posters, gallery photos, news photos and pictures on the home page.</li>
         <li><strong>Google reCAPTCHA</strong> (through Firebase App Check), when switched on, checks that sign-ups and checkouts come from real people.</li>
         <li><strong>Outside ticket sellers</strong> such as Computicket handle their own sales under their own privacy policies. We receive nothing from them through this site.</li>
         <li>The Google Maps, Google Calendar and WhatsApp buttons on an event page only contact those services if you tap them.</li>

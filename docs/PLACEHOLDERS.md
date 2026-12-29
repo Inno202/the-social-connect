@@ -14,7 +14,7 @@ Please send the correct event and year for any undated photo, along with artist 
 ## Switches waiting on you (27 November 2026)
 
 - **reCAPTCHA site key** for App Check (free): see docs/DECISIONS.md, "App Check".
-- **Cloudinary** cloud name, unsigned upload preset and folder: needed for photo uploads in the dashboard.
+- **Cloudinary**: set up (cloud `dpvkfc93p`, preset `msbevents`, folder `msbmedia`). Lock the preset to JPG/PNG/WebP and 8 MB in the Cloudinary console.
 - **Google Search Console:** add the property `https://msb.clientdev.co.za/` and submit `https://msb.clientdev.co.za/sitemap.xml`.
 - **Paid items left for later, as agreed:** payments, ticket emails, Blaze plan / Cloud Functions (server queue and
   sharded counters), backups, Firebase Hosting, custom domain, Wallet passes, SMS two-step login for staff.

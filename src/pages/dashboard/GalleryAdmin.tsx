@@ -3,7 +3,7 @@ import { addDoc, collection, deleteDoc, doc, updateDoc, writeBatch } from 'fireb
 import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { useGallery, posterImg } from '../../lib/data';
-import { uploadsReady, uploadImage, checkImage } from '../../lib/cloudinary';
+import { uploadsReady, uploadImage, checkImage, place } from '../../lib/cloudinary';
 import { saYear } from '../../lib/content';
 import { bySeason, defaultAlt, reorder, seasonOptions, GENERAL_ALBUM } from '../../lib/gallery';
 import type { GalleryItem } from '../../lib/types';
@@ -93,7 +93,7 @@ export default function GalleryAdmin() {
       const bad = checkImage(list[i]);
       if (bad) { toast(`${list[i].name}: ${bad}`, 'error'); continue; }
       try {
-        const src = await uploadImage(list[i], 'gallery');
+        const src = await uploadImage(list[i], place.gallery(name, season));
         await addDoc(collection(db, 'gallery'), { src, alt: defaultAlt(name, season), group: name, year: season, order: order++ });
         added++;
       } catch (err) { toast(`${list[i].name}: ${problem(err)}`, 'error'); }

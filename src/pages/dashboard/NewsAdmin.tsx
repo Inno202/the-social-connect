@@ -7,7 +7,7 @@ import { Poster } from '../../components/Poster';
 import { auth, db } from '../../lib/firebase';
 import { useEvents, posterImg } from '../../lib/data';
 import { newsDate, newsSlug, newestFirst, toNews, type NewsPost } from '../../lib/news';
-import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage } from '../../lib/cloudinary';
+import { cloudinaryReady, uploadsReady, isSafeImageUrl, uploadImage, checkImage, place } from '../../lib/cloudinary';
 import { useMediaVersion } from '../../lib/media';
 import { CharCount, Dialog, Skeleton, Spinner, confirmAction, toast } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
@@ -113,7 +113,7 @@ function NewsDialog({ post, onClose }: { post: NewsPost | null; onClose: () => v
                 const f = ev.target.files?.[0]; if (!f) return;
                 const bad = checkImage(f); if (bad) { toast(bad, 'error'); return; }
                 setBusy('upload');
-                try { set({ cover: await uploadImage(f, 'news') }); } catch (er) { reportError('upload', er, 'news'); toast((er as Error).message, 'error'); } finally { setBusy(''); }
+                try { set({ cover: await uploadImage(f, place.news()) }); } catch (er) { reportError('upload', er, 'news'); toast((er as Error).message, 'error'); } finally { setBusy(''); }
               }} />
             </label>
             {p.cover && <button type="button" className="btn btn-ghost" onClick={() => set({ cover: '', coverAlt: '' })}>Remove photo</button>}
