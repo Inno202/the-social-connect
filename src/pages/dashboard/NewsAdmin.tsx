@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 import { Link } from 'react-router-dom';
-import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { StatusPill } from '../../components/StatusPill';
 import { Poster } from '../../components/Poster';
 import { auth, db } from '../../lib/firebase';
@@ -153,7 +153,7 @@ export default function NewsAdmin() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <h2 className="t-section">News</h2>
-        <button type="button" className="btn btn-primary shrink-0" onClick={() => setEditing({ ...EMPTY })}><Plus className="size-5" aria-hidden /> New post</button>
+        <button type="button" className="btn btn-primary shrink-0" onClick={() => setEditing({ ...EMPTY })}>New post</button>
       </div>
       <p className="text-ink-soft prose-w">Posts appear on the News page and on the home page. Drafts are only visible to staff.</p>
       {!posts && <Skeleton className="h-40" />}
