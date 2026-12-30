@@ -31,7 +31,7 @@ export default function SiteErrors() {
           <h2 className="t-section">Site errors</h2>
           <p className="text-ink-soft mt-1 prose-w">Problems people ran into on the site, newest first (the last 200). No names, emails or form contents are kept.</p>
         </div>
-        <button type="button" className="btn btn-outline shrink-0" onClick={() => { reportError('page', { code: 'test', message: 'Test report from the dashboard' }); toast('Test report sent. It appears below in a moment.'); }}>Send a test report</button>
+        <button type="button" className="btn btn-outline shrink-0" onClick={() => { reportError('page', { code: 'test', message: 'Test entry from the dashboard' }); toast('Test entry added. It appears below in a moment.'); }}>Add a test entry</button>
       </div>
       <div role="group" aria-label="Show errors" className="even-row [--even-min:8rem]" data-chips>
         <button type="button" className="btn btn-chip" aria-pressed={kind === 'all'} onClick={() => setKind('all')}>All <span className="num">({rows?.length ?? 0})</span></button>

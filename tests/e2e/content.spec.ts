@@ -326,8 +326,8 @@ test('dashboard overview and site errors', async ({ browser }) => {
   await checkA11y(page, 'overview');
   await shot(page, 'dashboard-overview', false);
   await page.goto('/dashboard/errors');
-  await page.getByRole('button', { name: 'Send a test report' }).click();
-  await expect(page.getByText('Test report from the dashboard')).toBeVisible({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Add a test entry' }).click();
+  await expect(page.getByText('Test entry from the dashboard')).toBeVisible({ timeout: 10000 });
   await checkLayout(page, 'site errors @1280');
   await ctx.close();
 });
