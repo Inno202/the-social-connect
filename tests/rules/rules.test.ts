@@ -278,6 +278,19 @@ describe('tickets and the door', () => {
     await assertSucceeds(updateDoc(doc(as('scanner'), 'tickets', id), { status: 'used', usedAt: serverTimestamp(), usedBy: 'scanner' }));
     await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { holderName: 'Someone else' }));
   });
+  it('the owner can hide a ticket from their history and show it again, even once used; nothing else, nobody else', async () => {
+    const id = await buy();
+    await assertSucceeds(updateDoc(doc(as('alice'), 'tickets', id), { hidden: true }));
+    await assertSucceeds(updateDoc(doc(as('alice'), 'tickets', id), { hidden: false }));
+    await assertFails(updateDoc(doc(as('bob'), 'tickets', id), { hidden: true }));
+    await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { hidden: 'yes' }));
+    await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { hidden: true, price: 0 }));
+    await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { hidden: true, status: 'valid', admitted: 0, typeName: 'VIP' }));
+    await assertSucceeds(updateDoc(doc(as('scanner'), 'tickets', id), { status: 'used', usedAt: serverTimestamp(), usedBy: 'scanner' }));
+    await assertSucceeds(updateDoc(doc(as('alice'), 'tickets', id), { hidden: true }));
+    // Hiding does not stop the door from seeing it as used (it cannot be reset to valid).
+    await assertFails(updateDoc(doc(as('alice'), 'tickets', id), { hidden: false, status: 'valid' }));
+  });
   it('guest names chosen at checkout go on the table’s one ticket; the owner can change them', async () => {
     const { orderId } = await issueLine(as('alice'), 'alice', 'Alice', { eventId: 'ev', typeId: 'vip8', qty: 1 }, ['Alice', ' Thabo ', '', 'Lerato']);
     const id = `${orderId}_0`;
