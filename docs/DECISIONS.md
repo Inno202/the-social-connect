@@ -559,5 +559,6 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   linked event as a small card (poster, date, price, "Get tickets", or "See the event" once it is over) instead of a
   plain button, and "More news": three other posts as the same photo cards. "All news" returns to the page of the list
   the reader came from (passed along when a card is opened from /news?page=N).
-- The headline on a news post's photo header is the same size as on the News cards (owner's request), so a post looks
+- The headline on a news post's photo header is the same size as on the News cards on phones (owner's request), so a post looks
   like its card opened up.
+  On tablets and computers, where the header is much wider, it steps up (3xl, then 4xl) so it does not look lost.
