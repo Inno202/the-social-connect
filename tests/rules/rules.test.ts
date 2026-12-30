@@ -366,23 +366,24 @@ describe('vendor applications', () => {
     description: 'Kotas, chips and cold drinks from Thabong.', events: ['ev'], anyEvent: false, needsPower: true, link: '', consent: true,
     status: 'new', createdAt: serverTimestamp(), uid: null, ...over,
   });
-  it('anyone can apply without an account, and a signed-in person only as themselves', async () => {
-    await assertSucceeds(addDoc(collection(anon(), 'vendorApplications'), app()));
+  it('only signed-in people can apply, and only as themselves', async () => {
+    await assertFails(addDoc(collection(anon(), 'vendorApplications'), app()));
+    await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app()));
     await assertSucceeds(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice' })));
     await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'bob' })));
   });
   it('rejects forged status, missing consent, unsafe links, bad email and extra fields', async () => {
-    await assertFails(addDoc(collection(anon(), 'vendorApplications'), app({ status: 'approved' })));
-    await assertFails(addDoc(collection(anon(), 'vendorApplications'), app({ consent: false })));
-    await assertFails(addDoc(collection(anon(), 'vendorApplications'), app({ link: 'javascript:alert(1)' })));
-    await assertFails(addDoc(collection(anon(), 'vendorApplications'), app({ email: 'not-an-email' })));
-    await assertFails(addDoc(collection(anon(), 'vendorApplications'), app({ events: [], anyEvent: false })));
-    await assertFails(addDoc(collection(anon(), 'vendorApplications'), app({ priority: 'high' })));
+    await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice', status: 'approved' })));
+    await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice', consent: false })));
+    await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice', link: 'javascript:alert(1)' })));
+    await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice', email: 'not-an-email' })));
+    await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice', events: [], anyEvent: false })));
+    await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice', priority: 'high' })));
   });
   it('only event staff read applications and decide on them', async () => {
-    const ref = await addDoc(collection(anon(), 'vendorApplications'), app());
+    const ref = await addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice' }));
     await assertFails(getDoc(doc(anon(), 'vendorApplications', ref.id)));
-    await assertFails(getDoc(doc(as('alice'), 'vendorApplications', ref.id)));
+    await assertFails(getDoc(doc(as('bob'), 'vendorApplications', ref.id)));
     await assertFails(getDoc(doc(as('finance'), 'vendorApplications', ref.id)));
     await assertSucceeds(getDoc(doc(as('manager'), 'vendorApplications', ref.id)));
     await assertFails(updateDoc(doc(as('manager'), 'vendorApplications', ref.id), { status: 'approved', reviewedBy: 'admin', reviewedAt: serverTimestamp() }));
@@ -418,6 +419,57 @@ describe('vendor applications', () => {
     await assertFails(updateDoc(doc(as('alice'), 'vendorApplications', ref.id), { feePaid: true }));
     await assertFails(updateDoc(doc(as('finance'), 'vendorApplications', ref.id), { ...base, reviewedBy: 'finance', feePaid: true }));
     await assertSucceeds(updateDoc(doc(as('manager'), 'vendorApplications', ref.id), { ...base, feePaid: true }));
+  });
+  describe('stall photos', () => {
+    const img = (over: Record<string, unknown> = {}) => ({ data: 'data:image/webp;base64,UklGRg==', w: 800, h: 600, createdAt: serverTimestamp(), ...over });
+    const mine = () => addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice' }));
+    it('the applicant adds up to 5 photos to their new application, once each', async () => {
+      const ref = await mine();
+      for (const n of ['0', '1', '2', '3', '4']) await assertSucceeds(setDoc(doc(as('alice'), 'vendorApplications', ref.id, 'photos', n), img()));
+      await assertFails(setDoc(doc(as('alice'), 'vendorApplications', ref.id, 'photos', '5'), img()));
+      await assertFails(setDoc(doc(as('alice'), 'vendorApplications', ref.id, 'photos', 'extra'), img()));
+      await assertFails(setDoc(doc(as('alice'), 'vendorApplications', ref.id, 'photos', '0'), img({ w: 400 })));
+      await assertFails(deleteDoc(doc(as('alice'), 'vendorApplications', ref.id, 'photos', '0')));
+    });
+    it('nobody else can add photos to an application', async () => {
+      const ref = await mine();
+      await assertFails(setDoc(doc(as('bob'), 'vendorApplications', ref.id, 'photos', '0'), img()));
+      await assertFails(setDoc(doc(as('manager'), 'vendorApplications', ref.id, 'photos', '0'), img()));
+      await assertFails(setDoc(doc(anon(), 'vendorApplications', ref.id, 'photos', '0'), img()));
+      await assertFails(setDoc(doc(as('alice'), 'vendorApplications', 'missing', 'photos', '0'), img()));
+    });
+    it('rejects anything that is not a small WebP or JPEG photo', async () => {
+      const ref = await mine();
+      const p = (n: string) => doc(as('alice'), 'vendorApplications', ref.id, 'photos', n);
+      await assertFails(setDoc(p('0'), img({ data: 'data:image/svg+xml;base64,PHN2Zz4=' })));
+      await assertFails(setDoc(p('0'), img({ data: 'https://example.com/a.jpg' })));
+      await assertFails(setDoc(p('0'), img({ data: 'data:image/jpeg;base64,' + 'A'.repeat(300001) })));
+      await assertFails(setDoc(p('0'), img({ w: 4000 })));
+      await assertFails(setDoc(p('0'), img({ caption: 'hi' })));
+      await assertSucceeds(setDoc(p('0'), img({ data: 'data:image/jpeg;base64,/9j/4AAQ' })));
+    });
+    it('photos cannot be added once the application is decided or older than 30 minutes', async () => {
+      const decided = await mine();
+      await updateDoc(doc(as('manager'), 'vendorApplications', decided.id), { status: 'declined', reviewedBy: 'manager', reviewedAt: serverTimestamp() });
+      await assertFails(setDoc(doc(as('alice'), 'vendorApplications', decided.id, 'photos', '0'), img()));
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), 'vendorApplications', 'old'), { ...app({ uid: 'alice' }), createdAt: Timestamp.fromMillis(Date.now() - 31 * 60_000) });
+      });
+      await assertFails(setDoc(doc(as('alice'), 'vendorApplications', 'old', 'photos', '0'), img()));
+    });
+    it('only event staff and the applicant see the photos; admins delete them', async () => {
+      const ref = await mine();
+      await setDoc(doc(as('alice'), 'vendorApplications', ref.id, 'photos', '0'), img());
+      const p = (db: Firestore) => doc(db, 'vendorApplications', ref.id, 'photos', '0');
+      await assertSucceeds(getDoc(p(as('alice'))));
+      await assertSucceeds(getDocs(collection(as('alice'), 'vendorApplications', ref.id, 'photos')));
+      await assertSucceeds(getDoc(p(as('manager'))));
+      await assertFails(getDoc(p(as('bob'))));
+      await assertFails(getDoc(p(as('finance'))));
+      await assertFails(getDoc(p(anon())));
+      await assertFails(deleteDoc(p(as('manager'))));
+      await assertSucceeds(deleteDoc(p(as('admin'))));
+    });
   });
 });
 

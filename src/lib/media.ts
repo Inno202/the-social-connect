@@ -27,14 +27,16 @@ async function toCanvas(file: Blob, maxSide: number): Promise<HTMLCanvasElement>
   return c;
 }
 
-/** Shrinks a photo until it fits: WebP where the browser can make it, JPEG otherwise. */
-export async function compressImage(file: Blob): Promise<MediaItem> {
-  for (const side of [1600, 1280, 1024, 800]) {
+/** Shrinks a photo until it fits: WebP where the browser can make it, JPEG otherwise.
+ *  Defaults suit posters and gallery photos; stall photos ask for less (`sides`, `maxChars`). */
+export async function compressImage(file: Blob, opts: { sides?: number[]; maxChars?: number } = {}): Promise<MediaItem> {
+  const maxChars = opts.maxChars ?? MAX_CHARS;
+  for (const side of opts.sides ?? [1600, 1280, 1024, 800]) {
     const c = await toCanvas(file, side);
     for (const q of [0.82, 0.72, 0.62, 0.52]) {
       let data = c.toDataURL('image/webp', q);
       if (!data.startsWith('data:image/webp')) data = c.toDataURL('image/jpeg', q);
-      if (data.length <= MAX_CHARS) return { data, w: c.width, h: c.height };
+      if (data.length <= maxChars) return { data, w: c.width, h: c.height };
     }
   }
   throw new Error('This photo is too detailed to store. Try a smaller photo.');

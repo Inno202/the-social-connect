@@ -4,7 +4,7 @@ import { PageHero } from '../components/Layout';
 import { useTitle } from '../lib/useTitle';
 import { useSiteContent } from '../lib/content';
 
-export const LEGAL_UPDATED = '29 December 2026';
+export const LEGAL_UPDATED = '30 December 2026';
 
 /** Visible marker for details MSB Events still has to supply before launch. */
 function ToAdd({ children }: { children: ReactNode }) {
@@ -81,7 +81,8 @@ export function Terms() {
 
       <h2>Vendors</h2>
       <p>
-        Applying on the Become a vendor page does not reserve a space. MSB Events contacts vendors directly to confirm stall space, fees and
+        You need an account to apply on the Become a vendor page. Any photos you add must be your own or ones you may share, and
+        must show your own stall, food or products. Applying does not reserve a space. MSB Events contacts vendors directly to confirm stall space, fees and
         set-up for each event.
       </p>
 
@@ -129,7 +130,7 @@ export function Privacy() {
         <li><strong>Your tickets and orders:</strong> the event, ticket type, quantity, the price (and any promo code used, with the full price), the name on the ticket (your account name), the date issued, and whether and when the ticket was scanned at the door (for a VIP table, how many of its guests have come in).</li>
         <li><strong>Ticket transfers:</strong> when you make a transfer link we store the ticket's details and your name, so your friend sees who sent it. After a claim we keep a note on both tickets of where they came from.</li>
         <li><strong>Notify lists:</strong> if you tap "Notify me when tickets go on sale", we store your name, account email and the event, so MSB Events can tell you when tickets open. You can undo it on the event page at any time.</li>
-        <li><strong>Vendor applications:</strong> if you apply to sell at an event, your business name, contact person, phone number, email, what you sell, the events you chose, whether you need electricity and any link you give. You do not need an account to apply. If you apply while signed in, the application is linked to your account so you can see its status, any message from MSB Events and any stall fee on the Become a vendor page; staff can add a short message, set a stall fee and record when it is paid. Stall fees are paid outside this site (for example by EFT), using the reference shown.</li>
+        <li><strong>Vendor applications:</strong> if you apply to sell at an event, your business name, contact person, phone number, email, what you sell, the events you chose, whether you need electricity, any link you give and up to 5 photos if you add them. You need an account to apply, and the application is linked to it so you can see its status, any message from MSB Events and any stall fee on the Become a vendor page. Photos are made smaller on your device before they are sent and can be replaced or removed until you send the application; after that they cannot be changed, and only MSB event staff and you can see them; staff can add a short message, set a stall fee and record when it is paid. Stall fees are paid outside this site (for example by EFT), using the reference shown.</li>
         <li><strong>Staff:</strong> for staff accounts, their role and a log of actions taken in the dashboard (for example editing an event or scanning a ticket).</li>
       </ul>
       <p>We do not collect card or bank details: no payments are taken on this site. We do not use analytics, advertising or tracking tools.</p>
@@ -139,7 +140,7 @@ export function Privacy() {
         <li>To issue your tickets, show them to you, and check them at the gate.</li>
         <li>To limit how many tickets one account can hold and to stop forged or copied tickets.</li>
         <li>To give event staff attendee lists and counts for the events they run.</li>
-        <li>To contact vendors about stall space, fees and set-up. Only MSB event staff can see applications.</li>
+        <li>To contact vendors about stall space, fees and set-up. To decide on applications with the photos you send. Only MSB event staff and the vendor who applied can see an application and its photos.</li>
         <li>To tell people on a notify list when tickets go on sale. Only MSB event staff can see these lists.</li>
         <li>To answer messages sent on the Contact page, and to find and fix problems on the site.</li>
       </ul>
@@ -159,8 +160,8 @@ export function Privacy() {
       <h2>How long we keep it</h2>
       <p>
         Your account is kept until you delete it. Ticket and order records are kept after an event for our event records and to answer questions
-        about entry, for <Filled value={company.retention} missing="MSB Events to set a retention period in Dashboard → Site content" />. Vendor applications are kept while MSB Events plans its events and
-        deleted on request. A notify-list or waiting-list entry is kept until tickets go on sale (or come back) for that event or you remove it, whichever comes first. Contact messages are kept while MSB Events deals with them and deleted on request. Site error reports cannot be changed once sent and are kept until MSB Events clears old reports (in the Firebase console).
+        about entry, for <Filled value={company.retention} missing="MSB Events to set a retention period in Dashboard → Site content" />. Vendor applications and their photos are kept while MSB Events plans its events and
+        deleted on request; deleting an application also deletes its photos. A notify-list or waiting-list entry is kept until tickets go on sale (or come back) for that event or you remove it, whichever comes first. Contact messages are kept while MSB Events deals with them and deleted on request. Site error reports cannot be changed once sent and are kept until MSB Events clears old reports (in the Firebase console).
       </p>
 
       <h2>Your rights</h2>

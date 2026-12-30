@@ -503,3 +503,13 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   the database rules also stop an admin from reading a super admin's account.
 - Photo descriptions are optional everywhere (29 December 2026). News no longer asks for one (the post's title is used
   instead), and the gallery says "(optional)" (an empty one falls back to "Photo from <event> <year>").
+- Stall applications need an account and can carry up to 5 photos (30 December 2026). Signed-out visitors see a
+  "Sign in to apply" box instead of the form; the database rules refuse applications without the applicant's own
+  account (older ones sent without an account stay readable by staff). Photos are shrunk on the phone (at most 1280 px,
+  about 210 KB each) and kept in the page until Send, so they can be replaced or removed until then. They are saved
+  privately under `vendorApplications/<id>/photos/0..4` straight after the application: the rules allow only the
+  applicant to add them, only while the application is new and less than 30 minutes old, never to change them, and
+  only event staff and the applicant to see them. They are stored in the database because Cloudinary uploads are public
+  and Firebase Storage needs the paid plan. Admins (not event managers) can now delete an application from the
+  dashboard; its photos are deleted first. If the photos cannot be saved (for example before the new rules are
+  published), the application is still sent and the vendor is told to send the photos another way.

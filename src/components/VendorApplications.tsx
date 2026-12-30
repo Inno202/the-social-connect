@@ -4,6 +4,7 @@ import { collection, onSnapshot, query, where, type Timestamp } from 'firebase/f
 import { db } from '../lib/firebase';
 import { useEvents } from '../lib/data';
 import { randsPlain } from '../lib/format';
+import { StallPhotos } from './StallPhotos';
 
 export interface VendorApp {
   id: string; businessName: string; category: string; events: string[]; anyEvent: boolean;
@@ -55,6 +56,7 @@ export function VendorApplications({ apps, catLabel }: { apps: VendorApp[]; catL
                 </div>
                 <StatusPill tone={s.tone} className="shrink-0">{s.label}</StatusPill>
               </div>
+              <StallPhotos appId={a.id} name={a.businessName} />
               <p className="text-sm"><span className="text-ink-soft">Events: </span><span className="font-semibold break-any">{a.anyEvent ? 'Any upcoming event' : a.events.map(title).join(', ')}</span></p>
               <p className="text-sm text-ink-soft">{s.help}</p>
               {hasFee && (

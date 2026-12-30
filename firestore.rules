@@ -434,9 +434,9 @@ service cloud.firestore {
     }
 
     // ---------- Vendor applications ----------
-    // Anyone may apply (no account needed). Event staff read and decide, can leave a short note for the vendor,
-    // set a stall fee and mark it paid.
-    // A vendor who applied while signed in can read their own applications (status and note), never change them.
+    // Only signed-in people may apply, as themselves. Event staff read and decide, can leave a short note for the
+    // vendor, set a stall fee and mark it paid. A vendor reads their own applications (status and note), never changes them.
+    // (Older applications sent without an account have uid == null; they stay readable by staff.)
     function validVendor(d) {
       return d.keys().hasOnly(['businessName', 'contactName', 'email', 'phone', 'category', 'description', 'events', 'anyEvent',
           'needsPower', 'link', 'consent', 'status', 'createdAt', 'uid'])
@@ -452,7 +452,7 @@ service cloud.firestore {
         && d.consent == true
         && d.status == 'new'
         && d.createdAt == request.time
-        && (d.uid == null || (signedIn() && d.uid == request.auth.uid));
+        && signedIn() && d.uid == request.auth.uid;
     }
 
     match /vendorApplications/{id} {
@@ -469,6 +469,28 @@ service cloud.firestore {
         && request.resource.data.reviewedBy == request.auth.uid
         && request.resource.data.reviewedAt == request.time;
       allow delete: if hasRole(['SUPER_ADMIN', 'ADMIN']);
+
+      // Up to 5 stall photos (ids 0 to 4), shrunk in the browser to a WebP or JPEG of at most about 220 KB.
+      // Private: only event staff and the vendor who applied can see them. The vendor adds them right after sending
+      // the application (within 30 minutes of it, while it is still new); after that nobody can add or change them.
+      // Admins delete them along with the application.
+      match /photos/{n} {
+        function parentApp() { return get(/databases/$(database)/documents/vendorApplications/$(id)).data; }
+        allow read: if eventStaff() || (signedIn() && parentApp().uid == request.auth.uid);
+        allow create: if signedIn()
+          && n in ['0', '1', '2', '3', '4']
+          && parentApp().uid == request.auth.uid
+          && parentApp().status == 'new'
+          && request.time < parentApp().createdAt + duration.value(30, 'm')
+          && request.resource.data.keys().hasOnly(['data', 'w', 'h', 'createdAt'])
+          && request.resource.data.data is string && request.resource.data.data.size() <= 300000
+          && request.resource.data.data.matches('^data:image/(webp|jpeg);base64,[A-Za-z0-9+/=]+$')
+          && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 1600
+          && request.resource.data.h is int && request.resource.data.h > 0 && request.resource.data.h <= 1600
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if hasRole(['SUPER_ADMIN', 'ADMIN']);
+      }
     }
 
     // ---------- Photos stored in the database (uploads without Cloudinary) ----------

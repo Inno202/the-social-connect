@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StatusPill, type StatusTone } from '../../components/StatusPill';
-import { collection, doc, onSnapshot, serverTimestamp, updateDoc, type Timestamp } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, type Timestamp } from 'firebase/firestore';
+import { Trash2 } from 'lucide-react';
+import { useAuth } from '../../lib/auth';
+import { StallPhotos } from '../../components/StallPhotos';
+import { stallPhotoIds } from '../../lib/stallPhotos';
 import { db, auth } from '../../lib/firebase';
 import { useEvents } from '../../lib/data';
 import { Skeleton, Spinner, confirmAction, toast } from '../../components/ui';
@@ -33,6 +37,8 @@ export default function VendorsAdmin() {
   const feeOf = (a: Application): number | null => { const t = feeText(a).replace(/[^0-9]/g, ''); return t ? Math.min(1_000_000, parseInt(t, 10)) : null; };
   const dirty = (a: Application) => noteOf(a) !== (a.response ?? '') || feeOf(a) !== (a.fee ?? null);
   const { events } = useEvents({ includeDrafts: true });
+  const { profile } = useAuth();
+  const canDelete = profile?.role === 'SUPER_ADMIN' || profile?.role === 'ADMIN';
   useEffect(() => {
     if (!db) return;
     return onSnapshot(collection(db, 'vendorApplications'), (s) =>
@@ -72,6 +78,20 @@ export default function VendorsAdmin() {
     } catch { toast('The payment could not be updated.', 'error'); } finally { setBusy(null); }
   }
 
+  /** Deletes the application and its photos (photos first, so none are left behind). */
+  async function remove(a: Application) {
+    if (!db) return;
+    if (!(await confirmAction({ title: `Delete ${a.businessName}’s application?`, message: 'The application and its photos are removed for good.', confirmLabel: 'Delete application', cancelLabel: 'Keep it', tone: 'danger' }))) return;
+    setBusy(a.id + 'delete');
+    try {
+      const ids = await stallPhotoIds(db, a.id);
+      await Promise.all(ids.map((n) => deleteDoc(doc(db!, 'vendorApplications', a.id, 'photos', n))));
+      await deleteDoc(doc(db, 'vendorApplications', a.id));
+      await logActivity('Deleted vendor application', a.businessName, a.id);
+      toast('Application deleted.');
+    } catch { toast('The application could not be deleted.', 'error'); } finally { setBusy(null); }
+  }
+
   function exportCsv() {
     const head = ['Received', 'Status', 'Business', 'Contact', 'Phone', 'Email', 'Sells', 'Electricity', 'Events', 'About', 'Link', 'Message to vendor', 'Stall fee (R)', 'Fee paid', 'Payment reference'];
     const rows = (apps ?? []).map((a) => [a.createdAt ? a.createdAt.toDate().toISOString() : '', a.status, a.businessName, a.contactName, a.phone, a.email, cat(a.category), a.needsPower ? 'Yes' : 'No', a.anyEvent ? 'Any upcoming event' : a.events.map(title).join('; '), a.description, a.link, a.response ?? '', a.fee != null ? String(a.fee) : '', a.fee ? (a.feePaid ? 'Yes' : 'No') : '', vendorRef(a.id)]);
@@ -106,9 +126,17 @@ export default function VendorsAdmin() {
                 <h3 className="t-card break-any">{a.businessName}</h3>
                 <p className="text-sm text-ink-soft">{cat(a.category)} · {a.createdAt ? a.createdAt.toDate().toLocaleDateString('en-ZA', { timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'short', year: 'numeric' }) : ''}</p>
               </div>
-              <StatusPill tone={TONE[a.status]} className="shrink-0">{LABEL[a.status]}</StatusPill>
+              <div className="flex items-center gap-1 shrink-0">
+                <StatusPill tone={TONE[a.status]}>{LABEL[a.status]}</StatusPill>
+                {canDelete && (
+                  <button type="button" className="icon-btn icon-btn-danger -my-2 -mr-2" aria-label={`Delete application from ${a.businessName}`} title="Delete" disabled={!!busy} onClick={() => remove(a)}>
+                    {busy === a.id + 'delete' ? <Spinner label="Deleting" /> : <Trash2 aria-hidden />}
+                  </button>
+                )}
+              </div>
             </div>
             <p className="text-ink-soft whitespace-pre-line break-any">{a.description}</p>
+            <StallPhotos appId={a.id} name={a.businessName} />
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
               <div className="min-w-0"><dt className="text-ink-soft">Contact</dt><dd className="font-semibold break-any">{a.contactName}</dd></div>
               <div className="min-w-0"><dt className="text-ink-soft">Phone</dt><dd><a className="link break-any" href={`tel:${a.phone.replace(/[^0-9+]/g, '')}`}>{a.phone}</a></dd></div>

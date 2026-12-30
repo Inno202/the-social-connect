@@ -417,47 +417,116 @@ test('event staff can duplicate an event and add a ticket type in the staff dial
   await ctx.close();
 });
 
-test('a vendor applies without an account; an event manager sees and approves it', async ({ browser }) => {
+test('a vendor must sign in to apply, adds photos and can replace or remove them until sending; an event manager sees them and approves', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   await page.goto('/');
   await page.getByRole('button', { name: 'Open menu' }).click();
   await page.locator('#mobile-nav').getByRole('link', { name: 'Become a vendor' }).click();
   await expect(page).toHaveURL(/\/vendors$/);
+  // Signed out: no form, only a way to sign in.
+  await expect(page.getByRole('heading', { name: 'Sign in to apply' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send application' })).toHaveCount(0);
+  await checkLayout(page, 'vendor sign-in gate @390');
+  await shot(page, 'vendors-signin-phone');
+  await page.getByRole('link', { name: /Sign in or create an account/ }).click();
+  await expect(page).toHaveURL(/\/account\?next=(%2F|\/)vendors/);
+  await page.goto('/account?mode=signup&next=/vendors');
+  await page.getByLabel('Your name').fill('Thabo Mokoena');
+  await page.getByLabel('Email').fill(`thabo.vendor.${Date.now()}@example.com`);
+  await page.getByLabel('Password', { exact: true }).fill('blow-2026-test');
+  await page.locator('form button[type=submit]').click();
+  await page.waitForURL(/\/vendors$/);
   await settle(page, 800);
+
   // Empty form: errors in words, focus on the first one.
   await page.getByRole('button', { name: 'Send application' }).click();
   await expect(page.getByText('Enter your business or stall name.')).toBeVisible();
   await expect(page.getByLabel('Business or stall name')).toBeFocused();
   await page.getByLabel('Business or stall name').fill('Kasi Kota Kitchen');
-  await page.getByLabel('Contact person').fill('Thabo Mokoena');
   await page.getByLabel('Phone').fill('082 123 4567');
-  await page.getByLabel('Email').fill('thabo.vendor@example.com');
   await page.getByLabel('What you sell').selectOption('food');
   await page.getByLabel('Tell us about it').fill('Kotas, chips and cold drinks. 3 x 3 m gazebo.');
   await page.getByRole('radio', { name: 'Yes' }).click();
+
+  // Photos: a wrong file type is refused in words; at most 5 are kept.
+  const photosIn = page.locator('input[type=file][multiple]');
+  await photosIn.setInputFiles({ name: 'flyer.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') });
+  await expect(page.getByText('flyer.gif: Use a JPG, PNG or WebP image.')).toBeVisible();
+  const pics = ['festival-carpark-chair-md', 'festival-crowd-chairs-md', 'festival-aerial-queue-md', 'festival-dj-day-md', 'festival-dj-duo-md', 'festival-dj-cap-md'].map((n) => `public/photos/${n}.webp`);
+  await photosIn.setInputFiles(pics);
+  await expect(page.getByText(/only the first 5 were added/)).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Stall photo \d$/ })).toHaveCount(5);
+  await expect(page.getByRole('button', { name: /Add photos|Add more/ })).toHaveCount(0);
+  // Remove two, replace one.
+  await page.getByRole('button', { name: 'Remove photo 5' }).click();
+  await page.getByRole('button', { name: 'Remove photo 4' }).click();
+  await expect(page.getByRole('img', { name: /^Stall photo \d$/ })).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Add more' })).toContainText('3 of 5');
+  const before = await page.getByRole('img', { name: 'Stall photo 1' }).getAttribute('src');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Replace photo 1' }).click();
+  await (await chooser).setFiles('public/photos/festival-crowd-denim-md.webp');
+  await expect.poll(() => page.getByRole('img', { name: 'Stall photo 1' }).getAttribute('src')).not.toBe(before);
+  await expect(page.getByRole('img', { name: /^Stall photo \d$/ })).toHaveCount(3);
+
   await page.getByLabel(/MSB Test Night/).check();
   await page.getByLabel(/MSB Events may keep these details/).check();
-  await checkLayout(page, 'vendor form filled @390');
+  await checkLayout(page, 'vendor form with photos @390');
   await shot(page, 'vendors-form-phone');
+  for (const w of [360, 1280]) {
+    await page.setViewportSize({ width: w, height: w < 500 ? 844 : 900 });
+    await checkLayout(page, `vendor form with photos @${w}`);
+  }
+  await page.locator('#v-photos').scrollIntoViewIfNeeded();
+  await shot(page, 'vendors-photos-desktop', false);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Send application' }).click();
   await expect(page.getByRole('heading', { name: /Application sent/i })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await shot(page, 'vendors-sent-phone', false);
+  // The vendor sees their own photos under Your applications; they cannot be changed any more.
+  await page.getByRole('button', { name: /Your applications/ }).click();
+  const mine = page.locator('#my-applications');
+  await expect(mine.getByRole('button', { name: /^Open Kasi Kota Kitchen: photo/ })).toHaveCount(3);
+  await expect(mine.getByRole('button', { name: /Replace|Remove/ })).toHaveCount(0);
   await ctx.close();
 
   const staff = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
   const s = await staff.newPage();
   await signIn(s, 'manager@msb.test', undefined, '/dashboard/vendors');
   await s.goto('/dashboard/vendors');
-  const card = s.locator('li', { hasText: 'Kasi Kota Kitchen' });
+  const card = s.locator('li', { hasText: 'Kasi Kota Kitchen' }).first();
   await expect(card).toBeVisible();
   await expect(card).toContainText('MSB Test Night (demo event)');
   await expect(card).toContainText('Needed');
+  await expect(card.getByRole('button', { name: /^Open Kasi Kota Kitchen: photo/ })).toHaveCount(3);
+  // Event managers cannot delete applications; admins can.
+  await expect(card.getByRole('button', { name: /Delete application/ })).toHaveCount(0);
   await shot(s, 'dashboard-vendors-desktop', false);
+  await card.getByRole('button', { name: 'Open Kasi Kota Kitchen: photo 2 of 3' }).click();
+  const viewer = s.getByRole('dialog', { name: 'Photo viewer' });
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByRole('img', { name: 'Kasi Kota Kitchen: photo 2 of 3' })).toBeVisible();
+  await shot(s, 'dashboard-vendor-photo-viewer', false);
+  await s.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
   await card.getByRole('button', { name: 'Approve' }).click();
   await expect(s.getByText('Kasi Kota Kitchen: approved.')).toBeVisible();
   await s.getByRole('button', { name: /^Approved/ }).click();
-  await expect(s.locator('li', { hasText: 'Kasi Kota Kitchen' })).toContainText('Approved');
+  await expect(s.locator('li', { hasText: 'Kasi Kota Kitchen' }).first()).toContainText('Approved');
   await staff.close();
+
+  // An admin deletes the application together with its photos.
+  const adm = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const a = await adm.newPage();
+  await signIn(a, 'admin@msb.test', undefined, '/dashboard/vendors');
+  await a.goto('/dashboard/vendors');
+  await a.getByRole('button', { name: /^Approved/ }).click();
+  await a.getByRole('button', { name: 'Delete application from Kasi Kota Kitchen' }).first().click();
+  await a.getByRole('button', { name: 'Delete application', exact: true }).click();
+  await expect(a.getByText('Application deleted.')).toBeVisible();
+  await expect(a.locator('li', { hasText: 'Kasi Kota Kitchen' })).toHaveCount(0);
+  await adm.close();
 });
 

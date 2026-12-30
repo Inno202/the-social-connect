@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { PageHero } from '../components/Layout';
-import { CharCount, Spinner } from '../components/ui';
+import { CharCount, Skeleton, Spinner } from '../components/ui';
+import { StallPhotoPicker } from '../components/StallPhotos';
+import type { MediaItem } from '../lib/media';
+import { saveStallPhotos } from '../lib/stallPhotos';
 import { db, firebaseReady } from '../lib/firebase';
 import { useEvents } from '../lib/data';
-import { useAuth } from '../lib/auth';
+import { authHint, useAuth } from '../lib/auth';
 import { filterEvents } from '../lib/eventState';
 import { shortDate } from '../lib/format';
 import { useTitle } from '../lib/useTitle';
@@ -43,6 +46,10 @@ export default function Vendors() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [failed, setFailed] = useState('');
+  const [photos, setPhotos] = useState<MediaItem[]>([]);
+  const [photoWarn, setPhotoWarn] = useState('');
+  // Shown while sign-in is being checked on a refresh: a placeholder for people who were signed in, else the sign-in box.
+  const [hint] = useState(authHint);
 
   const set = (k: keyof typeof f, v: string) => { setF({ ...f, [k]: v }); setErrors((e) => ({ ...e, [k]: '' })); };
   const contactName = f.contactName || profile?.name || '';
@@ -69,9 +76,11 @@ export default function Vendors() {
     // A hidden field only bots fill in: pretend it worked and send nothing.
     if (f.website) { setSent(true); return; }
     if (!db) { setFailed('Applications are not switched on on this copy of the site.'); return; }
+    if (!user) { setFailed('Sign in to send your application.'); return; }
     setBusy(true);
+    setPhotoWarn('');
     try {
-      await addDoc(collection(db, 'vendorApplications'), {
+      const ref = await addDoc(collection(db, 'vendorApplications'), {
         businessName: f.businessName.trim(),
         contactName: contactName.trim(),
         email: email.trim(),
@@ -85,8 +94,14 @@ export default function Vendors() {
         consent: true,
         status: 'new',
         createdAt: serverTimestamp(),
-        uid: user?.uid ?? null,
+        uid: user.uid,
       });
+      if (photos.length) {
+        try { await saveStallPhotos(db, ref.id, photos); } catch {
+          setPhotoWarn('Your application was sent, but your photos could not be added. Send them to MSB Events on WhatsApp or by email, quoting your business name.');
+        }
+      }
+      setPhotos([]);
       setSent(true);
       window.scrollTo(0, 0);
     } catch {
@@ -106,11 +121,12 @@ export default function Vendors() {
             <h2 className="t-section mt-4">Application <span className="text-lime">sent</span></h2>
             <p className="mt-3 text-white/85 prose-w">
               Thank you. MSB Events will contact you about stall space, fees and set-up for the events you chose.
-              {user ? ' You can follow it and see the reply under Your applications on this page.' : ''}
+              {' You can follow it and see the reply under Your applications on this page.'}
             </p>
+            {photoWarn && <p className="mt-4 rounded-2xl bg-white/10 p-4 text-white" role="alert">{photoWarn}</p>}
             <div className="even-row [--even-min:10rem] mt-6">
-              {user && <button type="button" className="btn btn-accent" onClick={() => { setSent(false); setView('mine'); window.scrollTo(0, 0); }}>Your applications <ArrowRight className="btn-arrow" aria-hidden /></button>}
-              <Link to="/events" className={user ? 'btn btn-outline-light' : 'btn btn-accent'}>See upcoming events <ArrowRight className="btn-arrow" aria-hidden /></Link>
+              <button type="button" className="btn btn-accent" onClick={() => { setSent(false); setView('mine'); window.scrollTo(0, 0); }}>Your applications <ArrowRight className="btn-arrow" aria-hidden /></button>
+              <Link to="/events" className="btn btn-outline-light">See upcoming events <ArrowRight className="btn-arrow" aria-hidden /></Link>
               <Link to="/" className="btn btn-outline-light">Back to home</Link>
             </div>
           </div>
@@ -121,26 +137,28 @@ export default function Vendors() {
               will contact you about space, fees and set-up.
             </p>
             {!firebaseReady && <p className="mt-6 panel p-5 text-ink-soft">Applications are not switched on on this copy of the site.</p>}
-            {firebaseReady && ready && (
-              user ? (
-                myApps && myApps.length > 0 ? (
-                  <div role="group" aria-label="Vendor page" className="mt-6 even-row [--even-min:9rem]" data-chips>
-                    <button type="button" className="btn btn-chip" aria-pressed={view === 'apply'} onClick={() => setView('apply')}>Apply</button>
-                    <button type="button" className="btn btn-chip" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>
-                      Your applications <span className="num">({myApps.length})</span>
-                    </button>
-                  </div>
-                ) : (
-                  <p className="mt-6 panel p-5 text-ink-soft">You are signed in, so you can follow this application and see MSB Events’ reply here.</p>
-                )
-              ) : (
-                <p className="mt-6 panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <span className="text-ink-soft">Sign in first to follow your application and see MSB Events’ reply on the site. You can also apply without an account.</span>
-                  <Link to="/account?next=/vendors" className="btn btn-primary shrink-0">Sign in</Link>
+            {firebaseReady && !ready && hint && <Skeleton className="mt-8 h-96" />}
+            {firebaseReady && (ready ? !user : !hint) && (
+              <div className="mt-8 panel p-6 sm:p-8 space-y-4">
+                <h2 className="t-card">Sign in to apply</h2>
+                <p className="text-ink-soft prose-w">
+                  You need an account to apply for a stall. It takes a minute with Google or your email, and lets you add photos,
+                  follow your application and see MSB Events’ reply and any stall fee on this page.
                 </p>
-              )
+                <div className="even-row [--even-min:10rem]">
+                  <Link to="/account?next=/vendors" className="btn btn-primary">Sign in or create an account <ArrowRight className="btn-arrow" aria-hidden /></Link>
+                </div>
+              </div>
             )}
-            {view === 'mine' && myApps && myApps.length > 0 ? (
+            {firebaseReady && ready && user && myApps && myApps.length > 0 && (
+              <div role="group" aria-label="Vendor page" className="mt-6 even-row [--even-min:9rem]" data-chips>
+                <button type="button" className="btn btn-chip" aria-pressed={view === 'apply'} onClick={() => setView('apply')}>Apply</button>
+                <button type="button" className="btn btn-chip" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>
+                  Your applications <span className="num">({myApps.length})</span>
+                </button>
+              </div>
+            )}
+            {!firebaseReady || !ready || !user ? null : view === 'mine' && myApps && myApps.length > 0 ? (
               <div className="mt-8"><VendorApplications apps={myApps} catLabel={catLabel} /></div>
             ) : (
             <form onSubmit={submit} noValidate className="mt-8 space-y-6">
@@ -198,6 +216,17 @@ export default function Vendors() {
                 </fieldset>
               </section>
 
+              <section className="panel p-6 space-y-4" aria-labelledby="v-photos">
+                <div>
+                  <h2 id="v-photos" className="t-card">Photos</h2>
+                  <p id="photos-help" className="mt-1 text-sm text-ink-soft">
+                    Optional: up to 5 photos of your stall, food or products (JPG, PNG or WebP). Only MSB Events staff and you can see them.
+                    You can replace or remove a photo until you send the application.
+                  </p>
+                </div>
+                <StallPhotoPicker photos={photos} onChange={setPhotos} />
+              </section>
+
               <fieldset className="panel p-6" aria-describedby={errors.events ? 'events-err' : undefined}>
                 <legend className="sr-only">Events</legend>
                 <h2 className="t-card" aria-hidden>Which events?</h2>
@@ -238,7 +267,7 @@ export default function Vendors() {
 
               {failed && <p className="field-error" role="alert">{failed}</p>}
               <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy || !firebaseReady}>
-                {busy && <Spinner label="Sending your application" />} Send application
+                {busy && <Spinner label="Sending your application" />} {busy && photos.length ? 'Sending application and photos' : 'Send application'}
               </button>
             </form>
             )}

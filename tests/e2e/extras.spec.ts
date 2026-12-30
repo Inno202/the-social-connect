@@ -151,7 +151,7 @@ test('a busy checkout shows the waiting room instead of an error, and the buyer 
 test('a signed-in vendor follows their application on the vendor page: reply, stall fee and payment', async ({ browser }) => {
   const v = await signUp(browser, { name: 'Lindi Vendor', email: `vendor${stamp}@msb.test`, password: 'blow-2026-test' }, '/vendors');
   const page = v.page;
-  await expect(page.getByText(/You are signed in, so you can follow this application/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send application' })).toBeVisible();
   await page.getByLabel('Business or stall name').fill(`Lindi's Kota ${stamp}`);
   await page.getByLabel('Phone').fill('082 000 0000');
   await page.getByLabel('What you sell').selectOption('food');
