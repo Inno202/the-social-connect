@@ -363,13 +363,35 @@ test('home gallery: the latest uploads by default, or up to 4 photos an admin ch
   await page.goto('/dashboard/content');
   const box = page.locator('section[aria-labelledby=sc-home-gallery]');
   await box.getByRole('radio', { name: 'Choose photos' }).click();
-  const choices = box.getByRole('list', { name: 'Gallery photos to choose from' }).getByRole('button');
+  // Choosing happens in a pop-up that fills the page between the menu bar and the save bar.
+  await expect(box.getByRole('list', { name: 'Gallery photos to choose from' })).toHaveCount(0);
+  await box.getByRole('button', { name: 'Choose from gallery' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Choose from the gallery' });
+  const choices = dlg.getByRole('list', { name: 'Gallery photos to choose from' }).getByRole('button');
   const third = (await choices.nth(2).getAttribute('aria-label'))!.replace('Add to home gallery: ', '');
   const fourth = (await choices.nth(3).getAttribute('aria-label'))!.replace('Add to home gallery: ', '');
-  await choices.nth(3).click();
   await choices.nth(2).click();
+  await choices.nth(3).click();
+  await expect(dlg.getByText('2 of 4')).toBeVisible();
+  for (const [w, h] of [[1280, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(300);
+    const [d, bar] = await Promise.all([dlg.boundingBox(), page.locator('header').first().boundingBox()]);
+    expect(d!.y, `picker below the menu bar @${w}`).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+    expect(d!.y + d!.height, `picker above the bottom bar @${w}`).toBeLessThanOrEqual(h - 72);
+    expect(d!.width, `picker uses the width @${w}`).toBeGreaterThan(Math.min(w - 40, 1100));
+    await checkLayout(page, `home gallery picker @${w}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await dlg.getByRole('button', { name: 'Done' }).click();
   await expect(box.getByText('2 of 4')).toBeVisible();
-  await expect(box.getByText('Places you have not chosen are filled with the latest uploads.')).toBeVisible();
+  // Chosen photos come first in the order they were tapped; swap them with the arrows.
+  const order = box.getByRole('list', { name: 'Photos on the home page' });
+  await expect(order.locator('[data-home-photo=chosen]')).toHaveCount(2);
+  await expect(order.locator('li').nth(0).locator('img')).toHaveAttribute('alt', third);
+  await box.getByRole('button', { name: 'Move photo 2 earlier' }).click();
+  await expect(order.locator('li').nth(0).locator('img')).toHaveAttribute('alt', fourth);
+  await expect(box.getByText('Latest upload').first()).toBeVisible();
   await checkLayout(page, 'site content home gallery @1280');
   await box.screenshot({ path: 'docs/screenshots/dashboard-home-gallery.jpg', quality: 85 });
   await box.getByRole('button', { name: 'Save home gallery' }).click();

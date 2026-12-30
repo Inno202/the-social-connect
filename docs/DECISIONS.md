@@ -579,3 +579,7 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   gallery, newest first. Uploads are kept at gallery size in `site/slideshow`.
 - The slideshow's "Choose from the gallery" pop-up fills the page between the menu bar and the save bar at the bottom
   (the menu bar stays undimmed), instead of a box that covered both; photos show 3 / 4 / 6 to a row (owner's request).
+- The home gallery's "Choose photos" works the same way (owner's request): the long inline grid is gone; the four
+  numbered places show with move earlier / later / take out under each chosen photo ("Latest upload" marks places
+  filled automatically), and "Choose from gallery" opens the same full-page pop-up between the menu bar and the
+  bottom bar.
