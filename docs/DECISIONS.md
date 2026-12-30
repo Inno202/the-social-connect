@@ -534,3 +534,5 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   switches on time without a refresh, and the database rules check the same times (`opensAt`, `closesAt` in
   `content/vendors`), so an application cannot be sent outside the period. Close applications still overrides any
   period. Photos already on an application can be added for 30 minutes after sending, even if the period ends.
+- No countdown on Home (30 December 2026). The owner asked for the "Next up" strip with its countdown to go from the
+  Upcoming events section; the posters now follow the heading directly. Event pages keep their own countdown.

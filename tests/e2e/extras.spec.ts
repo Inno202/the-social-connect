@@ -42,11 +42,12 @@ test('event page: countdown, add to calendar, directions, WhatsApp and share', a
   await settle(page, 400);
   await checkLayout(page, 'event page with actions @360');
   await shot(page, 'event-actions-phone');
-  // Home shows a countdown to the next event.
+  // Home has no countdown (the owner asked for it to go); the event page keeps its own.
   await page.goto('/');
   await settle(page, 1000);
-  await expect(page.getByText('Next up')).toBeVisible();
-  await checkLayout(page, 'home with countdown @360');
+  await expect(page.getByText('Next up')).toHaveCount(0);
+  await expect(page.getByText('Starts in')).toHaveCount(0);
+  await checkLayout(page, 'home without countdown @360');
   expect(errors).toEqual([]);
   await ctx.close();
 });

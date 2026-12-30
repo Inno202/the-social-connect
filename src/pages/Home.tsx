@@ -6,7 +6,6 @@ import { EventCard, EventCardSkeleton } from '../components/EventCard';
 import { CalendarRow } from '../components/CalendarRow';
 import { PosterSkeleton, posterRatio, posterState, useImgLoaded } from '../components/Poster';
 import { useEvents, useGallery, posterImg } from '../lib/data';
-import { Countdown } from '../components/Countdown';
 import { closesAt, filterEvents } from '../lib/eventState';
 import { longDate } from '../lib/format';
 import { saYear, splitHeading, useSiteContent } from '../lib/content';
@@ -76,11 +75,6 @@ export default function Home() {
     return (chosen.length === 4 ? chosen : [...photos, ...all]).slice(0, 4);
   }, [gallery]);
   const upcoming = useMemo(() => (events ? filterEvents(events, 'upcoming') : []), [events]);
-  // The soonest event that has not started yet (for the countdown).
-  const next = useMemo(
-    () => [...upcoming].filter((e) => e.status !== 'cancelled' && !e.timeTbc && new Date(e.startsAt).getTime() > Date.now()).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0],
-    [upcoming],
-  );
   // The feature band: the event chosen in Site content while it is upcoming, otherwise the next one coming up.
   const open = upcoming.filter((e) => e.status !== 'cancelled');
   const featured = open.find((e) => e.id === feature.eventId) ?? open[0];
@@ -114,15 +108,6 @@ export default function Home() {
 
       <section className="wrap pt-10 md:pt-12" aria-labelledby="upcoming">
         <SectionHead id="upcoming" title="Upcoming" accent="events" to="/events" linkLabel="All events" />
-        {next && (
-          <Link to={`/events/${next.id}`} data-closes={Date.parse(next.startsAt)} className="tap-card panel p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
-            <span className="min-w-0 flex-1">
-              <span className="eyebrow text-ink-soft block">Next up</span>
-              <span className="t-card block mt-1 break-any">{next.title}</span>
-            </span>
-            <Countdown to={next.startsAt} label="Starts in" className="shrink-0 [&>p:first-child]:sr-only" />
-          </Link>
-        )}
         {/* Same grid as the gallery below: the posters are exactly the size of the gallery photos. */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3" data-card-grid data-upcoming="no-upcoming">
           {loading && [0, 1, 2, 3].map((n) => <EventCardSkeleton key={n} compact />)}
