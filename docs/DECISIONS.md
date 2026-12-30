@@ -622,3 +622,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   be skipped: it waits for the page, fonts, the pictures on screen, no loading placeholders left on screen and any
   new version, for at least 5 and at most 10 seconds (the cap keeps a weak signal at the gate from locking people out
   of their tickets). It shows only when the app is opened: a refresh shows the loading placeholders instead.
+- Opening screen fixes (owner: a refresh flashed it for a split second and skipped the loading placeholders; the
+  first open showed Home, then the opening screen, then Home). Two causes: the decision was made by the app's code,
+  which runs after the first frame, so on a refresh it was drawn and then removed; and on a cold start the phone may
+  not yet report app mode when the first frame is drawn, so the screen was missing at first and then appeared after
+  the reload onto the new version. Now the first script in <head> decides before anything is drawn, using the home
+  screen start address (`start_url: /?source=app`, with `id: /` so the installed app stays the same app) as well as
+  app mode, and the page only reloads onto a new version while the opening screen is up. The address is tidied back
+  to `/` afterwards. The script's new hash is in the built CSP and copied into firebase.json.

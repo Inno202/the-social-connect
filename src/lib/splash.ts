@@ -8,25 +8,12 @@ import { reloadOnce } from './updates';
  *
  * It stays at least 5 seconds and at most 10 (counted across that reload), so a weak signal or no signal at the gate
  * never locks anyone out of their tickets. It is not shown on a refresh (the loading placeholders cover that), nor in
- * a browser tab (see the styles in index.html).
+ * a browser tab: the first script in <head> decides that before anything is drawn (vite.config.ts). The page only
+ * reloads onto a new version while this screen is up, so the app never shows a page and then jumps back to it.
  */
 export const SPLASH_MIN_MS = 5000;
 export const SPLASH_MAX_MS = 10000;
 const STARTED = 'msb-splash-started';
-
-/** The browser tests cannot pretend to be the installed app; they set this flag, and the splash then shows the same way. */
-function appTest() {
-  if (!(window as { __msbAppTest?: boolean }).__msbAppTest) return false;
-  document.documentElement.setAttribute('data-app-test', '');
-  return true;
-}
-const installed = () =>
-  window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true || appTest();
-
-function isRefresh() {
-  const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
-  return nav?.type === 'reload';
-}
 
 /** Something on screen is still a loading placeholder, or a picture on screen has not been drawn yet. */
 function stillLoading() {
@@ -41,15 +28,18 @@ export function startSplash() {
   const el = document.getElementById('splash');
   if (!el) return;
 
-  // Carry on across the reload onto a new version; otherwise a refresh shows no splash.
+  const root = document.documentElement;
+  // The first script in <head> decided before the first frame (vite.config.ts): opened from the home screen, not a
+  // refresh, or carrying on across the reload onto a new version.
+  if (!root.classList.contains('splash')) { el.remove(); return; }
   let started = Date.now();
-  let carried = false;
-  try {
-    const kept = Number(sessionStorage.getItem(STARTED) || 0);
-    if (kept && started - kept < SPLASH_MAX_MS) { started = kept; carried = true; }
-  } catch { /* storage blocked */ }
-  if (!installed() || (isRefresh() && !carried)) { el.remove(); return; }
-  try { sessionStorage.setItem(STARTED, String(started)); } catch { /* count from now */ }
+  try { started = Number(sessionStorage.getItem(STARTED)) || started; } catch { /* storage blocked */ }
+  // Tidy the address: ?source=app only says the app was opened from the home screen.
+  if (/[?&]source=app(&|$)/.test(location.search)) {
+    const url = new URL(location.href);
+    url.searchParams.delete('source');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  }
 
   let loaded = false;
   let updating = false;
@@ -60,7 +50,7 @@ export function startSplash() {
     try { sessionStorage.removeItem(STARTED); } catch { /* ignore */ }
     el.classList.add('done');
     setTimeout(() => el.classList.add('out'), 300);
-    setTimeout(() => el.remove(), 700);
+    setTimeout(() => { el.remove(); root.classList.remove('splash'); }, 700);
   };
   const check = () => {
     if (gone) return;

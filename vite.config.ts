@@ -13,12 +13,17 @@ import { createHash } from 'node:crypto';
  * on an upcoming list, the "Next up" countdown): the pre-built page is made once a day, so without this an event that
  * has just ended would show until the app takes over and then vanish. A list marked data-upcoming="<id>" that ends up
  * with no cards shows the element with that id (its "no events" note) instead.
+ * Last, it decides before the first frame whether the installed app's opening screen (#splash, src/lib/splash.ts)
+ * shows: only when the app is opened (start_url carries ?source=app, or the page is in app mode), never on a refresh,
+ * except to carry on across the reload onto a new version (sessionStorage msb-splash-started, under 10 seconds old).
+ * Deciding here, not later in the app's code, is what stops the opening screen flashing up on a refresh.
  * Allowed by the Content-Security-Policy through its hash, so no other inline script can run. If you change it, copy
  * the new hash into firebase.json too (it is in the CSP that the build writes into dist/index.html).
  */
 const AUTH_HINT_SCRIPT =
   "document.documentElement.setAttribute('data-booting','');try{var v=localStorage.getItem('msb-signed-in')||sessionStorage.getItem('msb-signed-in');if(v==='user'||v==='staff')document.documentElement.setAttribute('data-auth',v)}catch(e){}" +
-  "try{var n=Date.now(),h=function(e){if(e.nodeType!==1)return;var l=e.matches('[data-closes]')?[e]:[];l.push.apply(l,e.querySelectorAll('[data-closes]'));for(var i=0;i<l.length;i++)if(+l[i].getAttribute('data-closes')<=n)l[i].hidden=true},o=new MutationObserver(function(m){for(var i=0;i<m.length;i++)for(var j=0;j<m[i].addedNodes.length;j++)h(m[i].addedNodes[j])});o.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',function(){var u=document.querySelectorAll('[data-upcoming]');for(var i=0;i<u.length;i++){var x=document.getElementById(u[i].getAttribute('data-upcoming'));if(x&&!u[i].querySelector('[data-closes]:not([hidden])'))x.hidden=false}});addEventListener('load',function(){o.disconnect()})}catch(e){}";
+  "try{var n=Date.now(),h=function(e){if(e.nodeType!==1)return;var l=e.matches('[data-closes]')?[e]:[];l.push.apply(l,e.querySelectorAll('[data-closes]'));for(var i=0;i<l.length;i++)if(+l[i].getAttribute('data-closes')<=n)l[i].hidden=true},o=new MutationObserver(function(m){for(var i=0;i<m.length;i++)for(var j=0;j<m[i].addedNodes.length;j++)h(m[i].addedNodes[j])});o.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',function(){var u=document.querySelectorAll('[data-upcoming]');for(var i=0;i<u.length;i++){var x=document.getElementById(u[i].getAttribute('data-upcoming'));if(x&&!u[i].querySelector('[data-closes]:not([hidden])'))x.hidden=false}});addEventListener('load',function(){o.disconnect()})}catch(e){}" +
+  "try{var d=document.documentElement,k='msb-splash-started',t=Date.now(),w=+sessionStorage.getItem(k)||0,c=w>0&&t-w<1e4,g=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0],r=!!g&&g.type==='reload',a=/[?&]source=app(&|$)/.test(location.search)||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||window.__msbAppTest===true;if(c||(a&&!r)){d.classList.add('splash');if(!c)sessionStorage.setItem(k,String(t))}else sessionStorage.removeItem(k)}catch(e){}";
 const AUTH_HINT_HASH = `'sha256-${createHash('sha256').update(AUTH_HINT_SCRIPT).digest('base64')}'`;
 function authHintScript(): Plugin {
   return { name: 'auth-hint', transformIndexHtml: (html) => html.replace('<!--auth-hint-->', `<script>${AUTH_HINT_SCRIPT}</script>`) };
@@ -103,7 +108,9 @@ export default defineConfig(({ mode }) => {
           theme_color: '#0B0B0C',
           background_color: '#0B0B0C',
           display: 'standalone',
-          start_url: base,
+          // id keeps the installed app the same app; ?source=app tells the page it was opened from the home screen.
+          id: base,
+          start_url: `${base}?source=app`,
           scope: base,
           icons: [
             // Drawn from the logo file (public/brand/msb-logo-white.svg), so they are sharp. ?v=2 makes phones that

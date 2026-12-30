@@ -14,24 +14,16 @@
     <style>
       /* The installed app's opening screen (owner's request, like a banking app's): black, the MSB logo at the same
          size and place as the phone's own splash (192dp icon view showing the middle two thirds of the maskable
-         icon, so the logo is 161px wide and centred), and a lime bar that fills while the app loads. Only in the
-         installed app, only when it is opened, never on a refresh. src/lib/splash.ts decides when it goes. */
+         icon, so the logo is 161px wide and centred), and a lime bar that fills while the app loads. Only when
+         the installed app is opened, never on a refresh. src/lib/splash.ts decides when it goes. */
+      /* Shown only when the first script in <head> marks <html class="splash"> (see vite.config.ts). */
       #splash { display: none; }
-      @media (display-mode: standalone) {
-        #splash { position: fixed; inset: 0; z-index: 2147483647; display: block; background: #0B0B0C; transition: opacity .35s ease; }
-        #splash img { position: absolute; left: 50%; top: 50%; width: 161px; height: auto; transform: translate(-50%, -50%); }
-        #splash i { position: absolute; left: 50%; top: calc(50% + 62px); width: 120px; height: 4px; margin-left: -60px; border-radius: 4px; background: rgb(163 230 53 / .22); overflow: hidden; }
-        #splash i::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: #A3E635; transform-origin: left; transform: scaleX(.04); animation: splash-fill 9s cubic-bezier(.2, .7, .3, 1) forwards; }
-        #splash.done i::after { animation: none; transform: scaleX(1); transition: transform .3s ease-out; }
-        #splash.out { opacity: 0; }
-      }
-      /* The browser tests switch it on with this attribute (they cannot pretend to be the installed app). */
-      html[data-app-test] #splash { position: fixed; inset: 0; z-index: 2147483647; display: block; background: #0B0B0C; transition: opacity .35s ease; }
-      html[data-app-test] #splash img { position: absolute; left: 50%; top: 50%; width: 161px; height: auto; transform: translate(-50%, -50%); }
-      html[data-app-test] #splash i { position: absolute; left: 50%; top: calc(50% + 62px); width: 120px; height: 4px; margin-left: -60px; border-radius: 4px; background: rgb(163 230 53 / .22); overflow: hidden; }
-      html[data-app-test] #splash i::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: #A3E635; transform-origin: left; transform: scaleX(.04); animation: splash-fill 9s cubic-bezier(.2, .7, .3, 1) forwards; }
-      html[data-app-test] #splash.done i::after { animation: none; transform: scaleX(1); transition: transform .3s ease-out; }
-      html[data-app-test] #splash.out { opacity: 0; }
+      html.splash #splash { position: fixed; inset: 0; z-index: 2147483647; display: block; background: #0B0B0C; transition: opacity .35s ease; }
+      html.splash #splash img { position: absolute; left: 50%; top: 50%; width: 161px; height: auto; transform: translate(-50%, -50%); }
+      html.splash #splash i { position: absolute; left: 50%; top: calc(50% + 62px); width: 120px; height: 4px; margin-left: -60px; border-radius: 4px; background: rgb(163 230 53 / .22); overflow: hidden; }
+      html.splash #splash i::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: #A3E635; transform-origin: left; transform: scaleX(.04); animation: splash-fill 9s cubic-bezier(.2, .7, .3, 1) forwards; }
+      html.splash #splash.done i::after { animation: none; transform: scaleX(1); transition: transform .3s ease-out; }
+      html.splash #splash.out { opacity: 0; }
       @keyframes splash-fill { to { transform: scaleX(.9); } }
     </style>
   </head>

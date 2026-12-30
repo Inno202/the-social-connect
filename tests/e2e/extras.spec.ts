@@ -664,10 +664,23 @@ test('installed app: the MSB splash stays 5 to 10 seconds when the app is opened
   await expect(splash).toHaveCount(0, { timeout: 7500 });
   expect(Date.now() - t0, 'gone between 5 and 10 seconds').toBeGreaterThanOrEqual(5000);
   expect(Date.now() - t0).toBeLessThan(11000);
-  // A refresh shows no splash (the loading placeholders cover that); opening the app again does.
-  await page.reload();
+  // A refresh never shows it, not even for a moment: the first script in <head> decides before anything is drawn.
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForSelector('#splash', { state: 'attached' });
+  expect(await page.evaluate(() => document.documentElement.classList.contains('splash'))).toBe(false);
   await expect(page.locator('#splash')).toHaveCount(0);
-  await page.goto('/');
-  await expect(page.locator('#splash')).toBeVisible();
+  await expect(page.locator('#splash')).toHaveCount(0); // and it does not come back later
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#splash')).toHaveCount(0);
   await ctx.close();
+  // Opening from the home screen (start address /?source=app) shows it even before the page knows it is the app,
+  // and tidies the address.
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page2 = await ctx2.newPage();
+  await page2.goto('/?source=app');
+  await expect(page2.locator('#splash')).toBeVisible();
+  await expect.poll(() => page2.url()).not.toContain('source=app');
+  await page2.reload();
+  await expect(page2.locator('#splash')).toHaveCount(0);
+  await ctx2.close();
 });
