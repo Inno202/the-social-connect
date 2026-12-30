@@ -91,7 +91,7 @@ describe('door scanning', () => {
     expect(v.ok && v.admits).toBe(8);
     expect(v.ok && v.left).toBe(8);
     expect(v.title).toBe('Table for 8');
-    expect(v.ok && v.guests).toEqual(['Thabo', 'Lerato']);
+    expect(v.ok && v.guests).toEqual([]); // guest names are no longer shown at the door (owner's request)
     const part = verdict({ ...table, admitted: 3 }, ev, 'ev', now);
     expect(part.ok && part.left).toBe(5);
     expect(part.detail).toContain('3 of 8 already in');

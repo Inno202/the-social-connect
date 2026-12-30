@@ -57,7 +57,6 @@ export default function Checkout() {
   const [agree, setAgree] = useState(false);
   const [adult, setAdult] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [guests, setGuests] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState<WaitInfo | null>(null);
   const leave = useRef<AbortController | null>(null);
@@ -110,7 +109,7 @@ export default function Checkout() {
       try {
         // Busy moments: tried again automatically behind a waiting screen instead of failing.
         const r = await withQueue(
-          () => issueLine(fs, user.uid, name.trim(), { eventId: p.event.id, typeId: p.type.id, qty: p.qty }, guests[`${p.event.id}|${p.type.id}`] ?? [], orderId, p.promo),
+          () => issueLine(fs, user.uid, name.trim(), { eventId: p.event.id, typeId: p.type.id, qty: p.qty }, [], orderId, p.promo),
           { onWait: setWait, signal: leave.current.signal },
         );
         count += r.tickets;
@@ -151,49 +150,6 @@ export default function Checkout() {
                 <p className="field-help">Your tickets are saved to this account.</p>
               </div>
             </div>
-            {priced.filter((p) => p.type.seats > 1).map((p) => {
-              const key = `${p.event.id}|${p.type.id}`;
-              const list = guests[key] ?? [];
-              return (
-                <fieldset key={key} className="panel p-6 space-y-4">
-                  <legend className="sr-only">Guest names for {p.type.name}</legend>
-                  <h2 className="t-card">{p.type.name}: <span className="text-leaf">guests</span></h2>
-                  <p className="text-sm text-ink-soft">
-                    {p.qty > 1 ? 'Each table gets one ticket' : 'The table gets one ticket'} with one QR code that lets all {p.type.seats} guests in.
-                    Names are optional: they are printed on the ticket for the door team, and you can add or change them later in Ticket history.
-                  </p>
-                  {Array.from({ length: p.qty }, (_, u) => (
-                    <div key={u} className="space-y-3">
-                      {p.qty > 1 && <h3 className="font-bold">Table {u + 1}</h3>}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3 items-start">
-                        {Array.from({ length: p.type.seats }, (_, seat) => {
-                          const i = u * p.type.seats + seat;
-                          const id = `guest-${p.type.id}-${i}`;
-                          return (
-                            <div key={id} className="min-w-0">
-                              <label htmlFor={id} className="field-label">{p.qty > 1 ? `Table ${u + 1}, guest ${seat + 1}` : `Guest ${seat + 1}`}</label>
-                              <input
-                                id={id}
-                                className="field"
-                                maxLength={80}
-                                autoComplete="off"
-                                placeholder="Optional"
-                                value={list[i] ?? ''}
-                                onChange={(e) => {
-                                  const nextList = [...list];
-                                  nextList[i] = e.target.value;
-                                  setGuests({ ...guests, [key]: nextList });
-                                }}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </fieldset>
-              );
-            })}
             <div className="panel p-6 space-y-2">
               {needs18 && (
                 <div>

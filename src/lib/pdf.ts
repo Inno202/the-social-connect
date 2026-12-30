@@ -3,7 +3,7 @@ import { qrDataUrl } from './qr';
 import { asset, posterSrc } from './data';
 import { ensureMedia } from './media';
 import { longDate, rands } from './format';
-import { admitLine, admitsOf, guestList, tableNote } from './ticket';
+import { admitLine, admitsOf, tableNote } from './ticket';
 import type { Ticket } from './types';
 
 type RGB = [number, number, number];
@@ -126,7 +126,7 @@ function fitLine(doc: jsPDF, text: string, max: number): string {
 /** Ticket PDF: the landscape ticket strip (poster, details and holder, QR stub). */
 export async function ticketPdf(t: Ticket): Promise<Blob> {
   const admits = admitsOf(t);
-  const guests = admits > 1 ? guestList(t) : [];
+  const guests: string[] = []; // guest names were removed (owner's request); the band below stays empty
   const band = guests.length ? 10 + Math.ceil(guests.length / GUEST_COLS) * GUEST_ROW + 3 : 0;
   const PH = H + band;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [PH, W], compress: true });

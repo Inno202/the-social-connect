@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { collection, doc, onSnapshot, query, updateDoc, where, type Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 import { WifiOff } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Poster } from '../components/Poster';
@@ -14,7 +14,7 @@ import type { Ticket } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
 import { InstallOffer } from '../components/InstallOffer';
 import { cancelTransfer, createTransfer, myTransfers } from '../lib/transfer';
-import { admitsOf, admittedOf, guestList, packGuests, tableNote, GUEST_NAME_MAX } from '../lib/ticket';
+import { admitsOf, admittedOf, tableNote } from '../lib/ticket';
 import { whatsappLink } from '../lib/calendar';
 
 const cacheKey = (uid: string) => `msb-tickets-${uid}`;
@@ -157,78 +157,6 @@ function TransferBox({ t, open, setOpen }: { t: Ticket; open: boolean; setOpen: 
 
 const claimUrl = (code: string) => `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/claim/${code}`;
 
-/** A dialog row with a button: the label and the value stacked on the left, the button beside them (so the row is
- *  as tall as the button, which keeps the opened ticket compact on a phone). */
-const ROW = 'col-span-2 min-w-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 items-center';
-const ROW_BUTTON = 'col-start-2 row-start-1 row-span-2';
-
-/** A table's guest names: shown on the ticket and its PDF, and to the door team. Optional; the owner can add or
- *  change them until the whole table is in. */
-function Guests({ t, canEdit }: { t: Ticket; canEdit: boolean }) {
-  const seats = admitsOf(t);
-  const names = guestList(t);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => { setEditing(false); }, [t.id]);
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    if (!db) return;
-    setSaving(true);
-    try {
-      await updateDoc(doc(db, 'tickets', t.id), { guests: packGuests(draft, seats) });
-      toast('Guest names saved.');
-      setEditing(false);
-    } catch { toast('The names could not be saved. Try again.', 'error'); } finally { setSaving(false); }
-  }
-
-  return (
-    <div className={ROW}>
-      <dt className="text-ink-soft" id="guests-label">Guests</dt>
-      {editing ? (
-        <dd className="col-span-2">
-          <form className="mt-1 space-y-3" onSubmit={save} aria-labelledby="guests-label">
-            <p className="text-ink-soft">Optional. The names are printed on the ticket and shown to the door team.</p>
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
-              {Array.from({ length: seats }, (_, i) => (
-                <div key={i} className="min-w-0">
-                  <label htmlFor={`guest-${i}`} className="sr-only">Guest {i + 1}</label>
-                  <input
-                    id={`guest-${i}`}
-                    className="field"
-                    value={draft[i] ?? ''}
-                    maxLength={GUEST_NAME_MAX}
-                    autoComplete="off"
-                    placeholder={`Guest ${i + 1}`}
-                    autoFocus={i === 0}
-                    onChange={(e) => { const next = [...draft]; next[i] = e.target.value; setDraft(next); }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="even-cols">
-              <button type="button" className="btn btn-outline" onClick={() => setEditing(false)}>Cancel</button>
-              <button className="btn btn-primary" disabled={saving}>{saving && <Spinner label="Saving" />} Save names</button>
-            </div>
-          </form>
-        </dd>
-      ) : (
-        <>
-          <dd className="col-start-1 min-w-0">
-            {names.length ? <span className="font-semibold break-any">{names.join(', ')}</span> : <span className="text-ink-soft">No names added</span>}
-          </dd>
-          {canEdit && (
-            <dd className={ROW_BUTTON}>
-              <button type="button" className="btn btn-outline" onClick={() => { setDraft(names); setEditing(true); }}>{names.length ? 'Change names' : 'Add names'}</button>
-            </dd>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
 /** "Mon 1 Feb 2027": short enough for half the ticket card. */
 function whenOf(iso: string) {
   const d = dayMonth(iso);
@@ -313,7 +241,6 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
             )}
             <div className="min-w-0"><dt className="text-sm text-ink-soft">{t.seatLabel && admits === 1 ? 'Guest' : 'Holder'}</dt><dd className="font-semibold break-any">{t.holderName}</dd></div>
             <div className="min-w-0"><dt className="text-sm text-ink-soft">When</dt><dd className="font-semibold num">{whenOf(t.eventStartsAt)}</dd></div>
-            {admits > 1 && <Guests t={t} canEdit={upcoming} />}
           </dl>
           {canSend && <div className="mt-3"><TransferBox t={t} open={sending} setOpen={setSending} /></div>}
         </div>

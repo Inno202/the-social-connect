@@ -94,10 +94,9 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   await expect(page.getByText('Details', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText(/Confirm that everyone on these tickets is 18/)).toBeVisible();
-  // The VIP table is one ticket; guest names are optional and go on that ticket.
-  await expect(page.getByRole('heading', { name: /VIP table for 4: guests/i })).toBeVisible();
-  await expect(page.getByText(/one QR code that lets all 4 guests in/)).toBeVisible();
-  await page.getByLabel('Guest 2', { exact: true }).fill('Thabo Guest');
+  // No guest names are asked for a VIP table (removed at the owner's request).
+  await expect(page.getByRole('heading', { name: /VIP table for 4: guests/i })).toHaveCount(0);
+  await expect(page.getByLabel(/^Guest \d/)).toHaveCount(0);
   await page.getByLabel('Everyone on these tickets is 18 or older.').check();
   await page.getByLabel(/I accept the/).check();
   await checkLayout(page, 'checkout details @1280');
@@ -139,11 +138,12 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   await shot(page, 'my-tickets-desktop');
   await phoneShot(page, 'my-tickets');
 
-  // The table is ONE ticket that admits 4, with the guest name on it; the owner can add and change names.
+  // The table is ONE ticket that admits 4, with no guest names on it and nothing to add them with.
   await expect(page.locator('main ul li button', { hasText: 'Admits 4' })).toHaveCount(1);
   await page.locator('main ul li button', { hasText: 'Admits 4' }).click();
   const seat = page.locator('dialog[open]');
-  await expect(seat.getByText('Thabo Guest')).toBeVisible();
+  await expect(seat.getByText('Guests', { exact: true })).toHaveCount(0);
+  await expect(seat.getByRole('button', { name: /names/ })).toHaveCount(0);
   await expect(seat.getByText('4 people', { exact: true })).toBeVisible();
   tableCode = (await seat.locator('dd.font-mono').textContent())!.trim();
   // The ticket opens as a compact card, not a full-screen sheet.
@@ -155,13 +155,7 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   await shot(page, 'ticket-open-phone', false);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.waitForTimeout(300);
-  await seat.getByRole('button', { name: 'Change names' }).click();
-  await expect(seat.getByLabel('Guest 1', { exact: true })).toHaveValue('Thabo Guest');
-  await seat.getByLabel('Guest 1', { exact: true }).fill('Thabo Mokoena');
-  await seat.getByLabel('Guest 2', { exact: true }).fill('Lerato Dlamini');
-  await seat.getByRole('button', { name: 'Save names' }).click();
-  await expect(seat.getByText('Thabo Mokoena, Lerato Dlamini')).toBeVisible();
-  // The table's PDF: one ticket, ADMIT FOUR, with the guest names under the strip.
+  // The table's PDF: one ticket, ADMIT FOUR, with no guest list.
   const [tablePdf] = await Promise.all([page.waitForEvent('download'), seat.getByRole('button', { name: /Download PDF/ }).click()]);
   mkdirSync('test-results', { recursive: true });
   await tablePdf.saveAs('test-results/ticket-table.pdf');
@@ -227,7 +221,8 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   execFileSync('pdftoppm', ['-png', '-r', '150', '-singlefile', 'test-results/ticket.pdf', `${SHOTS}/pdf-ticket`]);
   execFileSync('pdftoppm', ['-png', '-r', '150', '-singlefile', 'test-results/ticket-table.pdf', `${SHOTS}/pdf-ticket-table`]);
   // A table's ticket names how many it admits.
-  expect(execFileSync('pdftotext', ['test-results/ticket-table.pdf', '-']).toString()).toMatch(/ADMIT FOUR[\s\S]*Thabo Mokoena/);
+  expect(execFileSync('pdftotext', ['test-results/ticket-table.pdf', '-']).toString()).toMatch(/ADMIT FOUR/);
+  expect(execFileSync('pdftotext', ['test-results/ticket-table.pdf', '-']).toString()).not.toMatch(/GUESTS/);
   expect(errors).toEqual([]);
   await ctx.close();
 });
@@ -304,7 +299,7 @@ test('door scanner: admit with the camera, refuse the second scan, one camera on
       await page.getByLabel('Ticket code').fill(tableCode);
       await page.getByRole('button', { name: 'Check ticket' }).click();
       await expect(ask).toContainText('Table for 4');
-      await expect(ask).toContainText('Thabo Mokoena, Lerato Dlamini');
+      await expect(ask).not.toContainText('Guests:');
       await expect(page.getByTestId('table-count')).toHaveText('4');
       await expect(ask.getByRole('button', { name: 'One person more' })).toBeDisabled();
       await ask.getByRole('button', { name: 'One person fewer' }).click();

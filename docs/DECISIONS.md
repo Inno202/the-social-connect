@@ -596,3 +596,8 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   its code underneath; then Ticket | Price and Holder | When ("Mon 1 Feb 2027"). Changing the holder's name from the
   ticket was removed at the owner's request (VIP tables keep their optional guest names). The database rule that
   allowed the rename is left as it is, so nothing breaks for anyone with the site open; it is simply no longer used.
+- VIP table guest names removed (owner's request, 30 December 2026): checkout no longer asks for them, the opened
+  ticket has no Guests row or "Add / Change names", and the PDF, the door scanner and the sales report (CSV) no
+  longer show them. A table is still one ticket with one QR code that admits everyone. Privacy no longer lists guest
+  names as something collected. The database rules still accept the optional field, so older tickets that have names
+  keep working; nothing shows them any more.

@@ -5,7 +5,7 @@ import { useEvents } from '../../lib/data';
 import { rands, randsPlain, shortDate } from '../../lib/format';
 import { Skeleton } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
-import { admitsOf, admittedOf, guestList, leftOf } from '../../lib/ticket';
+import { admitsOf, admittedOf, leftOf } from '../../lib/ticket';
 import type { Ticket } from '../../lib/types';
 import { promoLabel, type Promo } from '../../lib/promo';
 import { loadPromos } from './adminData';
@@ -63,9 +63,9 @@ export default function Reports() {
 
   function exportCsv() {
     if (!tickets || !ev) return;
-    const head = ['Holder', 'Ticket type', 'Seat or table', 'Admits', 'People in', 'Guests', 'Status', 'Scanned at', 'Ticket code', 'Order'];
+    const head = ['Holder', 'Ticket type', 'Seat or table', 'Admits', 'People in', 'Status', 'Scanned at', 'Ticket code', 'Order'];
     const rows = tickets.map((t) => [
-      t.holderName, t.typeName, t.seatLabel, admitsOf(t), t.status === 'cancelled' ? 0 : admittedOf(t), guestList(t).join('; '),
+      t.holderName, t.typeName, t.seatLabel, admitsOf(t), t.status === 'cancelled' ? 0 : admittedOf(t),
       t.status === 'cancelled' && t.transferredTo ? 'transferred' : t.status, t.usedAt ? new Date((t.usedAt as Timestamp).toMillis()).toISOString() : '', t.id, t.orderId,
     ]);
     const csv = [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');

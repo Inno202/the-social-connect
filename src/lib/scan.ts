@@ -1,5 +1,5 @@
 import { isPast } from './eventState';
-import { admitsOf, admittedOf, guestList } from './ticket';
+import { admitsOf, admittedOf } from './ticket';
 import type { MsbEvent, Ticket } from './types';
 
 export const QR_PREFIX = 'MSB1:';
@@ -45,7 +45,7 @@ export function verdict(
   return {
     ok: true, reason: 'admit', title: `Table for ${admits}`,
     detail: done > 0 ? `${what} · ${done} of ${admits} already in` : what,
-    admits, left: admits - done, guests: guestList(ticket),
+    admits, left: admits - done, guests: [],
   };
 }
 
