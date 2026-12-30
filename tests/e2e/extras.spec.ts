@@ -534,3 +534,51 @@ test('home (29 December 2026): gallery photos open in the viewer; the band under
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+test('an admin closes vendor applications with a message, and opens them again', async ({ browser }) => {
+  const adm = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+  const a = await adm.newPage();
+  await signIn(a, 'admin@msb.test', undefined, '/dashboard/vendors');
+  await a.goto('/dashboard/vendors');
+  const panel = a.locator('section', { has: a.getByRole('heading', { name: 'Applications', exact: true }) });
+  await expect(panel.getByText('Open', { exact: true })).toBeVisible();
+  await panel.getByLabel('Message while closed (optional)').fill('Applications for Summer Blow open on 1 March.');
+  await panel.getByRole('button', { name: 'Close applications' }).click();
+  await a.getByRole('button', { name: 'Close applications', exact: true }).last().click();
+  await expect(a.getByText('Vendor applications are closed.')).toBeVisible();
+  await expect(panel.getByText('Closed', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Open applications' })).toBeVisible();
+  await checkLayout(a, 'vendors admin closed @1280');
+  await panel.screenshot({ path: 'docs/screenshots/dashboard-vendors-closed.jpg', quality: 85 });
+
+  // Visitors see the message and no form, signed in or not.
+  const v = await signUp(browser, { name: 'Late Vendor', email: `late${stamp}@msb.test`, password: 'blow-2026-test' }, '/vendors');
+  await v.page.setViewportSize({ width: 390, height: 844 });
+  await expect(v.page.getByRole('heading', { name: 'Applications are closed' })).toBeVisible();
+  await expect(v.page.getByText('Applications for Summer Blow open on 1 March.')).toBeVisible();
+  await expect(v.page.getByRole('button', { name: 'Send application' })).toHaveCount(0);
+  await checkLayout(v.page, 'vendors closed @390');
+  await shot(v.page, 'vendors-closed-phone');
+  const anon = await browser.newContext({ viewport: { width: 360, height: 844 } });
+  const p = await anon.newPage();
+  await p.goto('/vendors');
+  await expect(p.getByRole('heading', { name: 'Applications are closed' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Sign in to apply' })).toHaveCount(0);
+  await checkLayout(p, 'vendors closed signed out @360');
+
+  // Event managers see the setting but cannot change it.
+  const mgr = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const m = await mgr.newPage();
+  await signIn(m, 'manager@msb.test', undefined, '/dashboard/vendors');
+  await m.goto('/dashboard/vendors');
+  await expect(m.getByText('Only admins can open or close applications.')).toBeVisible();
+  await expect(m.getByRole('button', { name: /Open applications|Close applications/ })).toHaveCount(0);
+  await mgr.close();
+
+  // Opening again brings the form back straight away for the visitor.
+  await panel.getByRole('button', { name: 'Open applications' }).click();
+  await expect(a.getByText('Vendor applications are open.')).toBeVisible();
+  await expect(v.page.getByRole('button', { name: 'Send application' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Sign in to apply' })).toBeVisible();
+  await Promise.all([adm.close(), v.ctx.close(), anon.close()]);
+});

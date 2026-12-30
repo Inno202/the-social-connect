@@ -5,9 +5,10 @@ import { Trash2 } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { StallPhotos } from '../../components/StallPhotos';
 import { stallPhotoIds } from '../../lib/stallPhotos';
+import { saveVendorSettings, useVendorSettings } from '../../lib/vendorSettings';
 import { db, auth } from '../../lib/firebase';
 import { useEvents } from '../../lib/data';
-import { Skeleton, Spinner, confirmAction, toast } from '../../components/ui';
+import { CharCount, Skeleton, Spinner, confirmAction, toast } from '../../components/ui';
 import { logActivity } from '../../lib/activity';
 import { csvCell } from './Reports';
 import { vendorRef } from '../../components/VendorApplications';
@@ -39,6 +40,32 @@ export default function VendorsAdmin() {
   const { events } = useEvents({ includeDrafts: true });
   const { profile } = useAuth();
   const canDelete = profile?.role === 'SUPER_ADMIN' || profile?.role === 'ADMIN';
+  const settings = useVendorSettings();
+  const [closedNote, setClosedNote] = useState<string | null>(null);
+  const noteText = closedNote ?? settings?.note ?? '';
+
+  async function setOpen(open: boolean) {
+    if (!settings) return;
+    if (!open && !(await confirmAction({ title: 'Close vendor applications?', message: 'The Become a vendor page will say applications are closed, and nobody can send a new one until you open them again. Applications already sent are kept.', confirmLabel: 'Close applications', cancelLabel: 'Keep open', tone: 'danger' }))) return;
+    setBusy(open ? 'open' : 'close');
+    try {
+      await saveVendorSettings({ open, note: noteText });
+      await logActivity(open ? 'Opened vendor applications' : 'Closed vendor applications', 'Vendors', noteText.trim());
+      setClosedNote(null);
+      toast(open ? 'Vendor applications are open.' : 'Vendor applications are closed.');
+    } catch { toast('The setting could not be saved. If this keeps happening, the database rules may need publishing.', 'error'); } finally { setBusy(null); }
+  }
+
+  async function saveNote() {
+    if (!settings) return;
+    setBusy('note');
+    try {
+      await saveVendorSettings({ open: settings.open, note: noteText });
+      await logActivity('Changed closed-applications message', 'Vendors', noteText.trim());
+      setClosedNote(null);
+      toast('Message saved.');
+    } catch { toast('The message could not be saved.', 'error'); } finally { setBusy(null); }
+  }
   useEffect(() => {
     if (!db) return;
     return onSnapshot(collection(db, 'vendorApplications'), (s) =>
@@ -109,6 +136,38 @@ export default function VendorsAdmin() {
         <h2 className="t-section">Vendors</h2>
         <button type="button" className="btn btn-outline shrink-0" onClick={exportCsv} disabled={!apps?.length}>Export CSV</button>
       </div>
+      {!settings ? <Skeleton className="h-32" /> : (
+        <section className="panel p-5 space-y-4" aria-labelledby="vs-title">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 id="vs-title" className="t-card">Applications</h3>
+              <p className="text-sm text-ink-soft mt-1">
+                {settings.open ? 'Open: vendors can apply on the Become a vendor page.' : 'Closed: the Become a vendor page says applications are closed, and nobody can send a new one.'}
+              </p>
+            </div>
+            <StatusPill tone={settings.open ? 'done' : 'muted'} className="shrink-0">{settings.open ? 'Open' : 'Closed'}</StatusPill>
+          </div>
+          {canDelete ? (
+            <>
+              <div className="min-w-0">
+                <label htmlFor="vs-note" className="field-label">Message while closed (optional)</label>
+                <textarea id="vs-note" rows={2} maxLength={300} className="field" placeholder="For example: Applications for Summer Blow open on 1 March." value={noteText} onChange={(e) => setClosedNote(e.target.value)} aria-describedby="vs-note-count" />
+                <CharCount id="vs-note-count" value={noteText} max={300} />
+              </div>
+              <div className="even-row [--even-min:12rem]">
+                {settings.open
+                  ? <button type="button" className="btn btn-danger" disabled={!!busy} onClick={() => setOpen(false)}>{busy === 'close' && <Spinner label="Saving" />} Close applications</button>
+                  : <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => setOpen(true)}>{busy === 'open' && <Spinner label="Saving" />} Open applications</button>}
+                {noteText.trim() !== settings.note.trim() && (
+                  <button type="button" className="btn btn-outline" disabled={!!busy} onClick={saveNote}>{busy === 'note' && <Spinner label="Saving" />} Save message</button>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-ink-soft">Only admins can open or close applications.</p>
+          )}
+        </section>
+      )}
       <div role="group" aria-label="Show applications" className="even-row [--even-min:7rem]" data-chips>
         {(['new', 'approved', 'declined', 'all'] as Filter[]).map((k) => (
           <button key={k} type="button" className="btn btn-chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>

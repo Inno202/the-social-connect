@@ -420,6 +420,22 @@ describe('vendor applications', () => {
     await assertFails(updateDoc(doc(as('finance'), 'vendorApplications', ref.id), { ...base, reviewedBy: 'finance', feePaid: true }));
     await assertSucceeds(updateDoc(doc(as('manager'), 'vendorApplications', ref.id), { ...base, feePaid: true }));
   });
+  it('admins open and close applications; while closed nobody can apply', async () => {
+    const settings = (uid: string, over: Record<string, unknown> = {}) => ({ open: false, note: 'Back in March.', updatedBy: uid, updatedAt: serverTimestamp(), ...over });
+    await assertFails(setDoc(doc(as('manager'), 'content', 'vendors'), settings('manager')));
+    await assertFails(setDoc(doc(as('alice'), 'content', 'vendors'), settings('alice')));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'vendors'), settings('super')));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'vendors'), settings('admin', { note: 'x'.repeat(301) })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'vendors'), settings('admin', { open: 'no' })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'vendors'), settings('admin', { extra: 1 })));
+    await assertSucceeds(setDoc(doc(as('admin'), 'content', 'vendors'), settings('admin')));
+    await assertSucceeds(getDoc(doc(anon(), 'content', 'vendors')));
+    await assertFails(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice' })));
+    await assertSucceeds(setDoc(doc(as('super'), 'content', 'vendors'), settings('super', { open: true, note: '' })));
+    await assertSucceeds(addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice' })));
+    await assertFails(deleteDoc(doc(as('super'), 'content', 'vendors')));
+  });
+
   describe('stall photos', () => {
     const img = (over: Record<string, unknown> = {}) => ({ data: 'data:image/webp;base64,UklGRg==', w: 800, h: 600, createdAt: serverTimestamp(), ...over });
     const mine = () => addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice' }));

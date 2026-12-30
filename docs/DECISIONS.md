@@ -518,3 +518,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   Replace and Remove (in red), kept compact at the owner's request: 14px text and 36px rows (the layout check allows
   menu items down to 32 x 24px, above the WCAG 2.2 minimum of 24 x 24px). The menu works by keyboard (arrows, Escape returns to the ⋮) and closes on a tap
   elsewhere.
+- Admins open and close vendor applications (30 December 2026). Dashboard → Vendors starts with an Applications panel
+  (Open or Closed) where super admins and admins close applications, with an optional message of up to 300 characters
+  shown on the Become a vendor page, and open them again; event managers see the setting but cannot change it. Closing
+  asks for confirmation; both are recorded in the activity log. The setting lives in `content/vendors` (separate from
+  `content/site`, so the Site content editor and its rules are untouched), and the database rules refuse new
+  applications while it says closed. With no setting saved, applications are open. While closed, the public page shows
+  "Applications are closed" with the message instead of the sign-in box or the form; signed-in vendors still see their
+  earlier applications, and the page switches back as soon as an admin opens applications.

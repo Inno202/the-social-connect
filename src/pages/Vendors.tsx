@@ -7,6 +7,7 @@ import { CharCount, Skeleton, Spinner } from '../components/ui';
 import { StallPhotoPicker } from '../components/StallPhotos';
 import type { MediaItem } from '../lib/media';
 import { saveStallPhotos } from '../lib/stallPhotos';
+import { useVendorSettings } from '../lib/vendorSettings';
 import { db, firebaseReady } from '../lib/firebase';
 import { useEvents } from '../lib/data';
 import { authHint, useAuth } from '../lib/auth';
@@ -50,6 +51,9 @@ export default function Vendors() {
   const [photoWarn, setPhotoWarn] = useState('');
   // Shown while sign-in is being checked on a refresh: a placeholder for people who were signed in, else the sign-in box.
   const [hint] = useState(authHint);
+  // Admins can close applications (Dashboard → Vendors). null while loading.
+  const settings = useVendorSettings();
+  const closed = settings !== null && !settings.open;
 
   const set = (k: keyof typeof f, v: string) => { setF({ ...f, [k]: v }); setErrors((e) => ({ ...e, [k]: '' })); };
   const contactName = f.contactName || profile?.name || '';
@@ -105,7 +109,7 @@ export default function Vendors() {
       setSent(true);
       window.scrollTo(0, 0);
     } catch {
-      setFailed('Your application could not be sent. Check your connection and try again.');
+      setFailed(closed ? 'Applications have just closed, so this one could not be sent.' : 'Your application could not be sent. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -137,8 +141,19 @@ export default function Vendors() {
               will contact you about space, fees and set-up.
             </p>
             {!firebaseReady && <p className="mt-6 panel p-5 text-ink-soft">Applications are not switched on on this copy of the site.</p>}
-            {firebaseReady && !ready && hint && <Skeleton className="mt-8 h-96" />}
-            {firebaseReady && (ready ? !user : !hint) && (
+            {firebaseReady && (settings === null || (!ready && hint && !closed)) && <Skeleton className="mt-8 h-96" />}
+            {firebaseReady && closed && (
+              <div className="mt-8 panel p-6 sm:p-8 space-y-3" role="status">
+                <h2 className="t-card">Applications are closed</h2>
+                <p className="text-ink-soft prose-w whitespace-pre-line break-any">
+                  {settings.note.trim() || 'MSB Events is not taking stall applications right now. Check back here or follow MSB Events on social media to hear when they open.'}
+                </p>
+                {ready && !user && (
+                  <p className="text-sm text-ink-soft">Applied before? <Link to="/account?next=/vendors" className="link">Sign in</Link> to see your applications and MSB Events’ reply.</p>
+                )}
+              </div>
+            )}
+            {firebaseReady && settings !== null && !closed && (ready ? !user : !hint) && (
               <div className="mt-8 panel p-6 sm:p-8 space-y-4">
                 <h2 className="t-card">Sign in to apply</h2>
                 <p className="text-ink-soft prose-w">
@@ -150,7 +165,7 @@ export default function Vendors() {
                 </div>
               </div>
             )}
-            {firebaseReady && ready && user && myApps && myApps.length > 0 && (
+            {firebaseReady && !closed && ready && user && myApps && myApps.length > 0 && (
               <div role="group" aria-label="Vendor page" className="mt-6 even-row [--even-min:9rem]" data-chips>
                 <button type="button" className="btn btn-chip" aria-pressed={view === 'apply'} onClick={() => setView('apply')}>Apply</button>
                 <button type="button" className="btn btn-chip" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>
@@ -158,7 +173,9 @@ export default function Vendors() {
                 </button>
               </div>
             )}
-            {!firebaseReady || !ready || !user ? null : view === 'mine' && myApps && myApps.length > 0 ? (
+            {!firebaseReady || !ready || !user || settings === null ? null : closed ? (
+              myApps && myApps.length > 0 ? <div className="mt-8"><VendorApplications apps={myApps} catLabel={catLabel} /></div> : null
+            ) : view === 'mine' && myApps && myApps.length > 0 ? (
               <div className="mt-8"><VendorApplications apps={myApps} catLabel={catLabel} /></div>
             ) : (
             <form onSubmit={submit} noValidate className="mt-8 space-y-6">

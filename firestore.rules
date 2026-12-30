@@ -455,8 +455,14 @@ service cloud.firestore {
         && signedIn() && d.uid == request.auth.uid;
     }
 
+    // Admins can close applications (content/vendors, open == false). With no such document they are open.
+    function vendorsOpen() {
+      return !exists(/databases/$(database)/documents/content/vendors)
+        || get(/databases/$(database)/documents/content/vendors).data.open == true;
+    }
+
     match /vendorApplications/{id} {
-      allow create: if validVendor(request.resource.data);
+      allow create: if validVendor(request.resource.data) && vendorsOpen();
       allow read: if eventStaff() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update: if eventStaff()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt', 'response', 'fee', 'feePaid'])
@@ -601,9 +607,16 @@ service cloud.firestore {
         && d.partners is list && d.partners.size() <= 24
         && d.heroSlides is list && d.heroSlides.size() <= 8;
     }
+    // Whether stall applications are open, with an optional note shown on the Become a vendor page while closed.
+    function validVendorSettings(d) {
+      return d.keys().hasOnly(['open', 'note', 'updatedBy', 'updatedAt'])
+        && d.open is bool && str(d.note, 0, 300)
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+    }
     match /content/{id} {
       allow read: if true;
       allow create, update: if id == 'site' && hasRole(['SUPER_ADMIN', 'ADMIN']) && validContent(request.resource.data);
+      allow create, update: if id == 'vendors' && hasRole(['SUPER_ADMIN', 'ADMIN']) && validVendorSettings(request.resource.data);
       allow delete: if false;
     }
 

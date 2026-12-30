@@ -82,7 +82,8 @@ export function Terms() {
       <h2>Vendors</h2>
       <p>
         You need an account to apply on the Become a vendor page. Any photos you add must be your own or ones you may share, and
-        must show your own stall, food or products. Applying does not reserve a space. MSB Events contacts vendors directly to confirm stall space, fees and
+        must show your own stall, food or products. MSB Events may close applications at times; while they are closed, no new
+        applications can be sent. Applying does not reserve a space. MSB Events contacts vendors directly to confirm stall space, fees and
         set-up for each event.
       </p>
 
