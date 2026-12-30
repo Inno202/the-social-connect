@@ -106,8 +106,13 @@ export default defineConfig(({ mode }) => {
           start_url: base,
           scope: base,
           icons: [
-            { src: `${base}icon-192.png`, sizes: '192x192', type: 'image/png' },
-            { src: `${base}icon-512.png`, sizes: '512x512', type: 'image/png' },
+            // Drawn from the logo file (public/brand/msb-logo-white.svg), so they are sharp. ?v=2 makes phones that
+            // installed the app pick up the new icon and splash screen (the first ones were blurry).
+            { src: `${base}icon-192.png?v=2`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: `${base}icon-512.png?v=2`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+            // Android crops app icons to a circle or rounded square: these keep the logo inside the safe middle area.
+            { src: `${base}icon-maskable-192.png?v=2`, sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+            { src: `${base}icon-maskable-512.png?v=2`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
         workbox: {

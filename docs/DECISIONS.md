@@ -587,3 +587,7 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   wide, close button in the corner, status beside the date, QR 168px (still scans easily), a pencil button for
   "Change name", the code on one line. It fits a phone screen without scrolling. In the ticket list the poster now
   shows whole at its own shape (square, 4:5 or tall) with no grey box or padding around it.
+- App icon and splash screen (30 December 2026). The first icons were a blurry enlarged picture of the logo. They are
+  now drawn from the logo file (`public/brand/msb-logo-white.svg`) on the site's near-black, at 48, 180, 192 and
+  512px, plus "maskable" 192/512 versions with the logo inside Android's safe area so round icon shapes do not clip
+  it. The manifest icon links carry `?v=2` so phones that already installed the app notice the change.
