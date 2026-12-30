@@ -14,8 +14,10 @@ import { createHash } from 'node:crypto';
  * has just ended would show until the app takes over and then vanish. A list marked data-upcoming="<id>" that ends up
  * with no cards shows the element with that id (its "no events" note) instead.
  * Last, it decides before the first frame whether the installed app's opening screen (#splash, src/lib/splash.ts)
- * shows: only when the app is opened (start_url carries ?source=app, or the page is in app mode), never on a refresh,
- * except to carry on across the reload onto a new version (sessionStorage msb-splash-started, under 10 seconds old).
+ * shows: only in the app (start_url carries ?source=app, or the page is in app mode) and only when it is being opened,
+ * meaning this app window was not on screen in the last 30 seconds (sessionStorage msb-last-seen, kept by
+ * src/lib/splash.ts). A refresh, or the phone reloading a page that was just on screen, shows the loading
+ * placeholders instead. It also carries on across the reload onto a new version (msb-splash-started, under 10 s).
  * Deciding here, not later in the app's code, is what stops the opening screen flashing up on a refresh.
  * Allowed by the Content-Security-Policy through its hash, so no other inline script can run. If you change it, copy
  * the new hash into firebase.json too (it is in the CSP that the build writes into dist/index.html).
@@ -23,7 +25,7 @@ import { createHash } from 'node:crypto';
 const AUTH_HINT_SCRIPT =
   "document.documentElement.setAttribute('data-booting','');try{var v=localStorage.getItem('msb-signed-in')||sessionStorage.getItem('msb-signed-in');if(v==='user'||v==='staff')document.documentElement.setAttribute('data-auth',v)}catch(e){}" +
   "try{var n=Date.now(),h=function(e){if(e.nodeType!==1)return;var l=e.matches('[data-closes]')?[e]:[];l.push.apply(l,e.querySelectorAll('[data-closes]'));for(var i=0;i<l.length;i++)if(+l[i].getAttribute('data-closes')<=n)l[i].hidden=true},o=new MutationObserver(function(m){for(var i=0;i<m.length;i++)for(var j=0;j<m[i].addedNodes.length;j++)h(m[i].addedNodes[j])});o.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',function(){var u=document.querySelectorAll('[data-upcoming]');for(var i=0;i<u.length;i++){var x=document.getElementById(u[i].getAttribute('data-upcoming'));if(x&&!u[i].querySelector('[data-closes]:not([hidden])'))x.hidden=false}});addEventListener('load',function(){o.disconnect()})}catch(e){}" +
-  "try{var d=document.documentElement,k='msb-splash-started',t=Date.now(),w=+sessionStorage.getItem(k)||0,c=w>0&&t-w<1e4,g=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0],r=!!g&&g.type==='reload',a=/[?&]source=app(&|$)/.test(location.search)||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||window.__msbAppTest===true;if(c||(a&&!r)){d.classList.add('splash');if(!c)sessionStorage.setItem(k,String(t))}else sessionStorage.removeItem(k)}catch(e){}";
+  "try{var d=document.documentElement,q=sessionStorage,k='msb-splash-started',t=Date.now(),w=+q.getItem(k)||0,c=w>0&&t-w<1e4,l=+q.getItem('msb-last-seen')||0,a=/[?&]source=app(&|$)/.test(location.search)||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||window.__msbAppTest===true;if(c||(a&&t-l>3e4)){d.classList.add('splash');if(!c)q.setItem(k,String(t))}else q.removeItem(k)}catch(e){}";
 const AUTH_HINT_HASH = `'sha256-${createHash('sha256').update(AUTH_HINT_SCRIPT).digest('base64')}'`;
 function authHintScript(): Plugin {
   return { name: 'auth-hint', transformIndexHtml: (html) => html.replace('<!--auth-hint-->', `<script>${AUTH_HINT_SCRIPT}</script>`) };

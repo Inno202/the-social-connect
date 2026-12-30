@@ -56,6 +56,8 @@
        and keeps sticky bars working. Browsers without clip fall back to the body's hidden. */
     overflow-x: clip;
     scrollbar-color: color-mix(in srgb, var(--color-ink) 35%, transparent) transparent;
+    /* What shows when an iPhone pulls the page past its top or bottom: the menu bar's and footer's black, not white. */
+    background-color: var(--color-ink);
   }
   body {
     @apply bg-paper text-ink font-sans antialiased;
@@ -471,3 +473,16 @@ html:not([data-auth]) .auth-in, html[data-auth] .auth-out, html:not([data-auth="
 /* Footer page links (TMF NCE footer style, in MSB's type): one centred row, 44px tall tap targets. */
 .footer-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; font-weight: 600; font-size: max(14px, .875rem); text-transform: uppercase; letter-spacing: .12em; color: #fff; transition: color var(--dur-hover) var(--ease-out); }
 .footer-link:hover { color: var(--color-lime); }
+
+/* Pull to refresh in the iPhone home-screen app (src/lib/pullRefresh.ts): a round button that drops in under the
+   menu bar and turns as you pull; once far enough it spins and the page reloads. */
+.pull-refresh {
+  position: fixed; left: 50%; top: calc(68px + env(safe-area-inset-top, 0px)); z-index: 60;
+  width: 40px; height: 40px; margin-left: -20px; border-radius: 999px; display: grid; place-items: center;
+  background: #fff; color: var(--color-ink); box-shadow: 0 6px 20px rgb(11 11 12 / .18);
+  opacity: 0; pointer-events: none; transform: translateY(-48px);
+}
+.pull-refresh.ready { background: var(--color-lime); }
+.pull-refresh svg { width: 20px; height: 20px; }
+.pull-refresh.spin svg { animation: pull-spin .8s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(360deg); } }

@@ -630,3 +630,13 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   screen start address (`start_url: /?source=app`, with `id: /` so the installed app stays the same app) as well as
   app mode, and the page only reloads onto a new version while the opening screen is up. The address is tidied back
   to `/` afterwards. The script's new hash is in the built CSP and copied into firebase.json.
+- Opening screen and iPhone refresh (owner, 30 December 2026). Android still showed Home for a moment: that is the
+  phone bringing back the app's last screen and then reloading it, so "opening" is now judged by whether this app
+  window was on screen in the last 30 seconds (sessionStorage msb-last-seen, written only after 3 seconds on screen),
+  not by the kind of page load. A refresh of a page you were looking at shows the loading placeholders; a reload by
+  the phone after the app was away shows the opening screen. The first moment of Home that Android itself draws when
+  it brings the app back cannot be changed by the site.
+  iPhone home-screen apps have no refresh: pulling down only showed white above the menu bar. Now the area behind
+  the page is black (html background), pulling down from the top shows a round refresh button that turns lime and
+  reloads on release (src/lib/pullRefresh.ts, iPhone app only; Android has Chrome's own), and tapping the logo while
+  on Home reloads Home.

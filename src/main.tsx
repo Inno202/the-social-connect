@@ -9,6 +9,7 @@ import './fonts.css';
 import './index.css';
 import { watchForStaleFiles } from './lib/updates';
 import { startSplash } from './lib/splash';
+import { startPullRefresh } from './lib/pullRefresh';
 import { watchUnhandledErrors } from './lib/errorLog';
 import { catchInstallPrompt } from './components/InstallOffer';
 
@@ -19,6 +20,7 @@ if (window.top !== window.self) {
 
 watchForStaleFiles();
 startSplash();
+startPullRefresh();
 catchInstallPrompt();
 watchUnhandledErrors();
 

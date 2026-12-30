@@ -24,13 +24,29 @@ function stillLoading() {
   return false;
 }
 
+/** Remembers when this app window was last on screen, so the next page load knows if it is a refresh or an opening. */
+const LAST_SEEN = 'msb-last-seen';
+function keepLastSeen() {
+  const mark = () => { try { sessionStorage.setItem(LAST_SEEN, String(Date.now())); } catch { /* ignore */ } };
+  // Only once the window has been on screen for 3 seconds: when the phone brings the app back and reloads it straight
+  // away, that still counts as opening the app, while a refresh of a page you were looking at does not.
+  let visibleSince = document.visibilityState === 'visible' ? Date.now() : 0;
+  const settled = () => visibleSince > 0 && Date.now() - visibleSince >= 3000;
+  setInterval(() => { if (settled()) mark(); }, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') visibleSince = Date.now();
+    else { if (settled()) mark(); visibleSince = 0; }
+  });
+}
+
 export function startSplash() {
+  keepLastSeen();
   const el = document.getElementById('splash');
   if (!el) return;
 
   const root = document.documentElement;
-  // The first script in <head> decided before the first frame (vite.config.ts): opened from the home screen, not a
-  // refresh, or carrying on across the reload onto a new version.
+  // The first script in <head> decided before the first frame (vite.config.ts): the app is being opened (not on
+  // screen in the last 30 seconds), or it is carrying on across the reload onto a new version.
   if (!root.classList.contains('splash')) { el.remove(); return; }
   let started = Date.now();
   try { started = Number(sessionStorage.getItem(STARTED)) || started; } catch { /* storage blocked */ }

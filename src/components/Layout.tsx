@@ -70,7 +70,13 @@ export function Header() {
     <header className="bg-ink text-white sticky top-0 z-50">
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="wrap h-[68px] flex items-center justify-between gap-3">
-        <Link to="/" className="flex items-center min-h-[44px] shrink-0" aria-label="MSB Events home">
+        <Link
+          to="/"
+          className="flex items-center min-h-[44px] shrink-0"
+          aria-label="MSB Events home"
+          // Already on Home: the logo reloads it from the top (the iPhone app has no other way to refresh).
+          onClick={(e) => { if (loc.pathname === '/') { e.preventDefault(); window.scrollTo(0, 0); window.location.reload(); } }}
+        >
           <Logo className="h-7 sm:h-8 w-auto" />
         </Link>
         <nav aria-label="Main" className="hidden xl:flex items-center">

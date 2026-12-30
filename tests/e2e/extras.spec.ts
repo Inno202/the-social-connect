@@ -637,6 +637,7 @@ test('installed app: the MSB splash stays 5 to 10 seconds when the app is opened
   await expect(page.locator('#splash')).toHaveCount(0);
   // The installed app (display-mode: standalone). Chrome's test tools cannot pretend to be it, so the page is told.
   await page.addInitScript(() => { (window as { __msbAppTest?: boolean }).__msbAppTest = true; });
+  await page.evaluate(() => sessionStorage.clear()); // a new app window
   const t0 = Date.now();
   await page.goto('/events');
   const splash = page.locator('#splash');
@@ -672,6 +673,12 @@ test('installed app: the MSB splash stays 5 to 10 seconds when the app is opened
   await expect(page.locator('#splash')).toHaveCount(0); // and it does not come back later
   await page.waitForTimeout(1500);
   await expect(page.locator('#splash')).toHaveCount(0);
+  // The phone reloading a window that was last on screen over 30 seconds ago counts as opening the app.
+  // (The page below was on screen for under 3 seconds, as when the phone brings the app back and reloads it.)
+  await page.reload();
+  await page.evaluate(() => sessionStorage.setItem('msb-last-seen', String(Date.now() - 60_000)));
+  await page.reload();
+  await expect(page.locator('#splash')).toBeVisible();
   await ctx.close();
   // Opening from the home screen (start address /?source=app) shows it even before the page knows it is the app,
   // and tidies the address.
@@ -683,4 +690,39 @@ test('installed app: the MSB splash stays 5 to 10 seconds when the app is opened
   await page2.reload();
   await expect(page2.locator('#splash')).toHaveCount(0);
   await ctx2.close();
+});
+
+test('iPhone app: pull down at the top to refresh; the logo reloads Home; the area behind the page is black', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => { (window as { __msbPullTest?: boolean }).__msbPullTest = true; });
+  await page.goto('/events');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // What an iPhone shows when the page is pulled past its top: black like the menu bar, not white.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgb(11, 11, 12)');
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] });
+  const ring = page.locator('.pull-refresh');
+  // A short pull does nothing.
+  await page.evaluate(() => { (window as { __before?: number }).__before = 1; });
+  await touch('touchStart', 200); await touch('touchMove', 240); await touch('touchMove', 260); await touch('touchEnd', 260);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => (window as { __before?: number }).__before)).toBe(1);
+  // A long pull shows the ring turning lime, and letting go reloads the page.
+  await touch('touchStart', 200);
+  for (let y = 220; y <= 380; y += 20) await touch('touchMove', y);
+  await expect(ring).toHaveClass(/ready/);
+  await page.screenshot({ path: 'docs/screenshots/pull-refresh-phone.jpg', quality: 85 });
+  const reloaded = page.waitForEvent('load');
+  await touch('touchEnd', 380);
+  await reloaded;
+  expect(await page.evaluate(() => (window as { __before?: number }).__before)).toBeUndefined();
+  // On Home, tapping the logo reloads Home; elsewhere it just goes to Home.
+  await page.goto('/');
+  await page.evaluate(() => { (window as { __before?: number }).__before = 1; });
+  const again = page.waitForEvent('load');
+  await page.getByRole('banner').getByRole('link', { name: 'MSB Events home' }).click();
+  await again;
+  expect(await page.evaluate(() => (window as { __before?: number }).__before)).toBeUndefined();
+  await ctx.close();
 });
