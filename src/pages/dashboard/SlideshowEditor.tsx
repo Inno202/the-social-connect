@@ -110,17 +110,17 @@ export function SlideshowEditor({ slides, onChange }: { slides: HeroSlide[]; onC
       {room <= 0 && <p className="text-sm text-ink-soft">The slideshow is full. Remove a photo to add another.</p>}
       <button type="button" className="btn btn-ghost" onClick={async () => { if (await confirmAction({ title: 'Use the original six photos?', message: 'Your slideshow is replaced by the original photos when you save.', confirmLabel: 'Use original' })) onChange(DEFAULT_CONTENT.heroSlides); }}>Use the original six photos</button>
 
-      <Dialog open={picking} onClose={() => setPicking(false)} title="Choose from the gallery" wide
+      <Dialog open={picking} onClose={() => setPicking(false)} title="Choose from the gallery" fill
         footer={<button type="button" className="btn btn-primary btn-block" onClick={() => setPicking(false)}>Done</button>}>
         <p className="text-sm text-ink-soft">Tap a photo to add it to the slideshow or take it out. Newest uploads first. <span className="num font-semibold">{slides.length} of {LIMITS.slides}</span> chosen.</p>
-        <ul className="mt-3 grid grid-cols-3 sm:grid-cols-4 gap-2" aria-label="Gallery photos">
+        <ul className="mt-3 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2" aria-label="Gallery photos">
           {photos.map((g) => {
             const img = posterImg(g.src)!;
             const at = slides.findIndex((h) => h.src === g.src);
             return (
               <li key={g.id}>
                 <button type="button" aria-pressed={at >= 0} onClick={() => toggle(g.src, g.alt)} className={`tap-card frame aspect-square relative block w-full ring-4 ${at >= 0 ? 'ring-leaf' : 'ring-transparent'}`} aria-label={`${at >= 0 ? 'Remove from' : 'Add to'} slideshow: ${g.alt || 'photo'}`}>
-                  <img src={img.src} srcSet={img.srcSet} sizes="120px" alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
+                  <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 1024px) 180px, 33vw" alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                   {at >= 0 && <span className="absolute top-1 right-1 pill bg-leaf text-white num">{at + 1}</span>}
                 </button>
               </li>

@@ -85,9 +85,11 @@ export function Toasts() {
 
 /* ---------------- Native dialog with a fixed header and footer ---------------- */
 export function Dialog({
-  open, onClose, title, children, footer, wide = false, alert = false, sheet = false, labelledBy, initialFocus,
+  open, onClose, title, children, footer, wide = false, fill = false, alert = false, sheet = false, labelledBy, initialFocus,
 }: {
   open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean;
+  /** Fills the page between the menu bar and the bar at the bottom of the screen (a large picker). */
+  fill?: boolean;
   /** A short yes/no question styled like the phone's own pop-ups: no close button, no header, no divider. */
   alert?: boolean;
   /** Like `alert`, but rises from the bottom of a phone screen (a picker such as the cart's quantity wheel). */
@@ -112,7 +114,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={`dialog ${wide ? 'dialog-wide' : ''} ${alert || sheet ? 'dialog-alert' : ''} ${sheet ? 'dialog-sheet' : ''}`}
+      className={`dialog ${wide ? 'dialog-wide' : ''} ${fill ? 'dialog-fill' : ''} ${alert || sheet ? 'dialog-alert' : ''} ${sheet ? 'dialog-sheet' : ''}`}
       aria-labelledby={labelledBy ?? (title ? titleId : undefined)}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}

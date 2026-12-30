@@ -577,3 +577,5 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   later and remove under each photo and dashed "Empty" places, plus a short note on how the order works. Photos are
   added with "Upload from device" (several at once, into the free places) or "Choose from gallery", a pop-up with the
   gallery, newest first. Uploads are kept at gallery size in `site/slideshow`.
+- The slideshow's "Choose from the gallery" pop-up fills the page between the menu bar and the save bar at the bottom
+  (the menu bar stays undimmed), instead of a box that covered both; photos show 3 / 4 / 6 to a row (owner's request).

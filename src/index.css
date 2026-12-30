@@ -326,6 +326,10 @@ html:not([data-auth]) .auth-in, html[data-auth] .auth-out, html:not([data-auth="
 }
 .dialog[open] { display: flex; flex-direction: column; }
 .dialog-wide { max-width: 42rem; }
+/* A big picker (Site content → Choose from the gallery) that fills the page between the menu bar (68px) and the bar
+   at the bottom of the screen, instead of a box floating over both. The menu bar stays clear of the dimming. */
+.dialog-fill { inset: 80px 0 84px; margin: 0 auto; width: calc(100% - 24px); max-width: 72rem; height: auto; max-height: none; }
+.dialog-fill::backdrop { top: 68px; }
 .dialog::backdrop { background: rgb(10 10 10 / .6); }
 .dialog-head { flex-shrink: 0; padding: 1rem 1.5rem 0; }
 .dialog-head + .dialog-body { padding-top: .5rem; }

@@ -502,6 +502,19 @@ test('home slideshow editor: two rows of four numbered places, reorder and remov
   await dlg.getByRole('button', { name: /^Add to slideshow/ }).first().click();
   await expect(dlg.getByText(`${start} of 8 chosen`)).toBeVisible();
   await checkLayout(page, 'slideshow gallery picker @1280');
+  // The picker fills the page between the menu bar and the save bar, on a computer and a phone.
+  for (const [w, h] of [[1280, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(300);
+    const [box2, bar] = await Promise.all([dlg.boundingBox(), page.locator('header').first().boundingBox()]);
+    expect(box2!.y, `picker below the menu bar @${w}`).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+    expect(box2!.y + box2!.height, `picker above the save bar @${w}`).toBeLessThanOrEqual(h - 72);
+    expect(box2!.width, `picker uses the width @${w}`).toBeGreaterThan(Math.min(w - 40, 1100));
+  }
+  await page.screenshot({ path: 'docs/screenshots/dashboard-slideshow-picker-phone.jpg', quality: 80 });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'docs/screenshots/dashboard-slideshow-picker-desktop.jpg', quality: 80 });
   await dlg.getByRole('button', { name: 'Done' }).click();
   await expect(filled).toHaveCount(start);
 
