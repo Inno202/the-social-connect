@@ -376,3 +376,72 @@ test('home gallery: the latest uploads by default, or up to 4 photos an admin ch
   await expect.poll(async () => (await names())[0]).toBe(`Open photo: ${newest}`);
   await Promise.all([ctx.close(), visitor.close()]);
 });
+
+test('news: photo cards with the date top right and the headline on the photo, 9 to a page with page numbers', async ({ browser }) => {
+  // Eleven published posts straight into the test database (as the server, so no sign-in needed).
+  const { initializeApp, getApps } = await import('firebase-admin/app');
+  const { getFirestore, Timestamp } = await import('firebase-admin/firestore');
+  process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080';
+  const admin = getApps()[0] ?? initializeApp({ projectId: 'demo-msb-events' }, 'news-pages');
+  const fs = getFirestore(admin);
+  const base = Date.parse('2026-12-01T10:00:00+02:00');
+  for (let i = 1; i <= 11; i++) {
+    await fs.doc(`news/pages-${stamp}-${i}`).set({
+      title: `Paged post ${i} ${stamp}`, summary: '', body: 'Body text for the paging test.', cover: i % 2 ? '/photos/festival-djs' : '',
+      coverAlt: '', eventId: '', status: 'published', publishedAt: Timestamp.fromMillis(base + i * 60_000), createdBy: 'test', updatedAt: Timestamp.now(),
+    });
+  }
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  await page.goto('/news');
+  const list = page.getByRole('list', { name: /^News, page 1 of / });
+  await expect(list).toBeVisible();
+  const cards = list.locator('[data-news-card]');
+  await expect(cards).toHaveCount(9);
+  const pager = page.getByRole('navigation', { name: 'News pages' });
+  await expect(pager.getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
+  await expect(pager.getByRole('link', { name: 'Previous page' })).toHaveAttribute('aria-disabled', 'true');
+
+  // The date pill sits at the top right and the headline at the foot of the card, inside the photo.
+  const first = cards.filter({ hasText: `Paged post 11 ${stamp}` });
+  const [card, date, title] = await Promise.all([first.boundingBox(), first.locator('.pill').boundingBox(), first.getByRole('heading').boundingBox()]);
+  expect(date!.x + date!.width).toBeGreaterThan(card!.x + card!.width - 24);
+  expect(date!.y).toBeLessThan(card!.y + 24);
+  expect(title!.y + title!.height).toBeGreaterThan(card!.y + card!.height - 32);
+  expect(title!.y + title!.height).toBeLessThanOrEqual(card!.y + card!.height);
+  await checkLayout(page, 'news cards @390');
+  await checkA11y(page, 'news cards');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await checkLayout(page, 'news cards @360');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, 'news-cards-phone');
+
+  // Page 2 is in the address, so it can be shared and the back button returns to it.
+  await pager.getByRole('link', { name: 'Page 2' }).click();
+  await expect(page).toHaveURL(/\/news\?page=2$/);
+  await expect(page.getByRole('list', { name: /^News, page 2 of / })).toBeVisible();
+  await expect(page.getByText(`Paged post 1 ${stamp}`, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: new RegExp(`Paged post 1 ${stamp}`) }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Paged post 1 ${stamp}` })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/news\?page=2$/);
+  await expect(page.getByText(`Paged post 1 ${stamp}`, { exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'News pages' }).getByRole('link', { name: 'Previous page' }).click();
+  await expect(page).toHaveURL(/\/news$/);
+
+  // A page number past the end shows the last page.
+  await page.goto('/news?page=99');
+  await expect(page.getByRole('navigation', { name: 'News pages' }).getByRole('link', { name: /^Page \d+$/ }).last()).toHaveAttribute('aria-current', 'page');
+
+  const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+  const d = await desk.newPage();
+  await d.goto('/news');
+  await expect(d.locator('[data-news-card]')).toHaveCount(9);
+  await checkLayout(d, 'news cards @1280');
+  await shot(d, 'news-cards-desktop');
+  await d.goto('/');
+  await expect(d.locator('section[aria-labelledby=news-teaser] [data-news-card]')).toHaveCount(3);
+
+  await Promise.all([...Array.from({ length: 11 }, (_, i) => fs.doc(`news/pages-${stamp}-${i + 1}`).delete())]);
+  await Promise.all([ctx.close(), desk.close()]);
+});

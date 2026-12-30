@@ -544,3 +544,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   button, so it does not touch the rest of Site content. The expand icons on those four photos are gone (the owner's
   request); tapping a photo still opens it full screen. If the live rules are older, uploads still work without the
   upload time.
+- News as photo cards, 9 to a page (30 December 2026). At the owner's request (after a design they liked), each news
+  card is now the cover photo alone: the date in a small dark pill at the top right and the headline at the foot of the
+  photo, over a dark fade so it reads on bright daytime photos too. The summary is no longer on the card (it still opens
+  the post page), which saves the white block under every photo. A post with no cover shows "MSB" on black. Cards are
+  4:5 on phones and slightly less tall (5:6) three to a row on computers. The News page shows 9 posts a page (fills
+  three rows of three; 10 would leave one alone) with page numbers underneath, shown only when there is more than one
+  page; the page is in the address (/news?page=2) so the back button and shared links keep it. Home's "Latest news"
+  uses the same cards.
