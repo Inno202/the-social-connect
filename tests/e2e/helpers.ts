@@ -43,7 +43,13 @@ export async function checkLayout(page: Page, label: string) {
     document.querySelectorAll('.field').forEach((el) => { if (vis(el) && el.getBoundingClientRect().height < 47.5) out.small.push(`field ${name(el)} ${size(el)}`); });
     document.querySelectorAll('header a, footer a, nav a, main button, main a.btn, [role=tab]').forEach((el) => {
       const b = el.getBoundingClientRect();
-      if (vis(el) && !el.matches('.skip-link, .slide-ctl') && !el.closest('p,li > span,dd') && (b.width < 43.5 || b.height < 43.5)) out.small.push(`tap ${name(el)} ${size(el)}`);
+      if (vis(el) && !el.matches('.skip-link, .slide-ctl, [role=menuitem]') && !el.closest('p,li > span,dd') && (b.width < 43.5 || b.height < 43.5)) out.small.push(`tap ${name(el)} ${size(el)}`);
+    });
+    // Items in a small pop-up menu (the stall photo ⋮ menu) are compact on purpose, at the owner's request: at least
+    // 32px tall and 24px wide, above the WCAG 2.2 minimum target size of 24 x 24px.
+    document.querySelectorAll('[role=menuitem]').forEach((el) => {
+      const b = el.getBoundingClientRect();
+      if (vis(el) && (b.width < 24 || b.height < 31.5)) out.small.push(`menu item ${name(el)} ${size(el)}`);
     });
     // The home slideshow's play / pause is small on purpose (the owner asked for a smaller indicator): its tap area,
     // counting the ::after that reaches past the pill, is at least 24px wide (the WCAG 2.2 target size) and 44px tall.

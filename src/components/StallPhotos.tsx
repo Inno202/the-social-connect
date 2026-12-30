@@ -99,7 +99,7 @@ export function StallPhotoPicker({ photos, onChange }: { photos: MediaItem[]; on
                   id={`photo-menu-${i}`}
                   role="menu"
                   aria-label={`Photo ${i + 1}`}
-                  className="absolute top-[44px] right-2 z-10 min-w-36 rounded-xl bg-white p-1 shadow-lg ring-1 ring-ink/10 toast-in"
+                  className="absolute top-[40px] right-2 z-10 rounded-lg bg-white p-1 shadow-lg ring-1 ring-ink/10 toast-in"
                   onKeyDown={(e) => {
                     const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]') ?? []);
                     const at = items.indexOf(document.activeElement as HTMLButtonElement);
@@ -108,13 +108,13 @@ export function StallPhotoPicker({ photos, onChange }: { photos: MediaItem[]; on
                     if (e.key === 'ArrowUp') { e.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
                   }}
                 >
-                  <button type="button" role="menuitem" className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 text-left font-semibold hover:bg-mist focus-visible:bg-mist"
+                  <button type="button" role="menuitem" className="flex w-full h-9 items-center gap-2 rounded-md px-2.5 text-left text-sm font-medium hover:bg-mist focus-visible:bg-mist"
                     onClick={() => { setMenu(null); setReplacing(i); replaceRef.current?.click(); }}>
-                    <RefreshCw className="size-4" aria-hidden /> Replace
+                    <RefreshCw className="size-3.5" aria-hidden /> Replace
                   </button>
-                  <button type="button" role="menuitem" className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 text-left font-semibold text-danger hover:bg-mist focus-visible:bg-mist"
+                  <button type="button" role="menuitem" className="flex w-full h-9 items-center gap-2 rounded-md px-2.5 text-left text-sm font-medium text-danger hover:bg-mist focus-visible:bg-mist"
                     onClick={() => { setMenu(null); setError(''); onChange(photos.filter((_, j) => j !== i)); document.getElementById('photos')?.focus(); }}>
-                    <Trash2 className="size-4" aria-hidden /> Remove
+                    <Trash2 className="size-3.5" aria-hidden /> Remove
                   </button>
                 </div>
               )}

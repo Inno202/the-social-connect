@@ -515,5 +515,6 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   published), the application is still sent and the vendor is told to send the photos another way.
 - Stall photo options in a ⋮ menu (30 December 2026). Instead of Replace and Remove buttons under each photo, a small
   round ⋮ sits in the photo's top-right corner (drawn at 32 px, inside a 44 px tap area) and opens a two-item menu,
-  Replace and Remove (in red). The menu works by keyboard (arrows, Escape returns to the ⋮) and closes on a tap
+  Replace and Remove (in red), kept compact at the owner's request: 14px text and 36px rows (the layout check allows
+  menu items down to 32 x 24px, above the WCAG 2.2 minimum of 24 x 24px). The menu works by keyboard (arrows, Escape returns to the ⋮) and closes on a tap
   elsewhere.
