@@ -8,6 +8,7 @@ import { SiteContentProvider } from './lib/content';
 import './fonts.css';
 import './index.css';
 import { watchForStaleFiles } from './lib/updates';
+import { startSplash } from './lib/splash';
 import { watchUnhandledErrors } from './lib/errorLog';
 import { catchInstallPrompt } from './components/InstallOffer';
 
@@ -17,6 +18,7 @@ if (window.top !== window.self) {
 }
 
 watchForStaleFiles();
+startSplash();
 catchInstallPrompt();
 watchUnhandledErrors();
 

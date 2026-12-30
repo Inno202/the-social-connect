@@ -608,3 +608,10 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - Hiding old tickets was added and then removed on the same day at the owner's request (30 December 2026): Ticket
   history keeps the arrows, the Upcoming / Past / All tabs and the search, with no hide or Hidden tab. The database
   rule and the Privacy line for it were taken out again too, so the rules match what was live before.
+- Installed-app splash (30 December 2026, owner's request for a 5 to 10 second splash while the app refreshes and
+  updates). The phone's own splash screen cannot be timed (Chrome drops it at the first paint), so the page shows a
+  matching one: black, the MSB logo and a small lime loading bar. It appears only in the installed app (CSS
+  `display-mode: standalone`; never in a browser tab), on opening or refreshing. It stays at least 5 seconds; if a
+  new version is downloading it waits for it and reloads onto it underneath, up to 10 seconds in all (counted across
+  that reload); a tap skips it, so nobody is kept waiting at the gate. `src/lib/splash.ts`; the browser test turns it
+  on with a window flag because Chrome's test tools cannot pretend to be the installed app.

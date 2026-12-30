@@ -628,3 +628,31 @@ test('home: the MSB calendar year turns over by itself at midnight on 1 January,
   await page.clock.fastForward('03:00');
   await expect(head).toContainText('2027');
 });
+
+test('installed app: the MSB splash stays at least 5 seconds on opening or refreshing, a tap skips it, never in a browser tab', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  // A browser tab: no splash at all.
+  await page.goto('/');
+  await expect(page.locator('#splash')).toHaveCount(0);
+  // The installed app (display-mode: standalone).
+  // (Chrome's test tools cannot pretend to be the installed app, so the page is told so before it loads.)
+  await page.addInitScript(() => { (window as { __msbAppTest?: boolean }).__msbAppTest = true; });
+  const t0 = Date.now();
+  await page.reload();
+  const splash = page.locator('#splash');
+  await expect(splash).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/screenshots/app-splash-phone.jpg', quality: 85 });
+  await page.waitForTimeout(Math.max(0, 3500 - (Date.now() - t0)));
+  await expect(splash, 'still up after 3.5 seconds').toBeVisible();
+  await expect(splash).toHaveCount(0, { timeout: 7000 });
+  expect(Date.now() - t0, 'gone between 5 and 10 seconds').toBeGreaterThanOrEqual(5000);
+  expect(Date.now() - t0).toBeLessThan(10800);
+  // Refreshing shows it again; a tap skips it.
+  await page.reload();
+  await expect(splash).toBeVisible();
+  await splash.click();
+  await expect(splash).toHaveCount(0, { timeout: 1500 });
+  await ctx.close();
+});
