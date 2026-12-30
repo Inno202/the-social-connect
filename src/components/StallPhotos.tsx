@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { EllipsisVertical, ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { checkImage } from '../lib/cloudinary';
 import type { MediaItem } from '../lib/media';
@@ -19,6 +19,20 @@ export function StallPhotoPicker({ photos, onChange }: { photos: MediaItem[]; on
   const [replacing, setReplacing] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | 'add' | null>(null);
   const [error, setError] = useState('');
+  // The photo whose ⋮ menu is open (Replace / Remove).
+  const [menu, setMenu] = useState<number | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (menu === null) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus();
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest('[data-photo-menu]')) setMenu(null); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [menu]);
+  const closeMenu = (i: number) => {
+    setMenu(null);
+    document.getElementById(`photo-menu-btn-${i}`)?.focus();
+  };
   const left = MAX_STALL_PHOTOS - photos.length;
 
   async function shrinkAll(files: File[]): Promise<MediaItem[]> {
@@ -57,20 +71,53 @@ export function StallPhotoPicker({ photos, onChange }: { photos: MediaItem[]; on
     <div>
       <ul className="grid grid-cols-2 sm:grid-cols-3 gap-4" aria-label="Your photos">
         {photos.map((p, i) => (
-          <li key={i} className="min-w-0 space-y-2">
-            <div className="relative overflow-hidden rounded-2xl bg-mist aspect-[4/3]">
-              <img src={p.data} width={p.w} height={p.h} alt={`Stall photo ${i + 1}`} className="size-full object-cover" />
-              {busy === i && <div className="absolute inset-0 grid place-items-center bg-ink/50"><Spinner className="size-6 text-white" label={`Replacing photo ${i + 1}`} /></div>}
-            </div>
-            <div className="flex justify-center gap-2">
-              <button type="button" className="icon-btn icon-btn-light border border-ink/15" aria-label={`Replace photo ${i + 1}`} title="Replace" disabled={busy !== null}
-                onClick={() => { setReplacing(i); replaceRef.current?.click(); }}>
-                <RefreshCw aria-hidden />
+          <li key={i} className="min-w-0">
+            <div className={`relative ${menu === i ? 'z-20' : ''}`} data-photo-menu>
+              <div className="relative overflow-hidden rounded-2xl bg-mist aspect-[4/3]">
+                <img src={p.data} width={p.w} height={p.h} alt={`Stall photo ${i + 1}`} className="size-full object-cover" />
+                {busy === i && <div className="absolute inset-0 grid place-items-center bg-ink/50"><Spinner className="size-6 text-white" label={`Replacing photo ${i + 1}`} /></div>}
+              </div>
+              {/* 44 px tap area, with a smaller round button drawn inside it. */}
+              <button
+                id={`photo-menu-btn-${i}`}
+                type="button"
+                className="absolute top-0 right-0 size-[44px] grid place-items-center group disabled:opacity-40"
+                aria-label={`Options for photo ${i + 1}`}
+                aria-haspopup="menu"
+                aria-expanded={menu === i}
+                aria-controls={menu === i ? `photo-menu-${i}` : undefined}
+                disabled={busy !== null}
+                onClick={() => setMenu(menu === i ? null : i)}
+              >
+                <span className="size-8 grid place-items-center rounded-full bg-ink/70 text-white shadow-sm transition group-hover:bg-ink group-active:scale-95">
+                  <EllipsisVertical className="size-4" aria-hidden />
+                </span>
               </button>
-              <button type="button" className="icon-btn icon-btn-light border border-ink/15" aria-label={`Remove photo ${i + 1}`} title="Remove" disabled={busy !== null}
-                onClick={() => { setError(''); onChange(photos.filter((_, j) => j !== i)); }}>
-                <Trash2 aria-hidden />
-              </button>
+              {menu === i && (
+                <div
+                  ref={menuRef}
+                  id={`photo-menu-${i}`}
+                  role="menu"
+                  aria-label={`Photo ${i + 1}`}
+                  className="absolute top-[44px] right-2 z-10 min-w-36 rounded-xl bg-white p-1 shadow-lg ring-1 ring-ink/10 toast-in"
+                  onKeyDown={(e) => {
+                    const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]') ?? []);
+                    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+                    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(i); }
+                    if (e.key === 'ArrowDown') { e.preventDefault(); items[(at + 1) % items.length]?.focus(); }
+                    if (e.key === 'ArrowUp') { e.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
+                  }}
+                >
+                  <button type="button" role="menuitem" className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 text-left font-semibold hover:bg-mist focus-visible:bg-mist"
+                    onClick={() => { setMenu(null); setReplacing(i); replaceRef.current?.click(); }}>
+                    <RefreshCw className="size-4" aria-hidden /> Replace
+                  </button>
+                  <button type="button" role="menuitem" className="flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 text-left font-semibold text-danger hover:bg-mist focus-visible:bg-mist"
+                    onClick={() => { setMenu(null); setError(''); onChange(photos.filter((_, j) => j !== i)); document.getElementById('photos')?.focus(); }}>
+                    <Trash2 className="size-4" aria-hidden /> Remove
+                  </button>
+                </div>
+              )}
             </div>
           </li>
         ))}

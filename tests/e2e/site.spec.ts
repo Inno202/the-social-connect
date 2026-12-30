@@ -458,14 +458,24 @@ test('a vendor must sign in to apply, adds photos and can replace or remove them
   await expect(page.getByText(/only the first 5 were added/)).toBeVisible();
   await expect(page.getByRole('img', { name: /^Stall photo \d$/ })).toHaveCount(5);
   await expect(page.getByRole('button', { name: /Add photos|Add more/ })).toHaveCount(0);
-  // Remove two, replace one.
-  await page.getByRole('button', { name: 'Remove photo 5' }).click();
-  await page.getByRole('button', { name: 'Remove photo 4' }).click();
+  // Each photo has a small ⋮ menu inside it: remove two, replace one. Escape closes the menu.
+  const menuFor = async (n: number) => { await page.getByRole('button', { name: `Options for photo ${n}` }).click(); return page.getByRole('menu', { name: `Photo ${n}` }); };
+  let m = await menuFor(5);
+  await expect(m.getByRole('menuitem', { name: 'Replace' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(m).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Options for photo 5' })).toBeFocused();
+  m = await menuFor(5);
+  await checkLayout(page, 'photo menu open @390');
+  await page.waitForTimeout(400);
+  await page.locator('#v-photos').locator('xpath=ancestor::section[1]').screenshot({ path: 'docs/screenshots/vendors-photo-menu-phone.jpg', quality: 85 });
+  await m.getByRole('menuitem', { name: 'Remove' }).click();
+  await (await menuFor(4)).getByRole('menuitem', { name: 'Remove' }).click();
   await expect(page.getByRole('img', { name: /^Stall photo \d$/ })).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Add more' })).toContainText('3 of 5');
   const before = await page.getByRole('img', { name: 'Stall photo 1' }).getAttribute('src');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Replace photo 1' }).click();
+  await (await menuFor(1)).getByRole('menuitem', { name: 'Replace' }).click();
   await (await chooser).setFiles('public/photos/festival-crowd-denim-md.webp');
   await expect.poll(() => page.getByRole('img', { name: 'Stall photo 1' }).getAttribute('src')).not.toBe(before);
   await expect(page.getByRole('img', { name: /^Stall photo \d$/ })).toHaveCount(3);
@@ -489,7 +499,7 @@ test('a vendor must sign in to apply, adds photos and can replace or remove them
   await page.getByRole('button', { name: /Your applications/ }).click();
   const mine = page.locator('#my-applications');
   await expect(mine.getByRole('button', { name: /^Open Kasi Kota Kitchen: photo/ })).toHaveCount(3);
-  await expect(mine.getByRole('button', { name: /Replace|Remove/ })).toHaveCount(0);
+  await expect(mine.getByRole('button', { name: /Options for photo|Replace|Remove/ })).toHaveCount(0);
   await ctx.close();
 
   const staff = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
