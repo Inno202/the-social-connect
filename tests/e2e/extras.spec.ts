@@ -629,30 +629,45 @@ test('home: the MSB calendar year turns over by itself at midnight on 1 January,
   await expect(head).toContainText('2027');
 });
 
-test('installed app: the MSB splash stays at least 5 seconds on opening or refreshing, a tap skips it, never in a browser tab', async ({ browser }) => {
+test('installed app: the MSB splash stays 5 to 10 seconds when the app is opened, cannot be skipped, not on refresh, never in a browser tab', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   // A browser tab: no splash at all.
   await page.goto('/');
   await expect(page.locator('#splash')).toHaveCount(0);
-  // The installed app (display-mode: standalone).
-  // (Chrome's test tools cannot pretend to be the installed app, so the page is told so before it loads.)
+  // The installed app (display-mode: standalone). Chrome's test tools cannot pretend to be it, so the page is told.
   await page.addInitScript(() => { (window as { __msbAppTest?: boolean }).__msbAppTest = true; });
   const t0 = Date.now();
-  await page.reload();
+  await page.goto('/events');
   const splash = page.locator('#splash');
   await expect(splash).toBeVisible();
-  await page.waitForTimeout(400);
+  // The logo sits where the phone's own splash puts it: 161px wide, in the middle; the bar is under it.
+  const logo = await splash.locator('img').boundingBox();
+  const bar = await splash.locator('i').boundingBox();
+  expect(Math.round(logo!.width)).toBe(161);
+  expect(Math.abs(logo!.x + logo!.width / 2 - 195)).toBeLessThan(1);
+  expect(Math.abs(logo!.y + logo!.height / 2 - 422)).toBeLessThan(1);
+  expect(bar!.y).toBeGreaterThan(logo!.y + logo!.height);
+  // The bar fills as it goes.
+  const fill = () => page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('#splash i')!, '::after').transform).a);
+  const f1 = await fill();
+  await page.waitForTimeout(1200);
   await page.screenshot({ path: 'docs/screenshots/app-splash-phone.jpg', quality: 85 });
-  await page.waitForTimeout(Math.max(0, 3500 - (Date.now() - t0)));
-  await expect(splash, 'still up after 3.5 seconds').toBeVisible();
-  await expect(splash).toHaveCount(0, { timeout: 7000 });
-  expect(Date.now() - t0, 'gone between 5 and 10 seconds').toBeGreaterThanOrEqual(5000);
-  expect(Date.now() - t0).toBeLessThan(10800);
-  // Refreshing shows it again; a tap skips it.
-  await page.reload();
-  await expect(splash).toBeVisible();
+  const f2 = await fill();
+  expect(f2, 'the bar moves').toBeGreaterThan(f1 + 0.05);
+  // A tap does not skip it.
   await splash.click();
-  await expect(splash).toHaveCount(0, { timeout: 1500 });
+  await page.waitForTimeout(800);
+  await expect(splash, 'a tap does not skip it').toBeVisible();
+  await page.waitForTimeout(Math.max(0, 4000 - (Date.now() - t0)));
+  await expect(splash, 'still up after 4 seconds').toBeVisible();
+  await expect(splash).toHaveCount(0, { timeout: 7500 });
+  expect(Date.now() - t0, 'gone between 5 and 10 seconds').toBeGreaterThanOrEqual(5000);
+  expect(Date.now() - t0).toBeLessThan(11000);
+  // A refresh shows no splash (the loading placeholders cover that); opening the app again does.
+  await page.reload();
+  await expect(page.locator('#splash')).toHaveCount(0);
+  await page.goto('/');
+  await expect(page.locator('#splash')).toBeVisible();
   await ctx.close();
 });

@@ -12,28 +12,31 @@
     <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png?v=2" />
     <!--head-->
     <style>
-      /* The installed app's splash (black, MSB logo): shown only in the installed app, on opening or refreshing,
-         while the page and any update finish. src/lib/splash.ts decides when it goes. */
+      /* The installed app's opening screen (owner's request, like a banking app's): black, the MSB logo at the same
+         size and place as the phone's own splash (192dp icon view showing the middle two thirds of the maskable
+         icon, so the logo is 161px wide and centred), and a lime bar that fills while the app loads. Only in the
+         installed app, only when it is opened, never on a refresh. src/lib/splash.ts decides when it goes. */
       #splash { display: none; }
       @media (display-mode: standalone) {
-        #splash { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; align-content: center; gap: 28px; background: #0B0B0C; transition: opacity .4s ease; }
-        #splash img { width: min(62vw, 280px); height: auto; }
-        #splash i { display: block; width: 72px; height: 4px; border-radius: 4px; background: rgb(163 230 53 / .25); overflow: hidden; position: relative; }
-        #splash i::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 4px; background: #A3E635; animation: splash-bar 1.1s ease-in-out infinite; }
-        #splash.out { opacity: 0; pointer-events: none; }
+        #splash { position: fixed; inset: 0; z-index: 2147483647; display: block; background: #0B0B0C; transition: opacity .35s ease; }
+        #splash img { position: absolute; left: 50%; top: 50%; width: 161px; height: auto; transform: translate(-50%, -50%); }
+        #splash i { position: absolute; left: 50%; top: calc(50% + 62px); width: 120px; height: 4px; margin-left: -60px; border-radius: 4px; background: rgb(163 230 53 / .22); overflow: hidden; }
+        #splash i::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: #A3E635; transform-origin: left; transform: scaleX(.04); animation: splash-fill 9s cubic-bezier(.2, .7, .3, 1) forwards; }
+        #splash.done i::after { animation: none; transform: scaleX(1); transition: transform .3s ease-out; }
+        #splash.out { opacity: 0; }
       }
-      /* The browser tests switch the splash on with this attribute (they cannot pretend to be the installed app). */
-      html[data-app-test] #splash { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; align-content: center; gap: 28px; background: #0B0B0C; transition: opacity .4s ease; }
-      html[data-app-test] #splash img { width: min(62vw, 280px); height: auto; }
-      html[data-app-test] #splash i { display: block; width: 72px; height: 4px; border-radius: 4px; background: rgb(163 230 53 / .25); overflow: hidden; position: relative; }
-      html[data-app-test] #splash i::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 4px; background: #A3E635; animation: splash-bar 1.1s ease-in-out infinite; }
-      html[data-app-test] #splash.out { opacity: 0; pointer-events: none; }
-      @keyframes splash-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-      @media (prefers-reduced-motion: reduce) { #splash i::after { animation: none; width: 100%; } }
+      /* The browser tests switch it on with this attribute (they cannot pretend to be the installed app). */
+      html[data-app-test] #splash { position: fixed; inset: 0; z-index: 2147483647; display: block; background: #0B0B0C; transition: opacity .35s ease; }
+      html[data-app-test] #splash img { position: absolute; left: 50%; top: 50%; width: 161px; height: auto; transform: translate(-50%, -50%); }
+      html[data-app-test] #splash i { position: absolute; left: 50%; top: calc(50% + 62px); width: 120px; height: 4px; margin-left: -60px; border-radius: 4px; background: rgb(163 230 53 / .22); overflow: hidden; }
+      html[data-app-test] #splash i::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: #A3E635; transform-origin: left; transform: scaleX(.04); animation: splash-fill 9s cubic-bezier(.2, .7, .3, 1) forwards; }
+      html[data-app-test] #splash.done i::after { animation: none; transform: scaleX(1); transition: transform .3s ease-out; }
+      html[data-app-test] #splash.out { opacity: 0; }
+      @keyframes splash-fill { to { transform: scaleX(.9); } }
     </style>
   </head>
   <body>
-    <div id="splash" role="status" aria-label="Opening MSB Events"><img src="%BASE_URL%brand/msb-logo-white.svg" alt="" width="280" height="106" /><i></i></div>
+    <div id="splash" role="progressbar" aria-label="Opening MSB Events"><img src="%BASE_URL%brand/msb-logo-white.svg" alt="" width="161" height="61" /><i></i></div>
     <div id="root"><!--app--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

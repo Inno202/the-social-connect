@@ -615,3 +615,10 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   new version is downloading it waits for it and reloads onto it underneath, up to 10 seconds in all (counted across
   that reload); a tap skips it, so nobody is kept waiting at the gate. `src/lib/splash.ts`; the browser test turns it
   on with a window flag because Chrome's test tools cannot pretend to be the installed app.
+- Installed-app opening screen, revised the same day (owner: "work like the Nike and Capitec loading screens"). The
+  logo now has the same size and place as the phone's own splash (Android 12+ draws a 192dp icon view showing the
+  middle two thirds of the maskable icon, so the logo is 161px wide and centred), so there is no jump between the
+  two; a lime bar under it fills as the app loads (it moves even with the phone's animations turned down). It cannot
+  be skipped: it waits for the page, fonts, the pictures on screen, no loading placeholders left on screen and any
+  new version, for at least 5 and at most 10 seconds (the cap keeps a weak signal at the gate from locking people out
+  of their tickets). It shows only when the app is opened: a refresh shows the loading placeholders instead.
