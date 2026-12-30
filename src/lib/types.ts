@@ -127,6 +127,8 @@ export interface GalleryItem {
   /** 0 when the year is not known. */
   year: number;
   order: number;
+  /** When it was uploaded (ms), for "latest uploads" on Home; missing on photos added before this was recorded. */
+  added?: number;
 }
 
 export interface CartLine {

@@ -323,3 +323,56 @@ test('dashboard overview and site errors', async ({ browser }) => {
   await checkLayout(page, 'site errors @1280');
   await ctx.close();
 });
+
+test('home gallery: the latest uploads by default, or up to 4 photos an admin chooses in Site content; no expand icons', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const newest = `Newest upload ${stamp}`;
+  await signIn(page, 'admin@msb.test', undefined, '/dashboard/gallery');
+  await page.goto('/dashboard/gallery');
+  await page.locator('#up-season').selectOption('2026');
+  await page.locator('#up-event').selectOption('__new__');
+  await page.getByLabel('New event name').fill(`Home pick ${stamp}`);
+  await page.getByLabel('New event name').press('Enter');
+  await page.getByLabel('Photos to add').setInputFiles([PHOTO]);
+  await expect(page.getByText(/Added 1 photo/)).toBeVisible({ timeout: 20000 });
+  const album = page.locator('div.space-y-3', { has: page.locator('p.eyebrow', { hasText: `Home pick ${stamp}` }) });
+  await album.locator('li').first().getByLabel('What is in the photo (optional)').fill(newest);
+  await album.locator('li').first().getByLabel('What is in the photo (optional)').blur();
+  await expect(page.getByText('Saved.').first()).toBeVisible();
+
+  // Visitors: the newest upload leads the home gallery, with no expand icons on the photos.
+  const visitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const v = await visitor.newPage();
+  await v.goto('/');
+  const teaser = v.locator('section[aria-labelledby=gallery-teaser]');
+  const names = () => teaser.locator('.grid > button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  await expect.poll(async () => (await names())[0]).toBe(`Open photo: ${newest}`);
+  expect(await names()).toHaveLength(4);
+  await expect(teaser.locator('.zoom-hint')).toHaveCount(0);
+
+  // Site content: choose two photos; the rest fill with the latest uploads.
+  await page.goto('/dashboard/content');
+  const box = page.locator('section[aria-labelledby=sc-home-gallery]');
+  await box.getByRole('radio', { name: 'Choose photos' }).click();
+  const choices = box.getByRole('list', { name: 'Gallery photos to choose from' }).getByRole('button');
+  const third = (await choices.nth(2).getAttribute('aria-label'))!.replace('Add to home gallery: ', '');
+  const fourth = (await choices.nth(3).getAttribute('aria-label'))!.replace('Add to home gallery: ', '');
+  await choices.nth(3).click();
+  await choices.nth(2).click();
+  await expect(box.getByText('2 of 4')).toBeVisible();
+  await expect(box.getByText('Places you have not chosen are filled with the latest uploads.')).toBeVisible();
+  await checkLayout(page, 'site content home gallery @1280');
+  await box.screenshot({ path: 'docs/screenshots/dashboard-home-gallery.jpg', quality: 85 });
+  await box.getByRole('button', { name: 'Save home gallery' }).click();
+  await expect(page.getByText('Saved. The home page shows these photos straight away.')).toBeVisible();
+  await expect.poll(async () => (await names()).slice(0, 3)).toEqual([`Open photo: ${fourth}`, `Open photo: ${third}`, `Open photo: ${newest}`]);
+  await checkLayout(v, 'home gallery chosen @390');
+
+  // Back to the latest uploads.
+  await box.getByRole('radio', { name: 'Latest uploads' }).click();
+  await box.getByRole('button', { name: 'Save home gallery' }).click();
+  await expect(page.getByText('Saved. The home page shows these photos straight away.').first()).toBeVisible();
+  await expect.poll(async () => (await names())[0]).toBe(`Open photo: ${newest}`);
+  await Promise.all([ctx.close(), visitor.close()]);
+});

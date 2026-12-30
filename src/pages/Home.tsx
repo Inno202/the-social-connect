@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Expand } from 'lucide-react';
+import { pickHomeGallery, useHomeGallery } from '../lib/homeGallery';
 import { HeroSlideshow } from '../components/HeroSlideshow';
 import { EventCard, EventCardSkeleton } from '../components/EventCard';
 import { CalendarRow } from '../components/CalendarRow';
@@ -66,14 +67,9 @@ export default function Home() {
   const gallery = useGallery(true);
   const { heroSlides, partners, calendars, feature } = useSiteContent();
   const news = useNews();
-  // Teaser: four event photos (posters already show in the events grid above).
-  const teaser = useMemo(() => {
-    const all = gallery ?? [];
-    const photos = all.filter((g) => g.src.includes('/photos/') || g.src.includes('/gallery/'));
-    const pick = ['p-soulfulblow-2026-stage-day', 'p-festival-crowd-night-green', 'p-funwalk-2025-walkers-road', 'p-festival-performer-fist-night'];
-    const chosen = pick.map((id) => photos.find((g) => g.id === id)).filter((g): g is NonNullable<typeof g> => !!g);
-    return (chosen.length === 4 ? chosen : [...photos, ...all]).slice(0, 4);
-  }, [gallery]);
+  // Teaser: the four latest uploads, or the photos chosen in Site content (posters already show in the events grid above).
+  const homeGallery = useHomeGallery();
+  const teaser = useMemo(() => pickHomeGallery(gallery ?? [], homeGallery), [gallery, homeGallery]);
   const upcoming = useMemo(() => (events ? filterEvents(events, 'upcoming') : []), [events]);
   // The feature band: the event chosen in Site content while it is upcoming, otherwise the next one coming up.
   const open = upcoming.filter((e) => e.status !== 'cancelled');
@@ -198,7 +194,6 @@ export default function Home() {
             return (
               <button key={g.id} type="button" onClick={() => setPhotoOpen(i)} className="tap-card zoomable group frame aspect-square block relative" aria-label={`Open photo: ${g.alt || photoCaption(g)}`}>
                 {img && <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 768px) 25vw, 50vw" width={img.width} height={img.height} alt={g.alt} loading="lazy" decoding="async" className="photo-zoom w-full h-full object-cover" />}
-                <span className="zoom-hint icon-btn icon-btn-glass absolute top-2 right-2" aria-hidden><Expand /></span>
               </button>
             );
           })}

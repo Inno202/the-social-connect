@@ -12,6 +12,7 @@ import { useUnsavedGuard } from '../../lib/useUnsavedGuard';
 import { slideImg } from '../../components/HeroSlideshow';
 import { logActivity } from '../../lib/activity';
 import { useMediaVersion } from '../../lib/media';
+import { HomeGalleryEditor } from './HomeGalleryEditor';
 
 type Errors = Record<string, string>;
 const emailOk = (v: string) => v === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
@@ -466,6 +467,8 @@ export default function SiteContentAdmin() {
         </ul>
         <button type="button" className="btn btn-ghost" onClick={async () => { if (await confirmAction({ title: 'Use the original six photos?', message: 'Your slideshow is replaced by the original photos when you save.', confirmLabel: 'Use original' })) set({ ...c, heroSlides: DEFAULT_CONTENT.heroSlides }); }}>Use the original six photos</button>
       </section>
+
+      <HomeGalleryEditor />
 
       <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur border-t border-line">
         <div className="wrap py-3 flex items-center justify-between gap-3">

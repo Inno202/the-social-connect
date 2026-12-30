@@ -536,3 +536,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   period. Photos already on an application can be added for 30 minutes after sending, even if the period ends.
 - No countdown on Home (30 December 2026). The owner asked for the "Next up" strip with its countdown to go from the
   Upcoming events section; the posters now follow the heading directly. Event pages keep their own countdown.
+- Home gallery: latest uploads, or four chosen photos (30 December 2026). The Gallery section on Home shows the four
+  latest uploads (event posters left out, since they already show above). New gallery photos record their upload time
+  (`createdAt`, set by the server, never changed); older photos without one count as older, in gallery order. In Site
+  content → Home gallery an admin can switch to "Choose photos" and tap up to four, in order; empty places fill with the
+  latest uploads, and a deleted photo simply drops out. The choice lives in `content/homeGallery` with its own Save
+  button, so it does not touch the rest of Site content. The expand icons on those four photos are gone (the owner's
+  request); tapping a photo still opens it full screen. If the live rules are older, uploads still work without the
+  upload time.

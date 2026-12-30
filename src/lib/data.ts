@@ -198,7 +198,7 @@ export function useGallery(placeholder = false) {
         setItems(
           snap.docs.map((d) => {
             const x = d.data();
-            return { id: d.id, src: x.src, alt: x.alt ?? '', group: x.group ?? '', year: x.year ?? 0, order: x.order ?? 0 };
+            return { id: d.id, src: x.src, alt: x.alt ?? '', group: x.group ?? '', year: x.year ?? 0, order: x.order ?? 0, added: typeof x.createdAt?.toMillis === 'function' ? x.createdAt.toMillis() : undefined };
           }),
         ),
       () => setItems(STATIC_GALLERY),

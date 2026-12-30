@@ -981,3 +981,29 @@ describe('most per order and timed specials (23 December 2026)', () => {
     await assertFails(setDoc(doc(as('alice'), 'events', 'ev', 'ticketTypes', 'r3'), { ...base, specialPrice: 1, specialEndsAt: Timestamp.fromDate(future(2)) }));
   });
 });
+
+describe('home gallery', () => {
+  const pick = (uid: string, over: Record<string, unknown> = {}) => ({ mode: 'chosen', ids: ['a', 'b', 'c', 'd'], updatedBy: uid, updatedAt: serverTimestamp(), ...over });
+  it('admins choose up to 4 photos or the latest uploads; everyone can read it', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), 'content', 'homeGallery'), pick('admin')));
+    await assertSucceeds(setDoc(doc(as('super'), 'content', 'homeGallery'), pick('super', { mode: 'recent', ids: [] })));
+    await assertSucceeds(getDoc(doc(anon(), 'content', 'homeGallery')));
+    await assertFails(setDoc(doc(as('manager'), 'content', 'homeGallery'), pick('manager')));
+    await assertFails(setDoc(doc(as('alice'), 'content', 'homeGallery'), pick('alice')));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'homeGallery'), pick('admin', { ids: ['a', 'b', 'c', 'd', 'e'] })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'homeGallery'), pick('admin', { ids: [1, 2] })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'homeGallery'), pick('admin', { mode: 'random' })));
+    await assertFails(setDoc(doc(as('admin'), 'content', 'homeGallery'), pick('super')));
+    await assertFails(deleteDoc(doc(as('super'), 'content', 'homeGallery')));
+  });
+  it('gallery photos record when they were uploaded, and that time never changes', async () => {
+    const photo = { src: '/photos/festival-djs', alt: 'A photo', group: 'Summer Blow', year: 2026, order: 0 };
+    await assertSucceeds(setDoc(doc(as('manager'), 'gallery', 'old'), photo));
+    await assertSucceeds(setDoc(doc(as('manager'), 'gallery', 'new'), { ...photo, createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(as('manager'), 'gallery', 'forged'), { ...photo, createdAt: Timestamp.fromMillis(Date.now() + 86_400_000) }));
+    await assertSucceeds(updateDoc(doc(as('manager'), 'gallery', 'new'), { order: 5 }));
+    await assertFails(updateDoc(doc(as('manager'), 'gallery', 'new'), { createdAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(as('manager'), 'gallery', 'old'), { createdAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(as('manager'), 'gallery', 'old'), { alt: 'Still no upload time' }));
+  });
+});

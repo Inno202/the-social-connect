@@ -424,12 +424,17 @@ service cloud.firestore {
     // ---------- Gallery ----------
     match /gallery/{id} {
       allow read: if true;
+      // createdAt (when the photo was uploaded, for "latest uploads" on Home) is set to the server time on upload and
+      // never changes afterwards. Photos added before it existed have none.
       allow create, update: if eventStaff()
-        && request.resource.data.keys().hasOnly(['src', 'alt', 'group', 'year', 'order'])
+        && request.resource.data.keys().hasOnly(['src', 'alt', 'group', 'year', 'order', 'createdAt'])
         && imageRef(request.resource.data.src) && request.resource.data.src != ''
         && str(request.resource.data.alt, 1, 200) && str(request.resource.data.group, 1, 60)
         && request.resource.data.year is int && (request.resource.data.year == 0 || (request.resource.data.year >= 2015 && request.resource.data.year <= 2100))
-        && request.resource.data.order is int;
+        && request.resource.data.order is int
+        && (resource == null
+          ? (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
+          : request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null));
       allow delete: if eventStaff();
     }
 
@@ -621,8 +626,20 @@ service cloud.firestore {
         && (d.get('opensAt', null) == null || d.get('closesAt', null) == null || d.closesAt > d.opensAt)
         && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
     }
+    // The four photos in the Home gallery section: 'recent' (the latest uploads) or 'chosen' (up to 4 gallery photo ids).
+    function validHomeGallery(d) {
+      return d.keys().hasOnly(['mode', 'ids', 'updatedBy', 'updatedAt'])
+        && d.mode in ['recent', 'chosen']
+        && d.ids is list && d.ids.size() <= 4
+        && (d.ids.size() == 0 || (d.ids[0] is string && d.ids[0].size() <= 60))
+        && (d.ids.size() < 2 || (d.ids[1] is string && d.ids[1].size() <= 60))
+        && (d.ids.size() < 3 || (d.ids[2] is string && d.ids[2].size() <= 60))
+        && (d.ids.size() < 4 || (d.ids[3] is string && d.ids[3].size() <= 60))
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+    }
     match /content/{id} {
       allow read: if true;
+      allow create, update: if id == 'homeGallery' && hasRole(['SUPER_ADMIN', 'ADMIN']) && validHomeGallery(request.resource.data);
       allow create, update: if id == 'site' && hasRole(['SUPER_ADMIN', 'ADMIN']) && validContent(request.resource.data);
       allow create, update: if id == 'vendors' && hasRole(['SUPER_ADMIN', 'ADMIN']) && validVendorSettings(request.resource.data);
       allow delete: if false;

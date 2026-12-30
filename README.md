@@ -15,7 +15,7 @@ Built in the Bokamoso style: React, Vite, Tailwind 4 and TypeScript, with Fireba
 
 | Area | Where |
 | --- | --- |
-| Home: photo slideshow, upcoming events, the MSB calendar for the current year (from 1 January the new year; "will be updated soon" until it is set), about, gallery teaser, partners | `src/pages/Home.tsx` |
+| Home: photo slideshow, upcoming events, the MSB calendar for the current year (from 1 January the new year; "will be updated soon" until it is set), about, gallery teaser (the four latest uploads, or four photos chosen in Site content), partners | `src/pages/Home.tsx` |
 | Events list with Upcoming / Festivals / Activations / Family / Past chips (events move to Past 12 hours after the start) | `src/pages/Events.tsx`, `src/lib/eventState.ts` |
 | Event page: poster, title card with countdown, date and venue card, Buy button (or "Buy on Computicket", or "Notify me" when tickets are coming soon), Add to calendar, Directions, WhatsApp and Share, Info / Line up / Venue tabs | `src/pages/EventPage.tsx`, `src/components/EventActions.tsx`, `NotifyMe.tsx`, `Countdown.tsx` |
 | Tickets step (releases, VIP tables, free tickets, sold out / coming soon, gate price, promo code row switched off), cart, checkout (Tickets → Details → Pay → Success) | `src/pages/Tickets.tsx`, `Cart.tsx`, `Checkout.tsx`, `src/lib/checkout.ts` |
@@ -23,7 +23,7 @@ Built in the Bokamoso style: React, Vite, Tailwind 4 and TypeScript, with Fireba
 | Vendor applications (account needed; admins can close and reopen them with a message) with up to 5 private stall photos that can be replaced or removed until the application is sent; vendors see "Your applications" on the same page with status, staff message and stall fee (paid / not paid) | `src/pages/Vendors.tsx`, `src/components/VendorApplications.tsx`, `src/components/StallPhotos.tsx`, `src/lib/stallPhotos.ts`, `src/pages/dashboard/VendorsAdmin.tsx` |
 | News: list, post pages (pre-rendered with their own share previews) and a "Latest news" strip on Home; drafts for staff | `src/pages/News.tsx`, `NewsPost.tsx`, `src/lib/news.ts`, `src/pages/dashboard/NewsAdmin.tsx`, `NewsEditor.tsx` (its own page, like the event editor) |
 | Contact page (spam traps: hidden field and minimum time) and the staff Messages inbox | `src/pages/Contact.tsx`, `src/pages/dashboard/MessagesAdmin.tsx` |
-| Site content edited in the dashboard: site-wide notice, contact details, social links, company details for the legal pages, About text, partners, home slideshow, the MSB calendar per year (events and an optional poster; next year can be set ahead) | `src/lib/content.tsx`, `src/pages/dashboard/SiteContentAdmin.tsx` |
+| Site content edited in the dashboard: site-wide notice, contact details, social links, company details for the legal pages, About text, partners, home slideshow, the four home gallery photos (`src/lib/homeGallery.ts`), the MSB calendar per year (events and an optional poster; next year can be set ahead) | `src/lib/content.tsx`, `src/pages/dashboard/SiteContentAdmin.tsx` |
 | Photo uploads without Cloudinary: shrunk in the browser and stored in the database (`media/<id>`) | `src/lib/media.ts`, `src/lib/cloudinary.ts` |
 | Dashboard overview (what needs attention, next events, shortcuts) and the site error log for super admins | `src/pages/dashboard/Overview.tsx`, `SiteErrors.tsx`, `src/lib/errorLog.ts` |
 | Waiting list on sold-out events (with the notify list), "Copy all emails" for staff | `src/components/NotifyMe.tsx`, `src/pages/dashboard/NotifyAdmin.tsx` |

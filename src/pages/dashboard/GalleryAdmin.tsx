@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
-import { addDoc, collection, deleteDoc, doc, updateDoc, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { Check, CheckSquare, GripVertical, Trash2, X } from 'lucide-react';
 import {
   DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors,
@@ -223,7 +223,11 @@ export default function GalleryAdmin() {
       if (bad) { toast(`${list[i].name}: ${bad}`, 'error'); continue; }
       try {
         const src = await uploadImage(list[i], place.gallery(name, season));
-        await addDoc(collection(db, 'gallery'), { src, alt: defaultAlt(name, season), group: name, year: season, order: order++ });
+        const photo = { src, alt: defaultAlt(name, season), group: name, year: season, order: order++ };
+        // The upload time lets Home show the latest uploads. If the live database rules are older and refuse it,
+        // the photo is saved without it rather than not at all.
+        await addDoc(collection(db, 'gallery'), { ...photo, createdAt: serverTimestamp() })
+          .catch((err: { code?: string }) => { if (err?.code === 'permission-denied') return addDoc(collection(db!, 'gallery'), photo); throw err; });
         added++;
       } catch (err) { toast(`${list[i].name}: ${problem(err)}`, 'error'); }
     }
