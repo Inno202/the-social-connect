@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, updateDoc, where, type Timestamp } from 'firebase/firestore';
-import { Pencil, WifiOff } from 'lucide-react';
+import { WifiOff } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Poster } from '../components/Poster';
 import { Dialog, Skeleton, Spinner, confirmAction, toast } from '../components/ui';
@@ -9,7 +9,7 @@ import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
 import { qrDataUrl } from '../lib/qr';
 import { isPast } from '../lib/eventState';
-import { longDate, rands } from '../lib/format';
+import { dayMonth, longDate, rands } from '../lib/format';
 import type { Ticket } from '../lib/types';
 import { useTitle } from '../lib/useTitle';
 import { InstallOffer } from '../components/InstallOffer';
@@ -229,19 +229,34 @@ function Guests({ t, canEdit }: { t: Ticket; canEdit: boolean }) {
   );
 }
 
-/** The opened ticket: a compact card that fits on a phone screen, QR big enough to scan, poster shown whole. */
+/** "Mon 1 Feb 2027": short enough for half the ticket card. */
+function whenOf(iso: string) {
+  const d = dayMonth(iso);
+  return `${d.weekday} ${d.day} ${d.monthShort} ${d.year}`;
+}
+
+/** The opened ticket, laid out like a ticket stub (owner's pick of four layouts): a dark top with the poster, status
+ *  and event, a torn-ticket edge, then the QR with its code and a 2 x 2 grid (ticket, price, holder, when). */
 function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [holder, setHolder] = useState('');
-  const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
-  useEffect(() => { setEditing(false); setHolder(t?.holderName ?? ''); }, [t?.id, t?.holderName]);
+  const band = useRef<HTMLDivElement>(null);
   useEffect(() => { setSending(false); }, [t?.id]);
+  // The torn-ticket notches are real holes in the card at the foot of the dark top, which grows with the title.
+  useEffect(() => {
+    const el = band.current;
+    const card = el?.closest('dialog');
+    if (!el || !card) return;
+    const place = () => card.style.setProperty('--notch-y', `${el.offsetTop + el.offsetHeight}px`);
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [t?.id]);
   const s = t ? statusOf(t) : null;
-  const canRename = !!t && t.status === 'valid' && !isPast({ startsAt: t.eventStartsAt });
+  const upcoming = !!t && t.status === 'valid' && !isPast({ startsAt: t.eventStartsAt });
   // A table that has started coming in stays with its owner: it cannot be sent on.
-  const canSend = canRename && admittedOf(t) === 0;
+  const canSend = upcoming && admittedOf(t) === 0;
   const admits = t ? admitsOf(t) : 1;
 
   return (
@@ -250,6 +265,7 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
       onClose={onClose}
       labelledBy="ticket-title"
       top
+      className="dialog-stub"
       footer={
         t && (
           <div className={canSend && !sending ? 'even-cols' : ''}>
@@ -276,61 +292,30 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
       }
     >
       {t && s && (
-        <div className="space-y-3">
-          <div className="flex gap-3 items-start pr-10">
-            <div className="w-12 shrink-0 min-h-12 rounded-lg overflow-hidden"><Poster event={posterOf(t)} sizes="48px" className="h-auto!" /></div>
-            <div className="min-w-0">
-              <h2 id="ticket-title" className="font-bold leading-snug break-any">{t.eventTitle}</h2>
-              <p className="text-sm text-ink-soft num">{longDate(t.eventStartsAt)} <span className={`pill ${s.cls} ml-1 align-middle`}>{s.label}</span></p>
+        <div>
+          <div ref={band} className="-mx-5 -mt-4 bg-ink text-white px-5 pt-4 pb-4 flex gap-3 items-center" data-ticket-stub>
+            <div className="w-12 shrink-0 rounded-lg overflow-hidden [&>[role=img]]:aspect-square [&>[role=status]]:aspect-square"><Poster event={posterOf(t)} sizes="48px" className="h-auto!" /></div>
+            <div className="min-w-0 pr-9">
+              <span className={`pill ${s.label === 'Valid' ? 'bg-lime text-ink' : s.cls}`}>{s.label}</span>
+              <h2 id="ticket-title" className="font-bold text-lg leading-snug mt-1 break-any">{t.eventTitle}</h2>
             </div>
           </div>
-          <div className="flex justify-center">
-            <div className="rounded-2xl bg-ink p-2.5"><Qr id={t.id} size={168} className="rounded-lg block" /></div>
+          <div className="pt-4 flex flex-col items-center">
+            <div className="rounded-2xl bg-ink p-2"><Qr id={t.id} size={140} className="rounded-lg block" /></div>
+            <dl className="mt-1 max-w-full"><dt className="sr-only">Code</dt><dd className="font-mono text-sm text-ink-soft break-all text-center">{t.id}</dd></dl>
           </div>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-            <div className="min-w-0"><dt className="text-ink-soft">Ticket</dt><dd className="font-semibold break-any">{t.typeName}</dd></div>
+          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
+            <div className="min-w-0"><dt className="text-sm text-ink-soft">Ticket</dt><dd className="font-semibold break-any">{t.typeName}</dd></div>
             {admits > 1 ? (
-              <div className="min-w-0"><dt className="text-ink-soft">Admits</dt><dd className="font-semibold num">{admits} people{t.seatLabel ? ` · ${t.seatLabel}` : ''}</dd></div>
+              <div className="min-w-0"><dt className="text-sm text-ink-soft">Admits</dt><dd className="font-semibold num">{admits} people{t.seatLabel ? ` · ${t.seatLabel}` : ''}</dd></div>
             ) : (
-              <div className="min-w-0"><dt className="text-ink-soft">{t.seatLabel ? 'Seat' : 'Price'}</dt><dd className="font-semibold num">{t.seatLabel || rands(t.price)}</dd></div>
+              <div className="min-w-0"><dt className="text-sm text-ink-soft">{t.seatLabel ? 'Seat' : 'Price'}</dt><dd className="font-semibold num">{t.seatLabel || rands(t.price)}</dd></div>
             )}
-            <div className={ROW}>
-              <dt className="text-ink-soft">{t.seatLabel && admits === 1 ? 'Guest' : 'Holder'}</dt>
-              {editing ? (
-                <dd className="col-span-2">
-                  <form
-                    className="mt-1 space-y-3"
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const v = holder.trim();
-                      if (v.length < 2 || !db) return;
-                      setSaving(true);
-                      try { await updateDoc(doc(db, 'tickets', t.id), { holderName: v }); toast('Name changed.'); setEditing(false); } catch { toast('The name could not be changed.', 'error'); } finally { setSaving(false); }
-                    }}
-                  >
-                    <label htmlFor="holder" className="sr-only">Name on this ticket</label>
-                    <input id="holder" className="field" value={holder} maxLength={80} autoComplete="off" onChange={(e) => setHolder(e.target.value)} autoFocus />
-                    <div className="even-cols">
-                      <button type="button" className="btn btn-outline" onClick={() => { setEditing(false); setHolder(t.holderName); }}>Cancel</button>
-                      <button className="btn btn-primary" disabled={saving}>{saving && <Spinner label="Saving" />} Save</button>
-                    </div>
-                  </form>
-                </dd>
-              ) : (
-                <>
-                  <dd className="col-start-1 min-w-0 font-semibold break-any">{t.holderName}</dd>
-                  {canRename && (
-                    <dd className={ROW_BUTTON}>
-                      <button type="button" className="icon-btn icon-btn-ghost" onClick={() => setEditing(true)} aria-label="Change name" title="Change name"><Pencil aria-hidden /></button>
-                    </dd>
-                  )}
-                </>
-              )}
-            </div>
-            {admits > 1 && <Guests t={t} canEdit={canRename} />}
-            <div className="col-span-2 min-w-0 flex items-baseline gap-2"><dt className="text-ink-soft">Code</dt><dd className="font-mono text-sm break-all">{t.id}</dd></div>
+            <div className="min-w-0"><dt className="text-sm text-ink-soft">{t.seatLabel && admits === 1 ? 'Guest' : 'Holder'}</dt><dd className="font-semibold break-any">{t.holderName}</dd></div>
+            <div className="min-w-0"><dt className="text-sm text-ink-soft">When</dt><dd className="font-semibold num">{whenOf(t.eventStartsAt)}</dd></div>
+            {admits > 1 && <Guests t={t} canEdit={upcoming} />}
           </dl>
-          {canSend && <TransferBox t={t} open={sending} setOpen={setSending} />}
+          {canSend && <div className="mt-3"><TransferBox t={t} open={sending} setOpen={setSending} /></div>}
         </div>
       )}
     </Dialog>

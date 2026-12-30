@@ -193,6 +193,11 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   expect(fitted.ratio, 'poster keeps its own shape').toBeLessThan(0.02);
   expect(fitted.w + fitted.h, 'poster fills its place edge to edge').toBeLessThan(2);
   expect(fitted.bg, 'no grey box behind the poster').toBe('rgba(0, 0, 0, 0)');
+  // The ticket stub: dark top with the event, the code under the QR, the date as "When", no name editing.
+  await expect(modal.locator('[data-ticket-stub]')).toContainText('MSB Test Night');
+  await expect(modal.getByText('When', { exact: true })).toBeVisible();
+  await expect(modal.getByRole('button', { name: 'Change name' })).toHaveCount(0);
+  expect(await modal.evaluate((d) => getComputedStyle(d).getPropertyValue('--notch-y')), 'notches sit at the foot of the dark top').toMatch(/^\d+px$/);
   // The opened ticket is a small card just under the menu bar that fits a phone screen without scrolling.
   for (const [w, h] of [[1280, 900], [390, 844], [360, 640]] as const) {
     await page.setViewportSize({ width: w, height: h });

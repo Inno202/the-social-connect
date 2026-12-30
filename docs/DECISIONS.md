@@ -591,3 +591,8 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   now drawn from the logo file (`public/brand/msb-logo-white.svg`) on the site's near-black, at 48, 180, 192 and
   512px, plus "maskable" 192/512 versions with the logo inside Android's safe area so round icon shapes do not clip
   it. The manifest icon links carry `?v=2` so phones that already installed the app notice the change.
+- Opened ticket as a ticket stub (owner's pick, option C of four mock-ups): a dark top with the poster, status and
+  event; two half-circle notches cut out where it meets the white (a CSS mask, so the page shows through); the QR with
+  its code underneath; then Ticket | Price and Holder | When ("Mon 1 Feb 2027"). Changing the holder's name from the
+  ticket was removed at the owner's request (VIP tables keep their optional guest names). The database rule that
+  allowed the rename is left as it is, so nothing breaks for anyone with the site open; it is simply no longer used.

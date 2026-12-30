@@ -337,6 +337,18 @@ html:not([data-auth]) .auth-in, html[data-auth] .auth-out, html:not([data-auth="
 .dialog-top .dialog-head { position: absolute; top: .5rem; right: .75rem; padding: 0; z-index: 1; }
 .dialog-top .dialog-body { padding: 1rem 1.25rem .75rem; }
 .dialog-top .dialog-foot { padding: .75rem 1.25rem 1rem; }
+/* The opened ticket as a ticket stub: the close button sits on the dark top, and two half-circle notches are cut
+   out of both edges where the dark top meets the white (--notch-y is set from the dark top's height). */
+.dialog-stub .dialog-head .icon-btn { color: #fff; }
+.dialog-stub {
+  --notch: 10px;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--notch-y, -20px), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--notch-y, -20px), #0000 98%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--notch-y, -20px), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--notch-y, -20px), #0000 98%, #000) right / 51% 100% no-repeat;
+}
 .dialog::backdrop { background: rgb(10 10 10 / .6); }
 .dialog-head { flex-shrink: 0; padding: 1rem 1.5rem 0; }
 .dialog-head + .dialog-body { padding-top: .5rem; }
