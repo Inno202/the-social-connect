@@ -605,3 +605,10 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   opens. The list can be sorted with Upcoming / Past / All tabs with counts (Upcoming: still valid for an event to
   come; Past: used, sent to a friend, cancelled or the event is over). It starts on Upcoming when there is one,
   otherwise on All. With more than three tickets a search box filters by event, ticket type or name.
+- Hiding old tickets (30 December 2026, owner's request): a ticket that is no longer upcoming (used, sent on,
+  cancelled or the event is over) can be hidden from Ticket history from the opened ticket ("Hide from list"), or all
+  past ones at once from the Past tab ("Hide all past tickets", with a confirmation). Hidden tickets get their own
+  Hidden tab (shown only when there are any) and can be put back with "Show in list". Upcoming tickets cannot be
+  hidden, so nobody loses a ticket they still need. It is stored on the ticket (`hidden: true`), so it follows the
+  account to every device; the database rule lets only the owner change that one field, and the ticket still works
+  at the gate. Privacy notes it. The new rule must be published in the Firebase console for hiding to work.

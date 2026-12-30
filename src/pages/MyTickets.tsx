@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { collection, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
-import { ChevronRight, Search, WifiOff } from 'lucide-react';
+import { collection, doc, onSnapshot, query, where, writeBatch, type Timestamp } from 'firebase/firestore';
+import { ChevronRight, EyeOff, Search, WifiOff } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Poster } from '../components/Poster';
 import { Dialog, Skeleton, Spinner, confirmAction, toast } from '../components/ui';
@@ -167,7 +167,7 @@ function whenOf(iso: string) {
 
 /** The opened ticket, laid out like a ticket stub (owner's pick of four layouts): a dark top with the poster, status
  *  and event, a torn-ticket edge, then the QR with its code and a 2 x 2 grid (ticket, price, holder, when). */
-function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void }) {
+function TicketDialog({ t, onClose, onHide }: { t: Ticket | null; onClose: () => void; onHide: (t: Ticket, hide: boolean) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const band = useRef<HTMLDivElement>(null);
@@ -198,8 +198,11 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
       className="dialog-stub"
       footer={
         t && (
-          <div className={canSend && !sending ? 'even-cols' : ''}>
-          {canSend && !sending && (
+          <div className={(canSend && !sending) || !upcoming || t.hidden ? 'even-cols' : ''}>
+          {(!upcoming || t.hidden) && (
+            <button type="button" className="btn btn-outline" onClick={() => void onHide(t, !t.hidden)}>{t.hidden ? 'Show in list' : 'Hide from list'}</button>
+          )}
+          {canSend && !sending && !t.hidden && (
             <button type="button" className="btn btn-outline" onClick={() => setSending(true)} aria-expanded="false">Send to a friend</button>
           )}
           <button
@@ -215,7 +218,7 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
               } catch { toast('The PDF could not be made. Try again.', 'error'); } finally { setBusy(false); }
             }}
           >
-            {busy && <Spinner label="Making the PDF" />} {canSend && !sending ? 'Download PDF' : 'Download PDF ticket'}
+            {busy && <Spinner label="Making the PDF" />} {(canSend && !sending) || !upcoming || t.hidden ? 'Download PDF' : 'Download PDF ticket'}
           </button>
           </div>
         )
@@ -251,7 +254,7 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
   );
 }
 
-type Show = 'upcoming' | 'past' | 'all';
+type Show = 'upcoming' | 'past' | 'all' | 'hidden';
 /** Upcoming: still to be used at an event that has not happened. Past: used, sent on, cancelled or the event is over. */
 const isUpcoming = (t: Ticket) => t.status === 'valid' && !isPast({ startsAt: t.eventStartsAt });
 
@@ -265,14 +268,28 @@ export default function MyTickets() {
   // Follow the live ticket, so a scan shows straight away.
   const open = tickets?.find((t) => t.id === openId) ?? null;
   const counts = useMemo(() => {
-    const up = (tickets ?? []).filter(isUpcoming).length;
-    return { upcoming: up, past: (tickets?.length ?? 0) - up, all: tickets?.length ?? 0 };
+    const shown = (tickets ?? []).filter((t) => !t.hidden);
+    const up = shown.filter(isUpcoming).length;
+    return { upcoming: up, past: shown.length - up, all: shown.length, hidden: (tickets?.length ?? 0) - shown.length };
   }, [tickets]);
   // Start on Upcoming when there is anything to go to, otherwise on everything.
-  const tab: Show = show ?? (counts.upcoming ? 'upcoming' : 'all');
+  const tab: Show = show === 'hidden' && !counts.hidden ? 'all' : show ?? (counts.upcoming ? 'upcoming' : 'all');
   const q = find.trim().toLowerCase();
-  const list = (tickets ?? []).filter((t) => (tab === 'all' || (tab === 'upcoming') === isUpcoming(t))
+  const list = (tickets ?? []).filter((t) => (tab === 'hidden' ? !!t.hidden : !t.hidden && (tab === 'all' || (tab === 'upcoming') === isUpcoming(t)))
     && (!q || `${t.eventTitle} ${t.typeName} ${t.holderName}`.toLowerCase().includes(q)));
+
+  /** Hide tickets from (or bring them back to) this list. They keep working at the gate. */
+  async function setHidden(list: Ticket[], hide: boolean) {
+    if (!db || !list.length) return;
+    try {
+      const batch = writeBatch(db);
+      list.forEach((t) => batch.update(doc(db!, 'tickets', t.id), { hidden: hide }));
+      await batch.commit();
+      toast(hide ? `${list.length === 1 ? 'Ticket' : `${list.length} tickets`} hidden. Find ${list.length === 1 ? 'it' : 'them'} under Hidden.` : 'Back in your list.');
+      setOpenId(null);
+    } catch { toast(hide ? 'The ticket could not be hidden. Try again.' : 'The ticket could not be shown again. Try again.', 'error'); }
+  }
+  const pastShown = (tickets ?? []).filter((t) => !t.hidden && !isUpcoming(t));
 
   if (!ready) return <div className="wrap py-10"><Skeleton className="h-60" /></div>;
   if (!user) return <Navigate to="/account?next=/tickets" replace />;
@@ -295,10 +312,20 @@ export default function MyTickets() {
         {tickets && tickets.length > 0 && (
           <div className="mb-5 space-y-3">
             <div role="group" aria-label="Show tickets" className="even-row [--even-min:7rem]" data-chips>
-              {([['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All']] as const).map(([k, label]) => (
+              {([['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All'], ['hidden', 'Hidden']] as const).filter(([k]) => k !== 'hidden' || counts.hidden > 0).map(([k, label]) => (
                 <button key={k} type="button" className="btn btn-chip" aria-pressed={tab === k} onClick={() => setShow(k)}>{label} <span className="num">({counts[k]})</span></button>
               ))}
             </div>
+            {tab === 'past' && pastShown.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={async () => {
+                  if (await confirmAction({ title: 'Hide all past tickets?', message: `${pastShown.length} ${pastShown.length === 1 ? 'ticket' : 'tickets'} will move to Hidden. You can show them again at any time.`, confirmLabel: 'Hide them', tone: 'normal' })) await setHidden(pastShown, true);
+                }}
+              ><EyeOff className="size-5" aria-hidden /> Hide all past tickets</button>
+            )}
+            {tab === 'hidden' && <p className="text-sm text-ink-soft">Hidden tickets stay in your account. Open one to show it in your list again.</p>}
             {tickets.length > 3 && (
               <div className="relative">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-ink-soft pointer-events-none" aria-hidden />
@@ -310,7 +337,7 @@ export default function MyTickets() {
         )}
         {tickets && tickets.length > 0 && list.length === 0 && (
           <div className="panel p-6">
-            <p className="font-semibold">{q ? 'No tickets match that search.' : tab === 'upcoming' ? 'No upcoming tickets.' : 'No past tickets yet.'}</p>
+            <p className="font-semibold">{q ? 'No tickets match that search.' : tab === 'upcoming' ? 'No upcoming tickets.' : tab === 'hidden' ? 'No hidden tickets.' : 'No past tickets yet.'}</p>
             <p className="mt-1 text-ink-soft">{q ? 'Try another word, or clear the search.' : tab === 'upcoming' ? 'Tickets for events still to come show here.' : 'Used tickets and tickets for events that are over show here.'}</p>
             {q ? <button type="button" className="btn btn-outline mt-4" onClick={() => setFind('')}>Clear search</button>
               : tab === 'upcoming' && <Link to="/events" className="btn btn-primary mt-4">See events</Link>}
@@ -319,7 +346,7 @@ export default function MyTickets() {
         <ul className="space-y-3">{list.map((t) => <TicketCard key={t.id} t={t} onOpen={() => setOpenId(t.id)} />)}</ul>
         {tickets && tickets.length > 0 && <div className="mt-6"><InstallOffer reason="Open your tickets in one tap at the gate, even with weak signal." /></div>}
       </div>
-      <TicketDialog t={open} onClose={() => setOpenId(null)} />
+      <TicketDialog t={open} onClose={() => setOpenId(null)} onHide={(t, hide) => setHidden([t], hide)} />
     </>
   );
 }

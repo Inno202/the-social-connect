@@ -119,6 +119,39 @@ test('send a ticket to a friend: new QR code for them, the old ticket stops work
   // A sent ticket moves to Past in Ticket history.
   await a.page.getByRole('group', { name: 'Show tickets' }).getByRole('button', { name: /^Past/ }).click();
   await expect(a.page.getByText('Sent to a friend').first()).toBeVisible();
+  // Old tickets can be hidden from the list, one at a time or all past ones at once, and shown again.
+  const tabs = a.page.getByRole('group', { name: 'Show tickets' });
+  const cards = a.page.locator('main ul li button[aria-label^="Open ticket"]');
+  await expect(tabs.getByRole('button', { name: /^Hidden/ })).toHaveCount(0);
+  await cards.first().click();
+  await a.page.locator('dialog[open]').getByRole('button', { name: 'Hide from list' }).click();
+  await expect(a.page.getByText(/Ticket hidden\. Find it under Hidden\./)).toBeVisible();
+  await expect(tabs.getByRole('button', { name: 'Hidden (1)' })).toBeVisible();
+  await expect(a.page.getByText('No past tickets yet.')).toBeVisible();
+  await tabs.getByRole('button', { name: 'Hidden (1)' }).click();
+  await expect(cards).toHaveCount(1);
+  await checkLayout(a.page, 'ticket history hidden @1280');
+  await cards.first().click();
+  await a.page.locator('dialog[open]').getByRole('button', { name: 'Show in list' }).click();
+  await expect(a.page.getByText('Back in your list.')).toBeVisible();
+  await expect(tabs.getByRole('button', { name: /^Hidden/ })).toHaveCount(0);
+  await tabs.getByRole('button', { name: /^Past/ }).click();
+  await a.page.setViewportSize({ width: 390, height: 844 });
+  await a.page.getByRole('group', { name: 'Show tickets' }).scrollIntoViewIfNeeded();
+  await a.page.waitForTimeout(300);
+  await checkLayout(a.page, 'ticket history past @390');
+  await a.page.screenshot({ path: 'docs/screenshots/tickets-past-phone.jpg', quality: 82 });
+  await a.page.setViewportSize({ width: 1280, height: 900 });
+  await a.page.getByRole('button', { name: 'Hide all past tickets' }).click();
+  await a.page.getByRole('dialog').getByRole('button', { name: 'Hide them' }).click();
+  await expect(tabs.getByRole('button', { name: 'Hidden (1)' })).toBeVisible();
+  // Upcoming tickets cannot be hidden from the list (so nobody loses a ticket they still need).
+  await tabs.getByRole('button', { name: /^All/ }).click();
+  if (await cards.count()) {
+    await cards.first().click();
+    await expect(a.page.locator('dialog[open]').getByRole('button', { name: 'Hide from list' })).toHaveCount(0);
+    await a.page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+  }
   await b.page.goto(path);
   await settle(b.page, 800);
   await expect(b.page.getByText('Link already used')).toBeVisible();
