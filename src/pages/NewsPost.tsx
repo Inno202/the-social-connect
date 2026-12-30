@@ -77,8 +77,8 @@ export default function NewsPost() {
         ) : <span className="absolute inset-x-0 top-[28%] text-center display text-6xl text-lime" aria-hidden>MSB</span>}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-black/90 via-black/55 to-transparent" aria-hidden />
         {date && <p className="pointer-events-none absolute top-3 right-3 sm:top-4 sm:right-4 pill bg-ink/85 text-white num backdrop-blur-sm">{date}</p>}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-5 sm:p-8">
-          <h1 className="display text-4xl sm:text-5xl md:text-6xl text-white break-any text-balance">{post.title}</h1>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-5">
+          <h1 className="t-card text-white break-any text-balance">{post.title}</h1>
         </div>
       </header>
 
