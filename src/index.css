@@ -330,6 +330,13 @@ html:not([data-auth]) .auth-in, html[data-auth] .auth-out, html:not([data-auth="
    at the bottom of the screen, instead of a box floating over both. The menu bar stays clear of the dimming. */
 .dialog-fill { inset: 80px 0 84px; margin: 0 auto; width: calc(100% - 24px); max-width: 72rem; height: auto; max-height: none; }
 .dialog-fill::backdrop { top: 68px; }
+/* A small card that opens just under the menu bar (the opened ticket): narrow, tight padding, close button in the
+   corner instead of a row of its own, menu bar left undimmed. */
+.dialog-top { margin: 80px auto auto; max-width: 23rem; max-height: calc(100dvh - 92px); }
+.dialog-top::backdrop { top: 68px; }
+.dialog-top .dialog-head { position: absolute; top: .5rem; right: .75rem; padding: 0; z-index: 1; }
+.dialog-top .dialog-body { padding: 1rem 1.25rem .75rem; }
+.dialog-top .dialog-foot { padding: .75rem 1.25rem 1rem; }
 .dialog::backdrop { background: rgb(10 10 10 / .6); }
 .dialog-head { flex-shrink: 0; padding: 1rem 1.5rem 0; }
 .dialog-head + .dialog-body { padding-top: .5rem; }

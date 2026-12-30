@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, updateDoc, where, type Timestamp } from 'firebase/firestore';
-import { WifiOff } from 'lucide-react';
+import { Pencil, WifiOff } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Poster } from '../components/Poster';
 import { Dialog, Skeleton, Spinner, confirmAction, toast } from '../components/ui';
@@ -69,17 +69,16 @@ function statusOf(t: Ticket) {
 
 const posterOf = (t: Ticket) => ({ poster: t.poster, title: t.eventTitle, shortTitle: 'MSB' });
 
-/** A ticket in the list: the whole poster (never cropped), the details, and a small QR from 400px wide. */
+/** A ticket in the list: the whole poster at its own shape (never cropped, no box around it), the details, and a small QR from 400px wide. */
 function TicketCard({ t, onOpen }: { t: Ticket; onOpen: () => void }) {
   const s = statusOf(t);
   const admits = admitsOf(t);
   return (
     <li>
-      <button type="button" onClick={onOpen} className="tap-card lift panel overflow-hidden flex items-stretch min-h-[136px]" aria-label={`Open ticket: ${t.eventTitle}, ${[t.typeName, tableNote(t)].filter(Boolean).join(', ')}`}>
-        <div className="w-[104px] shrink-0 bg-mist p-2 grid place-items-center">
-          <div className="w-full aspect-square rounded-xl overflow-hidden"><Poster event={posterOf(t)} sizes="104px" fit="contain" /></div>
-        </div>
-        <div className="flex-1 min-w-0 p-4 flex flex-col">
+      <button type="button" onClick={onOpen} className="tap-card lift panel overflow-hidden flex items-start gap-3 p-3 min-h-[136px]" aria-label={`Open ticket: ${t.eventTitle}, ${[t.typeName, tableNote(t)].filter(Boolean).join(', ')}`}>
+        {/* The poster whole, at its own shape (square, 4:5 or tall), with no box or padding around it. */}
+        <div className="w-[92px] shrink-0 rounded-xl overflow-hidden [&>[role=img]]:aspect-square [&>[role=status]]:aspect-square" data-ticket-poster><Poster event={posterOf(t)} sizes="92px" className="h-auto!" /></div>
+        <div className="flex-1 min-w-0 self-stretch py-1 flex flex-col">
           <span className="flex flex-wrap gap-1.5">
             <span className={`pill ${s.cls}`}>{s.label}</span>
             {admits > 1 && <span className="pill bg-mist text-ink num">Admits {admits}</span>}
@@ -88,7 +87,7 @@ function TicketCard({ t, onOpen }: { t: Ticket; onOpen: () => void }) {
           <p className="text-sm text-ink-soft num line-clamp-1">{longDate(t.eventStartsAt)}</p>
           <p className="text-sm line-clamp-1 mt-auto pt-1">{t.typeName}{t.seatLabel ? ` · ${t.seatLabel}` : ''}</p>
         </div>
-        <div className="hidden min-[400px]:flex items-center pr-4 shrink-0"><Qr id={t.id} size={84} className="rounded-lg" /></div>
+        <div className="hidden min-[400px]:flex items-center self-stretch pr-1 shrink-0"><Qr id={t.id} size={84} className="rounded-lg" /></div>
       </button>
     </li>
   );
@@ -250,6 +249,7 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
       open={!!t}
       onClose={onClose}
       labelledBy="ticket-title"
+      top
       footer={
         t && (
           <div className={canSend && !sending ? 'even-cols' : ''}>
@@ -276,17 +276,16 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
       }
     >
       {t && s && (
-        <div className="space-y-4">
-          <div className="flex gap-3 items-start">
-            <div className="size-16 shrink-0 rounded-xl overflow-hidden bg-mist"><Poster event={posterOf(t)} sizes="64px" fit="contain" /></div>
+        <div className="space-y-3">
+          <div className="flex gap-3 items-start pr-10">
+            <div className="w-12 shrink-0 min-h-12 rounded-lg overflow-hidden"><Poster event={posterOf(t)} sizes="48px" className="h-auto!" /></div>
             <div className="min-w-0">
-              <span className={`pill ${s.cls}`}>{s.label}</span>
-              <h2 id="ticket-title" className="font-bold text-lg leading-snug mt-1 break-any">{t.eventTitle}</h2>
-              <p className="text-sm text-ink-soft num">{longDate(t.eventStartsAt)}</p>
+              <h2 id="ticket-title" className="font-bold leading-snug break-any">{t.eventTitle}</h2>
+              <p className="text-sm text-ink-soft num">{longDate(t.eventStartsAt)} <span className={`pill ${s.cls} ml-1 align-middle`}>{s.label}</span></p>
             </div>
           </div>
           <div className="flex justify-center">
-            <div className="rounded-2xl bg-ink p-3"><Qr id={t.id} size={192} className="rounded-lg block" /></div>
+            <div className="rounded-2xl bg-ink p-2.5"><Qr id={t.id} size={168} className="rounded-lg block" /></div>
           </div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
             <div className="min-w-0"><dt className="text-ink-soft">Ticket</dt><dd className="font-semibold break-any">{t.typeName}</dd></div>
@@ -322,14 +321,14 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
                   <dd className="col-start-1 min-w-0 font-semibold break-any">{t.holderName}</dd>
                   {canRename && (
                     <dd className={ROW_BUTTON}>
-                      <button type="button" className="btn btn-outline" onClick={() => setEditing(true)}>Change name</button>
+                      <button type="button" className="icon-btn icon-btn-ghost" onClick={() => setEditing(true)} aria-label="Change name" title="Change name"><Pencil aria-hidden /></button>
                     </dd>
                   )}
                 </>
               )}
             </div>
             {admits > 1 && <Guests t={t} canEdit={canRename} />}
-            <div className="col-span-2 min-w-0"><dt className="text-ink-soft">Code</dt><dd className="font-mono text-sm break-all">{t.id}</dd></div>
+            <div className="col-span-2 min-w-0 flex items-baseline gap-2"><dt className="text-ink-soft">Code</dt><dd className="font-mono text-sm break-all">{t.id}</dd></div>
           </dl>
           {canSend && <TransferBox t={t} open={sending} setOpen={setSending} />}
         </div>

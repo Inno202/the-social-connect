@@ -583,3 +583,7 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   numbered places show with move earlier / later / take out under each chosen photo ("Latest upload" marks places
   filled automatically), and "Choose from gallery" opens the same full-page pop-up between the menu bar and the
   bottom bar.
+- Opened ticket (Ticket history) is a small card just under the menu bar (owner's request: it was too big): 23rem
+  wide, close button in the corner, status beside the date, QR 168px (still scans easily), a pencil button for
+  "Change name", the code on one line. It fits a phone screen without scrolling. In the ticket list the poster now
+  shows whole at its own shape (square, 4:5 or tall) with no grey box or padding around it.

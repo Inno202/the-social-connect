@@ -175,10 +175,46 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   expect(ticketCode).toMatch(/_\d+$/);
   await page.waitForTimeout(500);
   await shot(page, 'ticket-open-desktop', false);
+  // Ticket list: the poster shows whole at its own shape, with no grey box or padding around it.
+  // (The test events have no poster, so give this ticket a real 4:5-ish one, as the server would copy from the event.)
+  {
+    const { initializeApp, getApps } = await import('firebase-admin/app');
+    const { getFirestore } = await import('firebase-admin/firestore');
+    process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080';
+    const admin = getApps().find((a) => a.name === 'ticket-poster') ?? initializeApp({ projectId: 'demo-msb-events' }, 'ticket-poster');
+    await getFirestore(admin).doc(`tickets/${ticketCode}`).update({ poster: '/posters/calendar-2026' });
+  }
+  const poster = page.locator('main [data-ticket-poster] img').first();
+  await expect(poster).toBeVisible();
+  const fitted = await poster.evaluate((img: HTMLImageElement) => {
+    const r = img.getBoundingClientRect(), box = img.parentElement!.parentElement!.getBoundingClientRect();
+    return { ratio: Math.abs(r.width / r.height - img.naturalWidth / img.naturalHeight), w: Math.abs(r.width - box.width), h: Math.abs(r.height - box.height), bg: getComputedStyle(img.parentElement!.parentElement!).backgroundColor };
+  });
+  expect(fitted.ratio, 'poster keeps its own shape').toBeLessThan(0.02);
+  expect(fitted.w + fitted.h, 'poster fills its place edge to edge').toBeLessThan(2);
+  expect(fitted.bg, 'no grey box behind the poster').toBe('rgba(0, 0, 0, 0)');
+  // The opened ticket is a small card just under the menu bar that fits a phone screen without scrolling.
+  for (const [w, h] of [[1280, 900], [390, 844], [360, 640]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(300);
+    const [box, bar] = await Promise.all([modal.boundingBox(), page.locator('header').first().boundingBox()]);
+    expect(box!.y, `ticket below the menu bar @${w}`).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+    expect(box!.y - (bar!.y + bar!.height), `ticket starts just under the menu bar @${w}`).toBeLessThan(24);
+    expect(box!.width, `ticket card is narrow @${w}`).toBeLessThanOrEqual(370);
+    if (h >= 844) expect(await modal.locator('.dialog-body').evaluate((el) => el.scrollHeight <= el.clientHeight + 1), `ticket fits without scrolling @${w}`).toBe(true);
+    await checkLayout(page, `ticket card @${w}`);
+    if (w === 390) await page.screenshot({ path: 'docs/screenshots/ticket-open-phone.jpg', quality: 82 });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   const [download] = await Promise.all([page.waitForEvent('download'), modal.getByRole('button', { name: /Download PDF/ }).click()]);
   mkdirSync('test-results', { recursive: true });
   await download.saveAs('test-results/ticket.pdf');
   await modal.getByRole('button', { name: 'Close' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('main [data-ticket-poster]').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'docs/screenshots/tickets-list-phone.jpg', quality: 82 });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator('main ul li button', { hasText: '2nd release' }).nth(1).click();
   ticketCode2 = (await page.locator('dialog[open]').locator('dd.font-mono').textContent())!.trim();
   expect(ticketCode2).not.toBe(ticketCode);
