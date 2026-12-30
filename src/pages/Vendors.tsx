@@ -7,7 +7,7 @@ import { CharCount, Skeleton, Spinner } from '../components/ui';
 import { StallPhotoPicker } from '../components/StallPhotos';
 import type { MediaItem } from '../lib/media';
 import { saveStallPhotos } from '../lib/stallPhotos';
-import { useVendorSettings } from '../lib/vendorSettings';
+import { saDateTime, useVendorSettings } from '../lib/vendorSettings';
 import { db, firebaseReady } from '../lib/firebase';
 import { useEvents } from '../lib/data';
 import { authHint, useAuth } from '../lib/auth';
@@ -51,9 +51,9 @@ export default function Vendors() {
   const [photoWarn, setPhotoWarn] = useState('');
   // Shown while sign-in is being checked on a refresh: a placeholder for people who were signed in, else the sign-in box.
   const [hint] = useState(authHint);
-  // Admins can close applications (Dashboard → Vendors). null while loading.
-  const settings = useVendorSettings();
-  const closed = settings !== null && !settings.open;
+  // Admins can close applications or set a time period for them (Dashboard → Vendors). null while loading.
+  const { settings, phase } = useVendorSettings();
+  const closed = phase !== null && phase !== 'open';
 
   const set = (k: keyof typeof f, v: string) => { setF({ ...f, [k]: v }); setErrors((e) => ({ ...e, [k]: '' })); };
   const contactName = f.contactName || profile?.name || '';
@@ -144,11 +144,22 @@ export default function Vendors() {
             {firebaseReady && (settings === null || (!ready && hint && !closed)) && <Skeleton className="mt-8 h-96" />}
             {firebaseReady && closed && (
               <div className="mt-8 panel p-6 sm:p-8 space-y-3" role="status">
-                <h2 className="t-card">Applications are closed</h2>
+                <h2 className="t-card">{phase === 'before' ? 'Applications open soon' : 'Applications are closed'}</h2>
+                {phase === 'before' && settings?.opensAt != null && (
+                  <p className="font-semibold num">
+                    Opens {saDateTime(settings.opensAt)}{settings.closesAt !== null ? `, closes ${saDateTime(settings.closesAt)}` : ''}.
+                  </p>
+                )}
+                {phase === 'after' && settings?.closesAt != null && <p className="font-semibold num">Closed on {saDateTime(settings.closesAt)}.</p>}
                 <p className="text-ink-soft prose-w whitespace-pre-line break-any">
-                  {settings.note.trim() || 'MSB Events is not taking stall applications right now. Check back here or follow MSB Events on social media to hear when they open.'}
+                  {settings?.note.trim() || (phase === 'before'
+                    ? (user ? 'Come back then to apply. Your account is ready.' : 'Come back then to apply. You can sign in or create your account now so you are ready.')
+                    : 'MSB Events is not taking stall applications right now. Check back here or follow MSB Events on social media to hear when they open.')}
                 </p>
-                {ready && !user && (
+                {ready && !user && phase === 'before' && (
+                  <div className="even-row [--even-min:10rem] pt-1"><Link to="/account?next=/vendors" className="btn btn-outline">Sign in or create an account</Link></div>
+                )}
+                {ready && !user && phase !== 'before' && (
                   <p className="text-sm text-ink-soft">Applied before? <Link to="/account?next=/vendors" className="link">Sign in</Link> to see your applications and MSB Events’ reply.</p>
                 )}
               </div>
@@ -179,6 +190,9 @@ export default function Vendors() {
               <div className="mt-8"><VendorApplications apps={myApps} catLabel={catLabel} /></div>
             ) : (
             <form onSubmit={submit} noValidate className="mt-8 space-y-6">
+              {settings?.closesAt != null && (
+                <p className="rounded-2xl bg-ink text-white px-5 py-4 num"><span className="text-lime font-semibold">Applications close</span> {saDateTime(settings.closesAt)}.</p>
+              )}
               <section className="panel p-6 grid grid-cols-1 sm:grid-cols-2 gap-5 items-start" aria-labelledby="v-about">
                 <h2 id="v-about" className="t-card sm:col-span-2">About you</h2>
                 <div className="sm:col-span-2 min-w-0">

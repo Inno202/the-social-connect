@@ -455,10 +455,15 @@ service cloud.firestore {
         && signedIn() && d.uid == request.auth.uid;
     }
 
-    // Admins can close applications (content/vendors, open == false). With no such document they are open.
+    // Admins can close applications (content/vendors, open == false), and can limit them to a time period
+    // (opensAt / closesAt, either may be null). With no such document they are open.
     function vendorsOpen() {
-      return !exists(/databases/$(database)/documents/content/vendors)
-        || get(/databases/$(database)/documents/content/vendors).data.open == true;
+      let path = /databases/$(database)/documents/content/vendors;
+      let v = get(path).data;
+      return !exists(path)
+        || (v.open == true
+          && (v.get('opensAt', null) == null || request.time >= v.opensAt)
+          && (v.get('closesAt', null) == null || request.time < v.closesAt));
     }
 
     match /vendorApplications/{id} {
@@ -609,8 +614,11 @@ service cloud.firestore {
     }
     // Whether stall applications are open, with an optional note shown on the Become a vendor page while closed.
     function validVendorSettings(d) {
-      return d.keys().hasOnly(['open', 'note', 'updatedBy', 'updatedAt'])
+      return d.keys().hasOnly(['open', 'note', 'opensAt', 'closesAt', 'updatedBy', 'updatedAt'])
         && d.open is bool && str(d.note, 0, 300)
+        && (d.get('opensAt', null) == null || d.opensAt is timestamp)
+        && (d.get('closesAt', null) == null || d.closesAt is timestamp)
+        && (d.get('opensAt', null) == null || d.get('closesAt', null) == null || d.closesAt > d.opensAt)
         && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
     }
     match /content/{id} {

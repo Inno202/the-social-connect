@@ -436,6 +436,25 @@ describe('vendor applications', () => {
     await assertFails(deleteDoc(doc(as('super'), 'content', 'vendors')));
   });
 
+  it('applications follow the time period an admin sets', async () => {
+    const at = (min: number) => Timestamp.fromMillis(Date.now() + min * 60_000);
+    const settings = (over: Record<string, unknown>) => ({ open: true, note: '', opensAt: null, closesAt: null, updatedBy: 'admin', updatedAt: serverTimestamp(), ...over });
+    const save = (over: Record<string, unknown>) => setDoc(doc(as('admin'), 'content', 'vendors'), settings(over));
+    const apply = () => addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice' }));
+    await assertFails(save({ opensAt: 'tomorrow' }));
+    await assertFails(save({ opensAt: at(60), closesAt: at(30) }));
+    await assertSucceeds(save({ opensAt: at(60), closesAt: at(120) }));
+    await assertFails(apply());
+    await assertSucceeds(save({ opensAt: at(-60), closesAt: at(60) }));
+    await assertSucceeds(apply());
+    await assertSucceeds(save({ opensAt: at(-120), closesAt: at(-60) }));
+    await assertFails(apply());
+    await assertSucceeds(save({ opensAt: null, closesAt: at(60) }));
+    await assertSucceeds(apply());
+    await assertSucceeds(save({ open: false, opensAt: at(-60), closesAt: at(60) }));
+    await assertFails(apply());
+  });
+
   describe('stall photos', () => {
     const img = (over: Record<string, unknown> = {}) => ({ data: 'data:image/webp;base64,UklGRg==', w: 800, h: 600, createdAt: serverTimestamp(), ...over });
     const mine = () => addDoc(collection(as('alice'), 'vendorApplications'), app({ uid: 'alice' }));

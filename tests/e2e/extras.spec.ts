@@ -542,7 +542,7 @@ test('an admin closes vendor applications with a message, and opens them again',
   await a.goto('/dashboard/vendors');
   const panel = a.locator('section', { has: a.getByRole('heading', { name: 'Applications', exact: true }) });
   await expect(panel.getByText('Open', { exact: true })).toBeVisible();
-  await panel.getByLabel('Message while closed (optional)').fill('Applications for Summer Blow open on 1 March.');
+  await panel.getByLabel('Message while not open (optional)').fill('Applications for Summer Blow open on 1 March.');
   await panel.getByRole('button', { name: 'Close applications' }).click();
   await a.getByRole('button', { name: 'Close applications', exact: true }).last().click();
   await expect(a.getByText('Vendor applications are closed.')).toBeVisible();
@@ -580,5 +580,39 @@ test('an admin closes vendor applications with a message, and opens them again',
   await expect(a.getByText('Vendor applications are open.')).toBeVisible();
   await expect(v.page.getByRole('button', { name: 'Send application' })).toBeVisible();
   await expect(p.getByRole('heading', { name: 'Sign in to apply' })).toBeVisible();
+
+  // A time period: South African time in the date fields.
+  const sa = (minutes: number) => new Date(Date.now() + minutes * 60_000 + 2 * 3600_000).toISOString().slice(0, 16);
+  // The closing time must come after the opening time.
+  await panel.getByLabel('Opens').fill(sa(3 * 24 * 60));
+  await panel.getByLabel('Closes').fill(sa(2 * 24 * 60));
+  await panel.getByRole('button', { name: 'Save changes' }).click();
+  await expect(panel.getByText('The closing time must be after the opening time.')).toBeVisible();
+  // Scheduled for later: the page says when applications open and close.
+  await panel.getByLabel('Opens').fill(sa(2 * 24 * 60));
+  await panel.getByLabel('Closes').fill(sa(5 * 24 * 60));
+  await panel.getByLabel('Message while not open (optional)').fill('');
+  await panel.getByRole('button', { name: 'Save changes' }).click();
+  await expect(panel.getByText('Scheduled', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/Scheduled: opens by itself on/)).toBeVisible();
+  await checkLayout(a, 'vendors admin scheduled @1280');
+  await panel.screenshot({ path: 'docs/screenshots/dashboard-vendors-scheduled.jpg', quality: 85 });
+  await expect(v.page.getByRole('heading', { name: 'Applications open soon' })).toBeVisible();
+  await expect(v.page.getByText(/^Opens .+, closes .+\.$/)).toBeVisible();
+  await expect(v.page.getByRole('button', { name: 'Send application' })).toHaveCount(0);
+  await checkLayout(v.page, 'vendors scheduled @390');
+  await shot(v.page, 'vendors-scheduled-phone');
+  await expect(p.getByRole('link', { name: 'Sign in or create an account' })).toBeVisible();
+  // Within the period: the form is back, with the closing time above it.
+  await panel.getByLabel('Opens').fill(sa(-60));
+  await panel.getByRole('button', { name: 'Save changes' }).click();
+  await expect(panel.getByText('Open', { exact: true })).toBeVisible();
+  await expect(v.page.getByRole('button', { name: 'Send application' })).toBeVisible();
+  await expect(v.page.getByText(/Applications close/)).toBeVisible();
+  // The period removed: open with no end, as before.
+  await panel.getByRole('button', { name: 'Remove time period' }).click();
+  await panel.getByRole('button', { name: 'Save changes' }).click();
+  await expect(panel.getByText(/^Open: vendors can apply on the Become a vendor page\.$/)).toBeVisible();
+  await expect(v.page.getByText(/Applications close/)).toHaveCount(0);
   await Promise.all([adm.close(), v.ctx.close(), anon.close()]);
 });

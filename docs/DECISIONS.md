@@ -526,3 +526,11 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   applications while it says closed. With no setting saved, applications are open. While closed, the public page shows
   "Applications are closed" with the message instead of the sign-in box or the form; signed-in vendors still see their
   earlier applications, and the page switches back as soon as an admin opens applications.
+- A time period for vendor applications (30 December 2026). The Applications panel also takes an optional Opens and
+  Closes date and time (South African time, UTC+2; either may be left empty). Applications then open and close by
+  themselves: the pill reads Scheduled, Open, Period ended or Closed. Before the opening time the Become a vendor page
+  says "Applications open soon" with the opening and closing times; during the period a dark band above the form
+  shows the closing time; after it, "Applications are closed" with the date. The page re-checks every 15 seconds, so it
+  switches on time without a refresh, and the database rules check the same times (`opensAt`, `closesAt` in
+  `content/vendors`), so an application cannot be sent outside the period. Close applications still overrides any
+  period. Photos already on an application can be added for 30 minutes after sending, even if the period ends.
