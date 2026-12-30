@@ -601,3 +601,7 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   longer show them. A table is still one ticket with one QR code that admits everyone. Privacy no longer lists guest
   names as something collected. The database rules still accept the optional field, so older tickets that have names
   keep working; nothing shows them any more.
+- Ticket history (30 December 2026, owner's request): every ticket card has an arrow on the right so people see it
+  opens. The list can be sorted with Upcoming / Past / All tabs with counts (Upcoming: still valid for an event to
+  come; Past: used, sent to a friend, cancelled or the event is over). It starts on Upcoming when there is one,
+  otherwise on All. With more than three tickets a search box filters by event, ticket type or name.

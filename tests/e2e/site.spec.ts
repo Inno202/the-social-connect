@@ -134,6 +134,24 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   const cards = page.locator('main ul li button[aria-label^="Open ticket"]');
   await expect(cards).toHaveCount(4);
   await expect(cards.first()).toContainText('Test Activation'); // newest first
+  // Every card shows an arrow, so people see it opens.
+  await expect(cards.locator('[data-open-arrow]')).toHaveCount(4);
+  // Manage the history: Upcoming / Past / All with counts, and a search.
+  const tabs = page.getByRole('group', { name: 'Show tickets' });
+  await expect(tabs.getByRole('button', { name: 'Upcoming (4)' })).toHaveAttribute('aria-pressed', 'true');
+  await tabs.getByRole('button', { name: 'Past (0)' }).click();
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByText('No past tickets yet.')).toBeVisible();
+  await tabs.getByRole('button', { name: 'All (4)' }).click();
+  await expect(cards).toHaveCount(4);
+  await page.getByLabel('Search your tickets').fill('activation');
+  await expect(cards).toHaveCount(1);
+  await page.getByLabel('Search your tickets').fill('nothing like this');
+  await expect(page.getByText('No tickets match that search.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(cards).toHaveCount(4);
+  await tabs.getByRole('button', { name: /^Upcoming/ }).click();
+  await checkLayout(page, 'ticket history tools @1280');
   await checkA11y(page, 'my tickets');
   await shot(page, 'my-tickets-desktop');
   await phoneShot(page, 'my-tickets');

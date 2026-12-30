@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
-import { WifiOff } from 'lucide-react';
+import { ChevronRight, Search, WifiOff } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Poster } from '../components/Poster';
 import { Dialog, Skeleton, Spinner, confirmAction, toast } from '../components/ui';
@@ -75,7 +75,7 @@ function TicketCard({ t, onOpen }: { t: Ticket; onOpen: () => void }) {
   const admits = admitsOf(t);
   return (
     <li>
-      <button type="button" onClick={onOpen} className="tap-card lift panel overflow-hidden flex items-start gap-3 p-3 min-h-[136px]" aria-label={`Open ticket: ${t.eventTitle}, ${[t.typeName, tableNote(t)].filter(Boolean).join(', ')}`}>
+      <button type="button" onClick={onOpen} className="group tap-card lift panel overflow-hidden flex items-start gap-3 p-3 pr-2 min-h-[136px]" aria-label={`Open ticket: ${t.eventTitle}, ${[t.typeName, tableNote(t)].filter(Boolean).join(', ')}`}>
         {/* The poster whole, at its own shape (square, 4:5 or tall), with no box or padding around it. */}
         <div className="w-[92px] shrink-0 rounded-xl overflow-hidden [&>[role=img]]:aspect-square [&>[role=status]]:aspect-square" data-ticket-poster><Poster event={posterOf(t)} sizes="92px" className="h-auto!" /></div>
         <div className="flex-1 min-w-0 self-stretch py-1 flex flex-col">
@@ -87,7 +87,9 @@ function TicketCard({ t, onOpen }: { t: Ticket; onOpen: () => void }) {
           <p className="text-sm text-ink-soft num line-clamp-1">{longDate(t.eventStartsAt)}</p>
           <p className="text-sm line-clamp-1 mt-auto pt-1">{t.typeName}{t.seatLabel ? ` · ${t.seatLabel}` : ''}</p>
         </div>
-        <div className="hidden min-[400px]:flex items-center self-stretch pr-1 shrink-0"><Qr id={t.id} size={84} className="rounded-lg" /></div>
+        <div className="hidden min-[400px]:flex items-center self-stretch shrink-0"><Qr id={t.id} size={84} className="rounded-lg" /></div>
+        {/* Shows the card opens (owner's request: people did not know they could tap it). */}
+        <ChevronRight className="self-center shrink-0 size-6 text-ink-soft transition-transform group-hover:translate-x-0.5" aria-hidden data-open-arrow />
       </button>
     </li>
   );
@@ -249,13 +251,28 @@ function TicketDialog({ t, onClose }: { t: Ticket | null; onClose: () => void })
   );
 }
 
+type Show = 'upcoming' | 'past' | 'all';
+/** Upcoming: still to be used at an event that has not happened. Past: used, sent on, cancelled or the event is over. */
+const isUpcoming = (t: Ticket) => t.status === 'valid' && !isPast({ startsAt: t.eventStartsAt });
+
 export default function MyTickets() {
   useTitle('Ticket history');
   const { user, ready } = useAuth();
   const { tickets, fromCache } = useMyTickets(user?.uid);
   const [openId, setOpenId] = useState<string | null>(null);
-  // Follow the live ticket, so a name change or a scan shows straight away.
+  const [show, setShow] = useState<Show | null>(null);
+  const [find, setFind] = useState('');
+  // Follow the live ticket, so a scan shows straight away.
   const open = tickets?.find((t) => t.id === openId) ?? null;
+  const counts = useMemo(() => {
+    const up = (tickets ?? []).filter(isUpcoming).length;
+    return { upcoming: up, past: (tickets?.length ?? 0) - up, all: tickets?.length ?? 0 };
+  }, [tickets]);
+  // Start on Upcoming when there is anything to go to, otherwise on everything.
+  const tab: Show = show ?? (counts.upcoming ? 'upcoming' : 'all');
+  const q = find.trim().toLowerCase();
+  const list = (tickets ?? []).filter((t) => (tab === 'all' || (tab === 'upcoming') === isUpcoming(t))
+    && (!q || `${t.eventTitle} ${t.typeName} ${t.holderName}`.toLowerCase().includes(q)));
 
   if (!ready) return <div className="wrap py-10"><Skeleton className="h-60" /></div>;
   if (!user) return <Navigate to="/account?next=/tickets" replace />;
@@ -275,7 +292,31 @@ export default function MyTickets() {
             <Link to="/events" className="btn btn-primary mt-6">See events</Link>
           </div>
         )}
-        <ul className="space-y-3">{tickets?.map((t) => <TicketCard key={t.id} t={t} onOpen={() => setOpenId(t.id)} />)}</ul>
+        {tickets && tickets.length > 0 && (
+          <div className="mb-5 space-y-3">
+            <div role="group" aria-label="Show tickets" className="even-row [--even-min:7rem]" data-chips>
+              {([['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All']] as const).map(([k, label]) => (
+                <button key={k} type="button" className="btn btn-chip" aria-pressed={tab === k} onClick={() => setShow(k)}>{label} <span className="num">({counts[k]})</span></button>
+              ))}
+            </div>
+            {tickets.length > 3 && (
+              <div className="relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-ink-soft pointer-events-none" aria-hidden />
+                <label htmlFor="find-ticket" className="sr-only">Search your tickets</label>
+                <input id="find-ticket" type="search" className="field pl-11" placeholder="Search by event or ticket" value={find} onChange={(e) => setFind(e.target.value)} autoComplete="off" />
+              </div>
+            )}
+          </div>
+        )}
+        {tickets && tickets.length > 0 && list.length === 0 && (
+          <div className="panel p-6">
+            <p className="font-semibold">{q ? 'No tickets match that search.' : tab === 'upcoming' ? 'No upcoming tickets.' : 'No past tickets yet.'}</p>
+            <p className="mt-1 text-ink-soft">{q ? 'Try another word, or clear the search.' : tab === 'upcoming' ? 'Tickets for events still to come show here.' : 'Used tickets and tickets for events that are over show here.'}</p>
+            {q ? <button type="button" className="btn btn-outline mt-4" onClick={() => setFind('')}>Clear search</button>
+              : tab === 'upcoming' && <Link to="/events" className="btn btn-primary mt-4">See events</Link>}
+          </div>
+        )}
+        <ul className="space-y-3">{list.map((t) => <TicketCard key={t.id} t={t} onOpen={() => setOpenId(t.id)} />)}</ul>
         {tickets && tickets.length > 0 && <div className="mt-6"><InstallOffer reason="Open your tickets in one tap at the gate, even with weak signal." /></div>}
       </div>
       <TicketDialog t={open} onClose={() => setOpenId(null)} />

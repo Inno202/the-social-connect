@@ -116,6 +116,8 @@ test('send a ticket to a friend: new QR code for them, the old ticket stops work
   // The giver's ticket now shows as sent, and the same link cannot be used again.
   await a.page.reload();
   await settle(a.page, 1200);
+  // A sent ticket moves to Past in Ticket history.
+  await a.page.getByRole('group', { name: 'Show tickets' }).getByRole('button', { name: /^Past/ }).click();
   await expect(a.page.getByText('Sent to a friend').first()).toBeVisible();
   await b.page.goto(path);
   await settle(b.page, 800);
