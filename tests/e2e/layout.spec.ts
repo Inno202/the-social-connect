@@ -316,3 +316,33 @@ test('cart and profile icons turn lime on their own pages, on a touch phone as w
     await ctx.close();
   }
 });
+
+test('every page uses the full page width on a computer, like the dashboard (no narrow centred column)', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  // Each page's content area (.wrap) must be the full page width, and its text must not stop at a narrow measure.
+  const check = async (path: string, name: string) => {
+    await page.goto(path);
+    await settle(page, 900);
+    const r = await page.evaluate(() => {
+      const wraps = [...document.querySelectorAll<HTMLElement>('main .wrap, main .wrap-read')].filter((e) => e.offsetParent !== null);
+      const narrow = wraps.filter((e) => e.getBoundingClientRect().width < window.innerWidth - 1).map((e) => `${e.className} ${Math.round(e.getBoundingClientRect().width)}px`);
+      const limited = [...document.querySelectorAll<HTMLElement>('main p, main h1, main h2, main ul, main form, main section, main article')]
+        .filter((e) => e.offsetParent !== null && !e.closest('dialog, [role=dialog], .band, [data-news-card], [data-card], .frame'))
+        .filter((e) => { const m = getComputedStyle(e).maxWidth; return m !== 'none' && parseFloat(m) < 900; })
+        .map((e) => `${e.tagName.toLowerCase()}.${e.className.split(' ').slice(0, 3).join('.')} max ${getComputedStyle(e).maxWidth}`);
+      return { count: wraps.length, narrow, limited };
+    });
+    expect(r.count, `${name}: has a page container`).toBeGreaterThan(0);
+    expect(r.narrow, `${name}: content area narrower than the page`).toEqual([]);
+    expect(r.limited, `${name}: text held to a narrow column`).toEqual([]);
+  };
+  for (const [path, name] of PUBLIC) if (name !== 'sign-in' && name !== 'sign-up') await check(path, name);
+  await page.goto('/news');
+  await settle(page, 900);
+  const post = page.locator('[data-news-card]').first();
+  if (await post.count()) { await post.click(); await page.waitForURL(/\/news\/.+/); await check(page.url().replace(/^https?:\/\/[^/]+/, ''), 'news post'); }
+  await signIn(page, 'super@msb.test', undefined, '/tickets');
+  for (const [path, name] of [['/tickets', 'ticket history'], ['/profile', 'profile'], ['/cart', 'cart']] as const) await check(path, name);
+  await ctx.close();
+});

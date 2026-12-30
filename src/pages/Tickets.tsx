@@ -102,7 +102,7 @@ export default function Tickets() {
   if (busy) return <BusyScreen busy={busy} what="the tickets" />;
   if (event === undefined || loading)
     return (
-      <div className="wrap max-w-3xl py-10 space-y-4" role="status" aria-label="Loading tickets">
+      <div className="wrap py-10 space-y-4" role="status" aria-label="Loading tickets">
         <Skeleton className="h-10" /><Skeleton className="h-24" /><Skeleton className="h-40" /><Skeleton className="h-40" />
       </div>
     );
@@ -111,7 +111,7 @@ export default function Tickets() {
   const onSale = canBuyOnSite(event);
 
   return (
-    <div className="wrap max-w-3xl py-6 md:py-10 pb-36">
+    <div className="wrap py-6 md:py-10 pb-36">
       <Link to={`/events/${event.id}`} className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-ink-soft hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden /> Back to the event
       </Link>
@@ -160,7 +160,7 @@ export default function Tickets() {
 
       {count > 0 && (
         <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-line">
-          <div className="wrap max-w-3xl py-3 flex items-center justify-between gap-4">
+          <div className="wrap py-3 flex items-center justify-between gap-4">
             <p className="text-sm min-w-0">
               <span className="font-bold num">{count} {count === 1 ? 'item' : 'items'}</span>
               <span className="block t-card num">{total === 0 ? 'Free' : randsPlain(total)}</span>

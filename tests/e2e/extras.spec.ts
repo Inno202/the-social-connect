@@ -617,3 +617,12 @@ test('an admin closes vendor applications with a message, and opens them again',
   await expect(v.page.getByText(/Applications close/)).toHaveCount(0);
   await Promise.all([adm.close(), v.ctx.close(), anon.close()]);
 });
+
+test('home: the MSB calendar year turns over by itself at midnight on 1 January, even on a page left open', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-31T23:58:00+02:00') });
+  await page.goto('/');
+  const head = page.locator('#calendar');
+  await expect(head).toContainText('2026');
+  await page.clock.fastForward('03:00');
+  await expect(head).toContainText('2027');
+});

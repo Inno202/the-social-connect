@@ -71,11 +71,11 @@ export default function Checkout() {
     window.scrollTo(0, 0);
   }, [stage]);
 
-  if (!ready) return <div className="wrap max-w-5xl py-10"><Skeleton className="h-60" /></div>;
+  if (!ready) return <div className="wrap py-10"><Skeleton className="h-60" /></div>;
   if (!user) return <Navigate to="/account?next=/checkout" replace />;
   if (stage !== 'Success' && !busy && rawLines.length === 0) return <Navigate to="/cart" replace />;
   if (stage !== 'Success' && !busy && (loading || priced.length === 0))
-    return <div className="wrap max-w-5xl py-10 space-y-3" role="status" aria-label="Loading your cart"><Skeleton className="h-12" /><Skeleton className="h-60" /></div>;
+    return <div className="wrap py-10 space-y-3" role="status" aria-label="Loading your cart"><Skeleton className="h-12" /><Skeleton className="h-60" /></div>;
 
   const needs18 = byEvent.some((g) => g.event.is18Plus);
 
@@ -131,7 +131,7 @@ export default function Checkout() {
   }
 
   return (
-    <div className="wrap max-w-5xl py-8 md:py-12">
+    <div className="wrap py-8 md:py-12">
       <WaitingRoom wait={wait} onLeave={() => leave.current?.abort()} />
       <Steps current={stage} />
 
@@ -243,7 +243,7 @@ export default function Checkout() {
       )}
 
       {stage === 'Success' && (
-        <div className="mt-10 space-y-6 ticket-in max-w-3xl">
+        <div className="mt-10 space-y-6 ticket-in">
           <div className="band p-8 sm:p-10">
             <CheckCircle2 className="size-10 text-lime" aria-hidden />
             <h1 className="t-title mt-4">Your tickets are <span className="text-lime">ready</span></h1>

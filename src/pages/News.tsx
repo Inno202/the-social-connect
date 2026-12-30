@@ -75,7 +75,7 @@ export default function News() {
           </div>
         )}
         {posts && posts.length === 0 && (
-          <div className="panel p-8 max-w-2xl">
+          <div className="panel p-8">
             <h2 className="t-card">No news yet</h2>
             <p className="mt-2 text-ink-soft">Line-up drops, ticket releases and event updates appear here.</p>
             <Link to="/events" className="btn btn-primary mt-6">See upcoming events</Link>

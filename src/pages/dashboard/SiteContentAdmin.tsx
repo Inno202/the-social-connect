@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { auth, db } from '../../lib/firebase';
-import { useEvents, useGallery, posterImg } from '../../lib/data';
+import { useEvents, posterImg } from '../../lib/data';
 import { DEFAULT_CONTENT, LIMITS, safeLink, saYear, useSiteContent, type HomeFeature, type SiteContent, type YearCalendar } from '../../lib/content';
 import { filterEvents } from '../../lib/eventState';
 import { checkImage, uploadImage, uploadsReady, place } from '../../lib/cloudinary';
 import { longDate } from '../../lib/format';
 import { CharCount, Spinner, confirmAction, toast } from '../../components/ui';
 import { useUnsavedGuard } from '../../lib/useUnsavedGuard';
-import { slideImg } from '../../components/HeroSlideshow';
 import { logActivity } from '../../lib/activity';
 import { useMediaVersion } from '../../lib/media';
 import { HomeGalleryEditor } from './HomeGalleryEditor';
+import { SlideshowEditor } from './SlideshowEditor';
 
 type Errors = Record<string, string>;
 const emailOk = (v: string) => v === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
@@ -214,7 +214,6 @@ function FeatureEditor({ feature, onChange }: { feature: HomeFeature; onChange: 
 export default function SiteContentAdmin() {
   useMediaVersion(); // re-render when a photo stored in the database arrives
   const live = useSiteContent();
-  const gallery = useGallery();
   const [c, setC] = useState<SiteContent>(live);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
@@ -223,7 +222,6 @@ export default function SiteContentAdmin() {
   // Follow the saved copy until someone starts editing.
   useEffect(() => { if (!dirty) setC(live); }, [live, dirty]);
   const set = (next: SiteContent) => { setC(next); setDirty(true); };
-  const photos = useMemo(() => (gallery ?? []).filter((g) => posterImg(g.src)), [gallery]);
 
   function validate(): Errors {
     const e: Errors = {};
@@ -310,12 +308,6 @@ export default function SiteContentAdmin() {
     }
   }
 
-  const slideOn = (src: string) => c.heroSlides.some((h) => h.src === src);
-  const toggleSlide = (src: string, alt: string) => {
-    if (slideOn(src)) set({ ...c, heroSlides: c.heroSlides.filter((h) => h.src !== src) });
-    else if (c.heroSlides.length < LIMITS.slides) set({ ...c, heroSlides: [...c.heroSlides, { src, alt }] });
-    else toast(`The slideshow takes up to ${LIMITS.slides} photos. Remove one first.`, 'error');
-  };
 
   return (
     <div className="space-y-8 pb-28">
@@ -421,52 +413,7 @@ export default function SiteContentAdmin() {
         </ol>
       </section>
 
-      <section className="panel p-6 space-y-5" aria-labelledby="sc-slides">
-        <div className="flex items-center justify-between gap-3">
-          <h3 id="sc-slides" className="t-card">Home slideshow</h3>
-          <span className="pill bg-ink text-lime num shrink-0">{c.heroSlides.length} of {LIMITS.slides}</span>
-        </div>
-        <p className="text-sm text-ink-soft">The slideshow plays these photos in this order. Tap a gallery photo below to add or remove it. Wide photos with the subject in the middle work best; add new photos in Dashboard → Gallery first.</p>
-        {c.heroSlides.length > 0 && (
-          <ol className="space-y-2" aria-label="Slideshow order">
-            {c.heroSlides.map((h, i) => {
-              const img = slideImg(h.src);
-              return (
-                <li key={h.src} className="flex items-stretch gap-3 rounded-2xl bg-mist p-2 min-w-0">
-                  <div className="relative w-28 sm:w-36 aspect-video shrink-0 rounded-xl overflow-hidden bg-ink">
-                    {img.src && <img src={img.src} srcSet={img.srcSet} sizes="144px" alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />}
-                    <span className="absolute top-1 left-1 min-w-[26px] h-[26px] px-1 rounded-full bg-ink text-lime text-sm font-bold grid place-items-center num" aria-hidden>{i + 1}</span>
-                  </div>
-                  <div className="flex-1 min-w-0 flex flex-col justify-between gap-1">
-                    <p className="text-sm line-clamp-2 break-words"><span className="sr-only">Slide {i + 1}: </span>{h.alt || 'Photo'}</p>
-                    <div className="flex -ml-2">
-                      <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move slide ${i + 1} earlier`} disabled={i === 0} onClick={() => set({ ...c, heroSlides: move(c.heroSlides, i, -1) })}><ArrowUp aria-hidden /></button>
-                      <button type="button" className="icon-btn icon-btn-ghost" aria-label={`Move slide ${i + 1} later`} disabled={i === c.heroSlides.length - 1} onClick={() => set({ ...c, heroSlides: move(c.heroSlides, i, 1) })}><ArrowDown aria-hidden /></button>
-                      <button type="button" className="icon-btn icon-btn-danger" aria-label={`Remove slide ${i + 1}`} disabled={c.heroSlides.length === 1} onClick={() => set({ ...c, heroSlides: c.heroSlides.filter((_, k) => k !== i) })}><Trash2 aria-hidden /></button>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        <p className="font-semibold">Add photos from the gallery</p>
-        <ul className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-          {photos.map((g) => {
-            const img = posterImg(g.src)!;
-            const on = slideOn(g.src);
-            return (
-              <li key={g.id}>
-                <button type="button" aria-pressed={on} onClick={() => toggleSlide(g.src, g.alt)} className={`tap-card frame aspect-square relative block w-full ring-4 ${on ? 'ring-leaf' : 'ring-transparent'}`} aria-label={`${on ? 'Remove from' : 'Add to'} slideshow: ${g.alt}`}>
-                  <img src={img.src} srcSet={img.srcSet} sizes="120px" alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
-                  {on && <span className="absolute top-1 right-1 pill bg-leaf text-white num">{c.heroSlides.findIndex((h) => h.src === g.src) + 1}</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <button type="button" className="btn btn-ghost" onClick={async () => { if (await confirmAction({ title: 'Use the original six photos?', message: 'Your slideshow is replaced by the original photos when you save.', confirmLabel: 'Use original' })) set({ ...c, heroSlides: DEFAULT_CONTENT.heroSlides }); }}>Use the original six photos</button>
-      </section>
+      <SlideshowEditor slides={c.heroSlides} onChange={(heroSlides) => set({ ...c, heroSlides })} />
 
       <HomeGalleryEditor />
 

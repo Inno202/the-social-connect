@@ -346,13 +346,13 @@ export default function MyTickets() {
   // Follow the live ticket, so a name change or a scan shows straight away.
   const open = tickets?.find((t) => t.id === openId) ?? null;
 
-  if (!ready) return <div className="wrap max-w-2xl py-10"><Skeleton className="h-60" /></div>;
+  if (!ready) return <div className="wrap py-10"><Skeleton className="h-60" /></div>;
   if (!user) return <Navigate to="/account?next=/tickets" replace />;
 
   return (
     <>
       <PageHero title="Ticket history" photo="/photos/festival-performer-waving-night" position="center 45%" />
-      <div className="wrap max-w-2xl py-12 md:py-16">
+      <div className="wrap py-12 md:py-16">
         {fromCache && tickets && tickets.length > 0 && (
           <p className="mb-4 inline-flex items-center gap-2 text-sm text-ink-soft"><WifiOff className="size-4" aria-hidden /> Showing tickets saved on this device.</p>
         )}

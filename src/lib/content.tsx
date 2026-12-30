@@ -94,6 +94,16 @@ export function saYear(now = Date.now()): number {
   return new Date(now + 2 * 3600e3).getUTCFullYear();
 }
 
+/** The current year in South Africa, kept current on a page left open over midnight on 1 January (checked each minute). */
+export function useSaYear(): number {
+  const [year, setYear] = useState(() => saYear());
+  useEffect(() => {
+    const t = window.setInterval(() => setYear(saYear()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  return year;
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const s = (v: unknown, max: number, fallback = '') => (typeof v === 'string' ? v.slice(0, max) : fallback);
 

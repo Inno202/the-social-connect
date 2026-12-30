@@ -9,7 +9,7 @@ import { PosterSkeleton, posterRatio, posterState, useImgLoaded } from '../compo
 import { useEvents, useGallery, posterImg } from '../lib/data';
 import { closesAt, filterEvents } from '../lib/eventState';
 import { longDate } from '../lib/format';
-import { saYear, splitHeading, useSiteContent } from '../lib/content';
+import { saYear, splitHeading, useSaYear, useSiteContent } from '../lib/content';
 import { PhotoViewer } from '../components/PhotoViewer';
 import { useNews } from '../lib/news';
 import { NewsCard } from './News';
@@ -79,8 +79,9 @@ export default function Home() {
   const fText = featured ? feature.eventText.trim() || excerpt(featured.description) : '';
   const noneHead = splitHeading(feature.heading);
   // The MSB calendar for this year (South African time), as set in Dashboard → Site content. From 1 January the new
-  // year shows; until its calendar is set there, the section says it will be updated soon.
-  const year = saYear();
+  // year shows (even on a page left open over midnight); until its calendar is set there, the section says it will be
+  // updated soon.
+  const year = useSaYear();
   const cal = calendars.find((c) => c.year === year);
   const calendar = useMemo(() => {
     if (!cal || !events) return [];
@@ -149,7 +150,7 @@ export default function Home() {
                 <h2 id="feature-event" className="t-section mt-3 break-any">
                   {fHead[0]} <span className="text-lime">{fHead[1]}</span>
                 </h2>
-                {fText && <p className="mt-4 text-white/85 text-lg md:text-xl max-w-[30rem]">{fText}</p>}
+                {fText && <p className="mt-4 text-white/85 text-lg md:text-xl">{fText}</p>}
                 <div className="even-row [--even-min:11rem] mt-6">
                   <Link to={`/events/${featured.id}`} className="btn btn-accent">See event <ArrowRight className="btn-arrow" aria-hidden /></Link>
                   <Link to="/vendors" className="btn btn-outline-light">Become a vendor</Link>
@@ -166,7 +167,7 @@ export default function Home() {
             <h2 id="feature-none-h" className="t-section break-any">
               {noneHead[0]} <span className="text-lime">{noneHead[1]}</span>
             </h2>
-            {feature.text && <p className="mt-4 text-white/85 text-lg md:text-xl max-w-[30rem]">{feature.text}</p>}
+            {feature.text && <p className="mt-4 text-white/85 text-lg md:text-xl">{feature.text}</p>}
             <div className="even-row [--even-min:11rem] mt-6">
               <Link to="/events" className="btn btn-accent">See events <ArrowRight className="btn-arrow" aria-hidden /></Link>
               <Link to="/vendors" className="btn btn-outline-light">Become a vendor</Link>

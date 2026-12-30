@@ -470,3 +470,68 @@ test('news: photo cards with the date top right and the headline on the photo, 9
   await Promise.all([...Array.from({ length: 11 }, (_, i) => fs.doc(`news/pages-${stamp}-${i + 1}`).delete())]);
   await Promise.all([ctx.close(), desk.close()]);
 });
+
+test('home slideshow editor: two rows of four numbered places, reorder and remove, upload from the device or choose from the gallery', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  await signIn(page, 'admin@msb.test', undefined, '/dashboard/content');
+  await page.goto('/dashboard/content');
+  const box = page.locator('section[aria-labelledby=sc-slides]');
+  const order = box.getByRole('list', { name: 'Slideshow order' });
+  await expect(order.locator('li')).toHaveCount(8);
+  const filled = order.locator('[data-slide]');
+  const start = await filled.count();
+  expect(start).toBeGreaterThan(1);
+  await expect(box.getByText(`${start} of 8`)).toBeVisible();
+  await expect(order.getByText('Empty')).toHaveCount(8 - start);
+  // The long list of every gallery photo is gone from the page; it opens in a pop-up instead.
+  await expect(page.getByText('Add photos from the gallery')).toHaveCount(0);
+
+  // Move slide 2 to the front.
+  const alt = (i: number) => filled.nth(i).locator('img').getAttribute('alt');
+  const second = await alt(1);
+  await box.getByRole('button', { name: 'Move slide 2 earlier' }).click();
+  expect(await alt(0)).toBe(second);
+
+  // Remove one, then add one from the gallery.
+  await box.getByRole('button', { name: `Remove slide ${start}` }).click();
+  await expect(filled).toHaveCount(start - 1);
+  await box.getByRole('button', { name: 'Choose from gallery' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Choose from the gallery' });
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole('button', { name: /^Add to slideshow/ }).first().click();
+  await expect(dlg.getByText(`${start} of 8 chosen`)).toBeVisible();
+  await checkLayout(page, 'slideshow gallery picker @1280');
+  await dlg.getByRole('button', { name: 'Done' }).click();
+  await expect(filled).toHaveCount(start);
+
+  // Upload from the device into the next empty place.
+  await box.getByLabel('Upload slideshow photos from this device').setInputFiles([PHOTO]);
+  await expect(filled).toHaveCount(start + 1, { timeout: 20000 });
+  await expect(box.getByText(`${start + 1} of 8`)).toBeVisible();
+  await checkLayout(page, 'slideshow editor @1280');
+  await box.screenshot({ path: 'docs/screenshots/dashboard-slideshow-editor.jpg', quality: 85 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkLayout(page, 'slideshow editor @390');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await checkLayout(page, 'slideshow editor @360');
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Saved. The site shows it straight away.')).toBeVisible();
+
+  // The home slideshow now has the new number of photos and starts with the one moved to the front.
+  const v = await ctx.newPage();
+  await v.goto('/');
+  const carousel = v.locator('section[aria-roledescription=carousel]');
+  await expect(carousel.locator('[aria-roledescription=slide]')).toHaveCount(start + 1);
+  await expect(carousel.getByRole('group', { name: `1 of ${start + 1}`, includeHidden: true }).locator('img')).toHaveAttribute('alt', second!);
+  await v.close();
+
+  // Put the original photos back for the other tests.
+  await box.getByRole('button', { name: 'Use the original six photos' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Use original' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Saved. The site shows it straight away.').first()).toBeVisible();
+  await ctx.close();
+});

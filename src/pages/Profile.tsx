@@ -77,12 +77,12 @@ function AccountPanel() {
 export default function Profile() {
   useTitle('Profile');
   const { user, ready } = useAuth();
-  if (!ready) return <div className="wrap max-w-2xl py-10"><Skeleton className="h-60" /></div>;
+  if (!ready) return <div className="wrap py-10"><Skeleton className="h-60" /></div>;
   if (!user) return <Navigate to="/account?next=/profile" replace />;
   return (
     <>
       <PageHero title="Your profile" photo="/photos/festival-crowd-denim" position="center 40%" />
-      <div className="wrap max-w-2xl py-12 md:py-16">
+      <div className="wrap py-12 md:py-16">
         <p className="mb-6 text-ink-soft">Your tickets are under <Link to="/tickets" className="link">Ticket history</Link>. Vendor applications you sent while signed in, with replies and any stall fee, are on <Link to="/vendors#my-applications" className="link">Become a vendor</Link>.</p>
         <AccountPanel />
       </div>

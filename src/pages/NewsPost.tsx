@@ -41,10 +41,10 @@ export default function NewsPost() {
   if (post === null) return <NotFound />;
   if (!post) {
     return (
-      <div className="wrap max-w-5xl py-6 md:py-10 space-y-6" role="status" aria-label="Loading post">
+      <div className="wrap py-6 md:py-10 space-y-6" role="status" aria-label="Loading post">
         <Skeleton className="h-6 w-28" />
         <Skeleton className="aspect-[4/5] sm:aspect-[16/9] max-h-[68svh] w-full rounded-[var(--radius-xl)]" />
-        <div className="max-w-3xl space-y-3"><Skeleton className="h-6 w-3/4" /><Skeleton className="h-32" /></div>
+        <div className="space-y-3"><Skeleton className="h-6 w-3/4" /><Skeleton className="h-32" /></div>
       </div>
     );
   }
@@ -64,7 +64,7 @@ export default function NewsPost() {
   }
 
   return (
-    <article className="wrap max-w-5xl py-6 md:py-10">
+    <article className="wrap py-6 md:py-10">
       <Link to={back} className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-ink-soft hover:text-ink"><ArrowLeft className="size-4" aria-hidden /> All news</Link>
       {post.status === 'draft' && <p className="status-bar mt-3" role="status">Draft: only staff can see this post.</p>}
 
@@ -82,7 +82,7 @@ export default function NewsPost() {
         </div>
       </header>
 
-      <div className="max-w-3xl">
+      <div>
         {post.summary && <p className="mt-8 text-xl md:text-2xl font-medium leading-snug text-ink">{post.summary}</p>}
         {paras.length > 0 && (
           <div className="mt-6 space-y-5 text-lg prose-w">

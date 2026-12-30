@@ -136,7 +136,7 @@ export default function EventPage() {
   const img = pState === 'ready' ? posterImg(event.poster) : null;
 
   return (
-    <div className="wrap max-w-6xl py-6 md:py-10">
+    <div className="wrap py-6 md:py-10">
       <Link to="/events" className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-ink-soft hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden /> All events
       </Link>

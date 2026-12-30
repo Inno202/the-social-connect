@@ -28,7 +28,7 @@ export default function Claim() {
       .catch(() => setT(null));
   }, [ready, user, code, valid]);
 
-  const shell = (body: React.ReactNode) => <div className="wrap max-w-xl py-14 md:py-20 space-y-6">{body}</div>;
+  const shell = (body: React.ReactNode) => <div className="wrap py-14 md:py-20 space-y-6">{body}</div>;
   if (!valid) return shell(<><PlainTitle title="Link not valid" /><p className="t-lead">This transfer link is not complete. Ask your friend to send it again.</p></>);
   if (!ready) return shell(<Skeleton className="h-60" />);
   if (!user)

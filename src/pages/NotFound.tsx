@@ -7,11 +7,11 @@ export default function NotFound() {
   useTitle('Page not found');
   return (
     <div className="wrap py-8 md:py-14">
-      <section className="band max-w-3xl mx-auto p-8 sm:p-12 md:p-16 text-center" aria-labelledby="nf-title">
+      <section className="band p-8 sm:p-12 md:p-16 text-center" aria-labelledby="nf-title">
         <p className="display text-lime leading-none text-[clamp(5rem,22vw,10rem)] num" aria-hidden>404</p>
         <h1 id="nf-title" className="t-title mt-4">This page is not <span className="text-lime">here</span></h1>
-        <p className="mt-4 text-lg text-white/80 max-w-md mx-auto">The link may be old, or the page has moved. The events and your tickets are one tap away.</p>
-        <div className="even-row mt-8 [--even-min:11rem] max-w-md mx-auto">
+        <p className="mt-4 text-lg text-white/80">The link may be old, or the page has moved. The events and your tickets are one tap away.</p>
+        <div className="even-row mt-8 [--even-min:11rem] max-w-xl mx-auto">
           <Link to="/events" className="btn btn-accent">See events <ArrowRight className="btn-arrow" aria-hidden /></Link>
           <Link to="/" className="btn btn-outline-light">Back to home</Link>
         </div>

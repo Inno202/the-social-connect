@@ -562,3 +562,18 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
 - The headline on a news post's photo header is the same size as on the News cards on phones (owner's request), so a post looks
   like its card opened up.
   On tablets and computers, where the header is much wider, it steps up (3xl, then 4xl) so it does not look lost.
+- Full-width pages, text aligned left (30 December 2026). The owner wants every page to use the whole width, like
+  Dashboard → Vendors, with no narrow centred column (Become a vendor, Ticket history, Cart, Profile, Checkout, the
+  ticket step, news posts, the claim page, legal pages) and no text that stops partway across (`.t-lead` and
+  `.prose-w` no longer limit line length). Text is aligned left everywhere, as on About; only the 404 band keeps its
+  centred message. The sign-in page keeps its small centred form on purpose (a sign-in box stretched across a computer
+  screen is harder to use). A browser test checks every page at 1280px for a narrower content area or held-in text.
+- MSB calendar year (30 December 2026). Home works the year out from South African time on every visit and now also
+  re-checks it each minute, so a page left open over midnight on 1 January turns over by itself. The publish
+  workflow also runs at 00:05 on 1 January, so the pre-built home page has the new year from the start (otherwise
+  it would wait for the 03:17 nightly build).
+- Home slideshow editor (30 December 2026). The long grid of every gallery photo is gone from Site content. The
+  slideshow shows as eight numbered places in two rows of four (two to a row on phones), with move earlier, move
+  later and remove under each photo and dashed "Empty" places, plus a short note on how the order works. Photos are
+  added with "Upload from device" (several at once, into the free places) or "Choose from gallery", a pop-up with the
+  gallery, newest first. Uploads are kept at gallery size in `site/slideshow`.

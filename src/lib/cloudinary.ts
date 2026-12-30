@@ -44,6 +44,8 @@ export const place = {
   gallery: (album: string, season?: number | null): UploadPlace => ({ kind: 'gallery', path: ['gallery', season, album || 'general'] }),
   news: (): UploadPlace => ({ kind: 'news', path: ['news'] }),
   site: (part: 'calendar' | 'featured'): UploadPlace => ({ kind: 'posters', path: ['site', part] }),
+  /** Home slideshow photos: wide, so they are kept at gallery size. */
+  slides: (): UploadPlace => ({ kind: 'gallery', path: ['site', 'slideshow'] }),
 };
 
 /** Uploads to the unsigned Cloudinary preset when it is set up, into the subfolder for this kind of photo (see

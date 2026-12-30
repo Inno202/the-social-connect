@@ -78,7 +78,7 @@
 @layer components {
   /* ---------- Page containers ---------- */
   .wrap { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
-  .wrap-read { @apply mx-auto w-full max-w-[38rem] px-4 sm:px-6; }
+  .wrap-read { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
 
   /* ---------- Type scale (use only these) ---------- */
   .display, .t-hero, .t-title, .t-section, .t-card, .t-card-lg, .legal h2 {
@@ -95,9 +95,10 @@
   .t-section { @apply text-3xl md:text-4xl; }
   .t-card { @apply text-2xl; }
   .t-card-lg { @apply text-2xl md:text-3xl; }
-  .t-lead { @apply text-lg md:text-xl text-ink-soft max-w-[30rem]; }
+  .t-lead { @apply text-lg md:text-xl text-ink-soft; }
   .eyebrow { @apply text-xs font-bold uppercase tracking-[0.2em]; }
-  .prose-w { max-width: 68ch; }
+  /* Text runs the full width of the page like the dashboard (the owner's choice), so no reading column. */
+  .prose-w { max-width: none; }
 
   /* ---------- Buttons: one pill shape, a few colours ---------- */
   .btn {
