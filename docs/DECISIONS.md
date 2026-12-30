@@ -552,3 +552,10 @@ Compared with the Bokamoso Arts Institute and TMF NCE sites, MSB Events now also
   three rows of three; 10 would leave one alone) with page numbers underneath, shown only when there is more than one
   page; the page is in the address (/news?page=2) so the back button and shared links keep it. Home's "Latest news"
   uses the same cards.
+- News post page matches the cards (30 December 2026). A post opens the way its card looks: the cover as a large
+  rounded header (4:5 on phones, at most about two-thirds of the screen; 16:9 on computers) with the date pill top right
+  and the headline at its foot over the same dark fade. The header crops the photo, so tapping it shows the whole photo
+  in the full-screen viewer. Then the summary as a larger opening line, the text, WhatsApp and Share buttons, the
+  linked event as a small card (poster, date, price, "Get tickets", or "See the event" once it is over) instead of a
+  plain button, and "More news": three other posts as the same photo cards. "All news" returns to the page of the list
+  the reader came from (passed along when a card is opened from /news?page=N).

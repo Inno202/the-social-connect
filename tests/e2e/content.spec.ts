@@ -294,7 +294,15 @@ test('news: staff write a draft, publish it with a photo, and it shows on the Ne
   await v.getByRole('link', { name: new RegExp(`Test Night line-up ${stamp}`) }).click();
   await expect(v.getByRole('heading', { level: 1, name: `Test Night line-up ${stamp}` })).toBeVisible();
   await expect(v.getByText('Second paragraph, with the set times.')).toBeVisible();
-  await expect(v.getByRole('link', { name: /See Test Night/ })).toBeVisible();
+  // Laid out like its card: headline on the photo with the date pill; the linked event as a small card with Get tickets.
+  await expect(v.locator('[data-post-header]').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(v.locator('[data-post-header] .pill')).toBeVisible();
+  await expect(v.locator('[data-post-event]')).toContainText('Test Night');
+  await expect(v.getByRole('region', { name: 'Share this post' }).getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', /wa\.me/);
+  await v.getByRole('button', { name: 'Show the whole photo' }).click();
+  await expect(v.getByRole('dialog')).toBeVisible();
+  await v.keyboard.press('Escape');
+  await expect(v.getByRole('dialog')).toHaveCount(0);
   await checkLayout(v, 'news post @390');
   await checkA11y(v, 'news post');
   await shot(v, 'news-post-phone');
@@ -423,6 +431,19 @@ test('news: photo cards with the date top right and the headline on the photo, 9
   await expect(page.getByText(`Paged post 1 ${stamp}`, { exact: true })).toBeVisible();
   await page.getByRole('link', { name: new RegExp(`Paged post 1 ${stamp}`) }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Paged post 1 ${stamp}` })).toBeVisible();
+  // The post: More news shows three other posts, and All news returns to page 2.
+  const more = page.getByRole('region', { name: 'More news' });
+  await expect(more.locator('[data-news-card]')).toHaveCount(3);
+  await expect(more.getByText(`Paged post 1 ${stamp}`, { exact: true })).toHaveCount(0);
+  await checkLayout(page, 'news post with more news @390');
+  await checkA11y(page, 'news post with more news');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await checkLayout(page, 'news post @360');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, 'news-post-cards-phone');
+  await page.getByRole('link', { name: 'All news' }).first().click();
+  await expect(page).toHaveURL(/\/news\?page=2$/);
+  await page.goBack();
   await page.goBack();
   await expect(page).toHaveURL(/\/news\?page=2$/);
   await expect(page.getByText(`Paged post 1 ${stamp}`, { exact: true })).toBeVisible();
@@ -439,6 +460,10 @@ test('news: photo cards with the date top right and the headline on the photo, 9
   await expect(d.locator('[data-news-card]')).toHaveCount(9);
   await checkLayout(d, 'news cards @1280');
   await shot(d, 'news-cards-desktop');
+  await d.getByRole('link', { name: new RegExp(`Paged post 11 ${stamp}`) }).click();
+  await expect(d.getByRole('heading', { level: 1, name: `Paged post 11 ${stamp}` })).toBeVisible();
+  await checkLayout(d, 'news post @1280');
+  await shot(d, 'news-post-desktop');
   await d.goto('/');
   await expect(d.locator('section[aria-labelledby=news-teaser] [data-news-card]')).toHaveCount(3);
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageHero } from '../components/Layout';
 import { Skeleton } from '../components/ui';
@@ -17,8 +17,10 @@ export function NewsCard({ post }: { post: NewsPost }) {
   useMediaVersion();
   const img = posterImg(post.cover);
   const date = newsDate(post.publishedAt);
+  // From the News list, the post's "All news" link returns to the same page of the list.
+  const { pathname, search } = useLocation();
   return (
-    <Link to={`/news/${post.id}`} className="tap-card lift group frame relative aspect-[4/5] lg:aspect-[5/6] bg-ink text-white" data-news-card>
+    <Link to={`/news/${post.id}`} state={pathname === '/news' ? { back: `/news${search}` } : undefined} className="tap-card lift group frame relative aspect-[4/5] lg:aspect-[5/6] bg-ink text-white" data-news-card>
       {img ? <img src={img.src} srcSet={img.srcSet} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" width={img.width} height={img.height} alt={post.coverAlt || ''} className="photo-zoom absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" />
         : <span className="absolute inset-x-0 top-[30%] text-center display text-5xl text-lime" aria-hidden>MSB</span>}
       <span className="absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-black/90 via-black/55 to-transparent" aria-hidden />
