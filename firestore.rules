@@ -348,12 +348,6 @@ service cloud.firestore {
           && str(request.resource.data.holderName, 1, 80)
           && guestNames(request.resource.data.get('guests', ''), resource.data.get('admits', 1))
         ) || (
-          // The owner can hide one of their tickets from their Ticket history, or show it again. Nothing else changes,
-          // so a hidden ticket still works at the gate.
-          signedIn() && resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
-          && request.resource.data.hidden is bool
-        ) || (
           // Claiming a transfer: the claimer cancels the friend's old ticket while creating their own copy.
           signedIn() && request.auth.uid != resource.data.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'transferredTo'])

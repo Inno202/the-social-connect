@@ -151,6 +151,7 @@ test('sign up, buy general tickets and a VIP table, claim a free ticket, downloa
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(cards).toHaveCount(4);
   await tabs.getByRole('button', { name: /^Upcoming/ }).click();
+  await page.waitForTimeout(400); // let the chip finish changing colour before the contrast check
   await checkLayout(page, 'ticket history tools @1280');
   await checkA11y(page, 'my tickets');
   await shot(page, 'my-tickets-desktop');

@@ -94,8 +94,6 @@ export interface Ticket {
   /** People this ticket lets in: the seats of a VIP table (one ticket per table). Missing means 1. */
   admits?: number;
   /** Optional guest names for a table, one per line. */
-  /** The owner hid it from their Ticket history (it still works at the gate). */
-  hidden?: boolean;
   guests?: string;
   /** People already let in on a table ticket that came in a few at a time. Missing means none yet. */
   admitted?: number;
